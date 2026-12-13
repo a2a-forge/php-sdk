@@ -46,13 +46,19 @@ use const STDERR;
  * host process's responsibility; this class never calls
  * `set_time_limit()`. Log output goes to the injected callable when
  * given, otherwise to STDERR when verbose.
+ *
+ * Logging contract: an injected sink receives every message regardless
+ * of $verbose (supplying a sink is the opt-in); without a sink, $verbose
+ * gates STDERR output. Sink failures are swallowed — diagnostics must
+ * never break the worker loop or mask a task outcome.
  */
 final readonly class TaskWorker
 {
     /**
-     * @param null|callable(string): void $log Optional log sink; when
-     *        null, verbose logging writes to STDERR (pre-extraction
-     *        behavior).
+     * @param null|callable(string): void $log Optional log sink. When
+     *        given it receives every message (even with $verbose=false);
+     *        when null, verbose logging writes to STDERR — the
+     *        pre-extraction behavior. Sink exceptions are swallowed.
      */
     public function __construct(
         private TaskStoreInterface $tasks,
@@ -190,7 +196,12 @@ final readonly class TaskWorker
     private function log(string $message): void
     {
         if ($this->log !== null) {
-            ($this->log)($message);
+            try {
+                ($this->log)($message);
+            } catch (Throwable) {
+                // Swallowed by contract: a broken sink must not kill the
+                // loop, abort runOnce(), or mask the task outcome.
+            }
 
             return;
         }

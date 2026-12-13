@@ -20,6 +20,7 @@ use function preg_match;
 use function sort;
 use function sprintf;
 use function str_contains;
+use function str_replace;
 use function str_starts_with;
 use function strlen;
 use function strtolower;
@@ -29,6 +30,7 @@ use function trim;
 
 use const JSON_THROW_ON_ERROR;
 use const T_CLOSE_TAG;
+use const T_EVAL;
 use const T_COMMENT;
 use const T_CONST;
 use const T_CONSTANT_ENCAPSED_STRING;
@@ -41,11 +43,19 @@ use const T_VARIABLE;
 use const T_WHITESPACE;
 
 /**
- * CORE dependency boundary (E6.1): every file under src/ is discovered
- * automatically; tokenized name references (imports incl. grouped ones,
- * fully-qualified names, class-name strings) must not touch forbidden
- * prefixes, and composer "require" must stay php-only. Comments and
- * prose (including the word "Ramsey" in a docblock) are not references.
+ * CORE dependency boundary (E6.1, hardened E6.2/F-E6.1.1-01): every file
+ * under src/ is discovered automatically; tokenized name references
+ * (imports incl. grouped and aliased ones, fully-qualified names,
+ * class-name strings, and names built by concatenating string literals)
+ * must not touch forbidden prefixes, dynamic class-loading symbols
+ * (eval, class_alias) are banned, and composer "require" must stay
+ * php-only. Comments and prose (including the word "Ramsey" in a
+ * docblock) are not references.
+ *
+ * Deliberate limit: names assembled at runtime from non-literal parts
+ * (variables, sprintf patterns, chr()) cannot be proven statically
+ * without a full analyzer; this guard covers the realistic literal and
+ * import shapes, which is where accidental coupling actually enters.
  */
 final class CoreDependencyBoundaryTest extends TestCase
 {
@@ -124,6 +134,19 @@ final class CoreDependencyBoundaryTest extends TestCase
         sort($require);
 
         self::assertSame(['php'], $require, 'CORE runtime requirements must be php only (zero PSR/framework deps)');
+
+        $devRequire = array_keys($composer['require-dev'] ?? []);
+        sort($devRequire);
+
+        // Dev tooling only: test runner + coding-standard checker. Any new
+        // dev dependency must be allowlisted here deliberately.
+        foreach ($devRequire as $package) {
+            self::assertContains(
+                $package,
+                ['phpunit/phpunit', 'squizlabs/php_codesniffer'],
+                'CORE dev requirements must stay test tooling only',
+            );
+        }
     }
 
     #[Test]
@@ -135,7 +158,7 @@ final class CoreDependencyBoundaryTest extends TestCase
             // a false positive; only real code tokens are scanned.
             $code = self::stripComments((string) file_get_contents($file));
 
-            foreach (['set_time_limit(', 'getenv(', '$_ENV', '$_SERVER'] as $symbol) {
+            foreach (['set_time_limit(', 'getenv(', '$_ENV', '$_SERVER', 'class_alias('] as $symbol) {
                 self::assertStringNotContainsString(
                     $symbol,
                     $code,
@@ -148,7 +171,121 @@ final class CoreDependencyBoundaryTest extends TestCase
                 preg_match('/(?<![A-Za-z0-9_\\\\])env\\s*\\(/', $code),
                 basename($file) . ' must not call env()',
             );
+
+            foreach (token_get_all($code) as $token) {
+                self::assertFalse(
+                    is_array($token) && $token[0] === T_EVAL,
+                    basename($file) . ' must not use eval()',
+                );
+            }
         }
+    }
+
+    #[Test]
+    public function coreSourcesConstructNoForbiddenNamesFromConcatenatedLiterals(): void
+    {
+        foreach (self::srcFiles() as $file) {
+            $violations = [];
+
+            foreach (self::concatenatedLiteralValues((string) file_get_contents($file)) as $value) {
+                foreach (self::FORBIDDEN_PREFIXES as $prefix) {
+                    if (self::matchesPrefix($value, $prefix)) {
+                        $violations[] = $value . ' matches forbidden prefix ' . $prefix;
+                        break;
+                    }
+                }
+            }
+
+            self::assertSame(
+                [],
+                $violations,
+                basename($file) . ' concatenated literals: ' . implode('; ', $violations),
+            );
+        }
+    }
+
+    /**
+     * Evaluate chains of string literals joined by the '.' operator
+     * ('Psr\\' . 'Log\\Logger') and return the lowercased results.
+     * Non-literal operands break the chain.
+     *
+     * @return list<string>
+     */
+    private static function concatenatedLiteralValues(string $code): array
+    {
+        $tokens = token_get_all($code);
+        $count  = count($tokens);
+        $values = [];
+
+        for ($i = 0; $i < $count; $i++) {
+            $token = $tokens[$i];
+
+            if (! is_array($token) || $token[0] !== T_CONSTANT_ENCAPSED_STRING) {
+                continue;
+            }
+
+            $value = self::unquote($token[1]);
+            $j     = $i;
+
+            while (true) {
+                $dot = self::nextMeaningful($tokens, $j);
+
+                if ($dot !== '.') {
+                    break;
+                }
+
+                $nextIndex = self::indexOfToken($tokens, $dot, $j);
+
+                if ($nextIndex === null) {
+                    break;
+                }
+
+                $operand = self::nextMeaningful($tokens, $nextIndex);
+
+                if (! is_array($operand) || $operand[0] !== T_CONSTANT_ENCAPSED_STRING) {
+                    break;
+                }
+
+                $value .= self::unquote($operand[1]);
+                $j      = self::indexOfToken($tokens, $operand, $nextIndex) ?? $j;
+            }
+
+            if ($j > $i) {
+                $values[] = strtolower(ltrim($value, '\\'));
+                $i        = $j;
+            }
+        }
+
+        return array_values(array_unique($values));
+    }
+
+    private static function unquote(string $literal): string
+    {
+        $quote = $literal[0] ?? '';
+        $inner = substr($literal, 1, -1);
+
+        if ($quote === "'") {
+            return str_replace(['\\\\', "\\'"], ['\\', "'"], $inner);
+        }
+
+        return str_replace(['\\\\', '\\"'], ['\\', '"'], $inner);
+    }
+
+    /**
+     * @param array<int, array{0: int, 1: string, 2: int}|string> $tokens
+     * @return array{0: int, 1: string, 2: int}|string|null
+     */
+    private static function indexOfToken(array $tokens, array|string $needle, int $after): ?int
+    {
+        $count = count($tokens);
+
+        for ($i = $after + 1; $i < $count; $i++) {
+            if ($tokens[$i] === $needle) {
+                return $i;
+            }
+        }
+
+        return null;
     }
 
     private static function stripComments(string $code): string

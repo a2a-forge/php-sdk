@@ -26,5 +26,10 @@ interface A2aClientInterface
 
     public function cancelTask(string $taskId, string $contextId): ExecutionResult;
 
-    public function waitForTask(string $taskId, string $contextId, float $timeoutSeconds = 300.0, int $pollIntervalMs = 500): ExecutionResult;
+    public function waitForTask(
+        string $taskId,
+        string $contextId,
+        float $timeoutSeconds = 300.0,
+        int $pollIntervalMs = 500,
+    ): ExecutionResult;
 }

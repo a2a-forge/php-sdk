@@ -15,11 +15,10 @@ use A2aForge\Core\TaskRecord;
 use A2aForge\Core\InMemoryTaskStore;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 
 use function array_map;
 use function sprintf;
-
-use ReflectionProperty;
 
 final class InMemoryTaskStoreTest extends TestCase
 {
@@ -309,7 +308,12 @@ final class InMemoryTaskStoreTest extends TestCase
     #[Test]
     public function saveResultStoresASynchronousRun(): void
     {
-        $result = new ExecutionResult('t1', 'ctx', A2aTaskState::Completed, messages: [new A2aMessage('m1', 'ctx', [['text' => 'text']], 'agent')]);
+        $result = new ExecutionResult(
+            't1',
+            'ctx',
+            A2aTaskState::Completed,
+            messages: [new A2aMessage('m1', 'ctx', [['text' => 'text']], 'agent')],
+        );
 
         $record = $this->store->saveResult($result, 'chat-agent');
 
@@ -323,7 +327,12 @@ final class InMemoryTaskStoreTest extends TestCase
     {
         $this->seed($this->submitted('t1'));
 
-        $record = $this->store->saveResult(new ExecutionResult('t1', 'ctx', A2aTaskState::Completed, messages: [new A2aMessage('m1', 'ctx', [['text' => 'text']], 'agent')]), 'chat-agent');
+        $record = $this->store->saveResult(new ExecutionResult(
+            't1',
+            'ctx',
+            A2aTaskState::Completed,
+            messages: [new A2aMessage('m1', 'ctx', [['text' => 'text']], 'agent')],
+        ), 'chat-agent');
 
         self::assertSame(A2aTaskState::Completed, $record->state);
         self::assertSame('text', $record->text);

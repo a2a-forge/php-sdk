@@ -18,7 +18,14 @@ interface TaskStoreInterface
     /**
      * @param array<string, mixed> $metadata
      */
-    public function create(string $taskId, string $contextId, string $agentId, string $input, ?string $messageId = null, array $metadata = []): void;
+    public function create(
+        string $taskId,
+        string $contextId,
+        string $agentId,
+        string $input,
+        ?string $messageId = null,
+        array $metadata = [],
+    ): void;
 
     public function get(string $taskId): TaskRecord;
 

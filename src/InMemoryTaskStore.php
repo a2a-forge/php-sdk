@@ -47,8 +47,14 @@ final class InMemoryTaskStore implements TaskStoreInterface
      * @param array<string, mixed> $metadata
      */
     #[Override]
-    public function create(string $taskId, string $contextId, string $agentId, string $input, ?string $messageId = null, array $metadata = []): void
-    {
+    public function create(
+        string $taskId,
+        string $contextId,
+        string $agentId,
+        string $input,
+        ?string $messageId = null,
+        array $metadata = [],
+    ): void {
         $this->insert(new TaskRecord(
             taskId: $taskId,
             contextId: $contextId,

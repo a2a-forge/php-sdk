@@ -555,8 +555,14 @@ final class ExecutionLifecycleContractTest extends TestCase
             }
 
             #[Override]
-            public function create(string $taskId, string $contextId, string $agentId, string $input, ?string $messageId = null, array $metadata = []): void
-            {
+            public function create(
+                string $taskId,
+                string $contextId,
+                string $agentId,
+                string $input,
+                ?string $messageId = null,
+                array $metadata = [],
+            ): void {
                 throw A2aError::invalidRequest('Task "' . $taskId . '" already exists.');
             }
 
@@ -783,8 +789,14 @@ abstract class DelegatingTaskStore implements TaskStoreInterface
     }
 
     #[Override]
-    public function create(string $taskId, string $contextId, string $agentId, string $input, ?string $messageId = null, array $metadata = []): void
-    {
+    public function create(
+        string $taskId,
+        string $contextId,
+        string $agentId,
+        string $input,
+        ?string $messageId = null,
+        array $metadata = [],
+    ): void {
         $this->inner->create($taskId, $contextId, $agentId, $input, $messageId, $metadata);
     }
 
@@ -887,8 +899,14 @@ final class MissRacingStore extends DelegatingTaskStore
     }
 
     #[Override]
-    public function create(string $taskId, string $contextId, string $agentId, string $input, ?string $messageId = null, array $metadata = []): void
-    {
+    public function create(
+        string $taskId,
+        string $contextId,
+        string $agentId,
+        string $input,
+        ?string $messageId = null,
+        array $metadata = [],
+    ): void {
         throw A2aError::invalidRequest('Task "' . $taskId . '" already exists.');
     }
 }
@@ -897,8 +915,14 @@ final class MissRacingStore extends DelegatingTaskStore
 final class ExplodingCreateStore extends DelegatingTaskStore
 {
     #[Override]
-    public function create(string $taskId, string $contextId, string $agentId, string $input, ?string $messageId = null, array $metadata = []): void
-    {
+    public function create(
+        string $taskId,
+        string $contextId,
+        string $agentId,
+        string $input,
+        ?string $messageId = null,
+        array $metadata = [],
+    ): void {
         throw new RuntimeException('create exploded');
     }
 }
