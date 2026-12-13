@@ -1,0 +1,47 @@
+{
+    "name": "a2a-forge/client-http",
+    "description": "Bounded HTTP transport for A2A Forge: PSR-18 client with enforced per-request timeouts, response-size limits, and explicit redirect policy.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["a2a", "agent2agent", "ai-agents", "http", "transport", "sdk"],
+    "authors": [
+        {
+            "name": "A2A Forge contributors"
+        }
+    ],
+    "require": {
+        "php": ">=8.3",
+        "a2a-forge/core": "^1.0",
+        "guzzlehttp/guzzle": "^7.10",
+        "psr/http-client": "^1.0",
+        "psr/http-message": "^1.0 || ^2.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^12.5 || ^13.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "A2aForge\\Client\\Http\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "A2aForge\\Client\\Http\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../..",
+            "options": {
+                "symlink": true,
+                "versions": {"a2a-forge/core": "1.0.0"}
+            }
+        }
+    ]
+}
