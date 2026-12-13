@@ -1,0 +1,249 @@
+<?php
+
+declare(strict_types=1);
+
+namespace A2aForge\Mezzio;
+
+use DateTimeImmutable;
+use A2aForge\Core\A2aMessage;
+use A2aForge\Core\A2aProtocol;
+use A2aForge\Core\A2aError;
+use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\ExecutionResult;
+use A2aForge\Core\TaskRecord;
+use Throwable;
+
+use function is_array;
+use function is_string;
+use function sprintf;
+use function trim;
+
+/**
+ * Builds A2A protocol objects (Task, Message, Part, Artifact) and parses
+ * incoming protocol objects.
+ *
+ * v1.0 uses member-name discriminators: a Part is `{"text": ...}` or
+ * `{"raw": ...}` / `{"url": ...}` / `{"data": ...}`. The v0.3 `kind` field
+ * must not be emitted (spec appendix A.2.1).
+ */
+final readonly class A2aObjectFactory
+{
+    /**
+     * Task carrying a native execution result (handler path). Artifacts
+     * already on the result win; otherwise the synthetic `result` artifact
+     * is produced.
+     *
+     * @return array<string, mixed>
+     */
+    public function taskFromExecutionResult(ExecutionResult $result, ?DateTimeImmutable $timestamp = null): array
+    {
+        $state = $result->state;
+
+        $task = [
+            'id'        => $result->taskId,
+            'contextId' => $result->contextId,
+            'status'    => [
+                'state'     => $state->value,
+                'timestamp' => ($timestamp ?? new DateTimeImmutable())->format('Y-m-d\TH:i:s.v\Z'),
+            ],
+        ];
+
+        $error = $result->error?->getMessage();
+
+        $message = $state === A2aTaskState::Failed
+            ? $this->agentMessage(
+                $result->contextId,
+                $result->taskId,
+                $error !== null && $error !== '' ? $error : 'Task failed.',
+            )
+            : $this->agentMessage($result->contextId, $result->taskId, $result->text());
+
+        $task['status']['message'] = $message;
+
+        if ($state === A2aTaskState::Completed) {
+            $task['artifacts'] = $result->artifacts !== []
+                ? $result->artifacts
+                : [[
+                    'artifactId' => $result->taskId,
+                    'name'       => 'result',
+                    'parts'      => [$this->textPart($result->text())],
+                ]];
+        }
+
+        return $task;
+    }
+
+    /**
+     * Task snapshot for a durable task, per spec 4.1.1.
+     *
+     * Differs from taskFromResult() in two ways that matter to a polling
+     * client: the timestamp is the task's real updated time rather than "now",
+     * so a client can tell whether it has seen a change; and a task that has
+     * not finished carries no artifact, because there is no answer yet.
+     *
+     * @return array<string, mixed>
+     */
+    public function taskFromRecord(TaskRecord $record): array
+    {
+        $state = $record->state;
+
+        $task = [
+            'id'        => $record->taskId,
+            'contextId' => $record->contextId,
+            'status'    => [
+                'state'     => $state->value,
+                'timestamp' => $this->timestamp($record->updatedAt),
+            ],
+        ];
+
+        $text = $record->text;
+        if ($record->error !== null && $record->error !== '') {
+            $text = $record->error;
+        }
+
+        if ($text !== '') {
+            $task['status']['message'] = $this->agentMessage($record->contextId, $record->taskId, $text);
+        }
+
+        if ($state === A2aTaskState::Completed) {
+            $task['artifacts'] = [[
+                'artifactId' => $record->taskId,
+                'name'       => 'result',
+                'parts'      => [$this->textPart($record->text)],
+            ]];
+        }
+
+        return $task;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function agentMessage(string $contextId, string $taskId, string $text): array
+    {
+        return [
+            'messageId' => $this->messageId(),
+            'contextId' => $contextId,
+            'taskId'    => $taskId,
+            'role'      => A2aProtocol::ROLE_AGENT,
+            'parts'     => [$this->textPart($text)],
+        ];
+    }
+
+    /**
+     * @return array{text: string}
+     */
+    public function textPart(string $text): array
+    {
+        return ['text' => $text];
+    }
+
+    /**
+     * Initial Task snapshot that opens a stream (spec 3.1.2: "The stream MUST
+     * begin with the Task object").
+     *
+     * @return array<string, mixed>
+     */
+    public function initialTask(string $taskId, string $contextId): array
+    {
+        return [
+            'id'        => $taskId,
+            'contextId' => $contextId,
+            'status'    => [
+                'state'     => A2aTaskState::Submitted->value,
+                'timestamp' => (new DateTimeImmutable())->format('Y-m-d\TH:i:s.v\Z'),
+            ],
+        ];
+    }
+
+    /**
+     * TaskStatusUpdateEvent (spec 4.2.1).
+     *
+     * `final` is set whenever the update carries a terminal state, so clients
+     * know they may close the stream without waiting for a following event.
+     *
+     * @return array<string, mixed>
+     */
+    public function statusUpdate(
+        string $taskId,
+        string $contextId,
+        A2aTaskState $state,
+        ?DateTimeImmutable $timestamp = null,
+    ): array {
+        return [
+            'taskId'    => $taskId,
+            'contextId' => $contextId,
+            'status'    => [
+                'state'     => $state->value,
+                'timestamp' => ($timestamp ?? new DateTimeImmutable())->format('Y-m-d\TH:i:s.v\Z'),
+            ],
+            'final'     => $state->isTerminal(),
+        ];
+    }
+
+    /**
+     * Extract the text of an incoming A2A Message (spec 4.1.4 / 4.1.6).
+     *
+     * Only text parts are supported; other part kinds raise
+     * ContentTypeNotSupportedError per spec 3.1.1.
+     *
+     * @param array<array-key, mixed> $message
+     * @throws A2aError
+     */
+    public function textFromMessage(array $message): string
+    {
+        $parts = $message['parts'] ?? null;
+
+        if (! is_array($parts) || $parts === []) {
+            throw A2aError::invalidParams('Message must contain a non-empty "parts" array.');
+        }
+
+        $text = '';
+        foreach ($parts as $part) {
+            if (! is_array($part)) {
+                continue;
+            }
+
+            /** @var mixed $textPart */
+            $textPart = $part['text'] ?? null;
+
+            if ($textPart === null) {
+                throw A2aError::contentTypeNotSupported(sprintf(
+                    'Unsupported part type. This agent only supports "%s" parts.',
+                    A2aProtocol::MODE_TEXT,
+                ));
+            }
+
+            $text .= is_string($textPart) ? $textPart : '';
+        }
+
+        if (trim($text) === '') {
+            throw A2aError::invalidParams('Message text must not be empty.');
+        }
+
+        return $text;
+    }
+
+    private function messageId(): string
+    {
+        return A2aMessage::newId();
+    }
+
+    /**
+     * Reuse a stored timestamp when there is one, so repeated GetTask calls
+     * return an identical payload and a client can compare timestamps to detect
+     * that nothing changed.
+     */
+    private function timestamp(string $stored): string
+    {
+        if ($stored === '') {
+            return (new DateTimeImmutable())->format('Y-m-d\TH:i:s.v\Z');
+        }
+
+        try {
+            return (new DateTimeImmutable($stored))->format('Y-m-d\TH:i:s.v\Z');
+        } catch (Throwable) {
+            return (new DateTimeImmutable())->format('Y-m-d\TH:i:s.v\Z');
+        }
+    }
+}

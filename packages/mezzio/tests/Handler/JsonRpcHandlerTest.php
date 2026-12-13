@@ -1,0 +1,514 @@
+<?php
+
+declare(strict_types=1);
+
+namespace A2aForge\Mezzio\Tests\Handler;
+
+use A2aForge\Core\A2aProtocol;
+use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\InMemoryTaskStore;
+use A2aForge\Core\TaskExecutionService;
+use A2aForge\Core\TaskRecord;
+use A2aForge\Mezzio\A2aObjectFactory;
+use A2aForge\Mezzio\ErrorResponseFactory;
+use A2aForge\Mezzio\Handler\JsonRpcHandler;
+use A2aForge\Mezzio\Tests\Support\Requests;
+use A2aForge\Mezzio\Tests\Support\ScriptedExecutor;
+use A2aForge\Mezzio\VersionNegotiator;
+use Laminas\Diactoros\ResponseFactory;
+use Laminas\Diactoros\StreamFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
+
+use function array_keys;
+
+final class JsonRpcHandlerTest extends TestCase
+{
+    private InMemoryTaskStore $tasks;
+
+    private ScriptedExecutor $executor;
+
+    protected function setUp(): void
+    {
+        $this->tasks    = new InMemoryTaskStore();
+        $this->executor = ScriptedExecutor::ok();
+    }
+
+    private function handler(): JsonRpcHandler
+    {
+        $service = new TaskExecutionService(
+            $this->executor,
+            $this->tasks,
+            null,
+            'test-agent',
+        );
+
+        return new JsonRpcHandler(
+            $service,
+            $this->tasks,
+            new A2aObjectFactory(),
+            new VersionNegotiator(),
+            new ErrorResponseFactory(),
+            new ResponseFactory(),
+            new StreamFactory(),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    private function call(string $method, array $params = [], mixed $id = 1): ResponseInterface
+    {
+        return $this->handler()->handle(Requests::jsonRpc(Requests::json([
+            'jsonrpc' => '2.0',
+            'id'      => $id,
+            'method'  => $method,
+            'params'  => $params,
+        ])));
+    }
+
+    /**
+     * @param array<string, mixed> $extra
+     * @return array<string, mixed>
+     */
+    private static function userMessage(string $text = 'hello', array $extra = []): array
+    {
+        return $extra + ['role' => 'ROLE_USER', 'parts' => [['text' => $text]]];
+    }
+
+    #[Test]
+    public function sendMessageReturnsAProtocolTask(): void
+    {
+        $response = $this->call('SendMessage', ['message' => self::userMessage('hi')]);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('application/json', $response->getHeaderLine('Content-Type'));
+        self::assertSame('1.0', $response->getHeaderLine(A2aProtocol::HEADER_VERSION));
+
+        $body = Requests::body($response);
+        self::assertSame('2.0', $body['jsonrpc']);
+        self::assertSame(1, $body['id']);
+        self::assertSame('TASK_STATE_COMPLETED', $body['result']['task']['status']['state']);
+        self::assertSame('answer: hi', $body['result']['task']['artifacts'][0]['parts'][0]['text']);
+    }
+
+    #[Test]
+    public function sendMessageHonoursAProvidedContextIdButNotAForeignTaskId(): void
+    {
+        $response = $this->call('SendMessage', [
+            'message' => self::userMessage('hi', [
+                'contextId' => 'ctx-x',
+                'taskId'    => 'task-x',
+            ]),
+        ]);
+
+        $task = Requests::body($response)['result']['task'];
+
+        self::assertSame('ctx-x', $task['contextId']);
+
+        // Task ids are server-generated (spec 3.1.1). A client-supplied id for
+        // a task the server has never seen is a correlation hint, not an
+        // instruction, so the server assigns its own.
+        self::assertNotSame('task-x', $task['id']);
+    }
+
+    #[Test]
+    public function sendMessageReusesATaskIdThatAlreadyExists(): void
+    {
+        $this->tasks->create('task-known', 'ctx-x', 'test-agent', 'hi');
+        $this->tasks->transition('task-known', A2aTaskState::Working);
+        $this->tasks->transition('task-known', A2aTaskState::InputRequired);
+
+        $response = $this->call('SendMessage', [
+            'message' => self::userMessage('more', [
+                'contextId' => 'ctx-x',
+                'taskId'    => 'task-known',
+            ]),
+        ]);
+
+        $task = Requests::body($response)['result']['task'];
+
+        // A known task id is a reference to existing work, so it is honoured.
+        self::assertSame('task-known', $task['id']);
+    }
+
+    #[Test]
+    public function failedAgentRunProducesFailedTaskWithoutThrowing(): void
+    {
+        $this->executor = ScriptedExecutor::failed();
+
+        $response = $this->call('SendMessage', ['message' => self::userMessage()]);
+
+        $body = Requests::body($response);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('TASK_STATE_FAILED', $body['result']['task']['status']['state']);
+        self::assertSame('boom', $body['result']['task']['status']['message']['parts'][0]['text']);
+    }
+
+    #[Test]
+    public function sendStreamingMessageReturnsOrderedFrames(): void
+    {
+        $response = $this->call('SendStreamingMessage', ['message' => self::userMessage('hi')]);
+
+        $frames = Requests::body($response)['result']['stream'];
+
+        self::assertSame(['task'], array_keys($frames[0]));
+        self::assertSame('TASK_STATE_SUBMITTED', $frames[0]['task']['status']['state']);
+        self::assertSame('TASK_STATE_WORKING', $frames[1]['statusUpdate']['status']['state']);
+        self::assertSame('answer: hi', $frames[2]['artifactUpdate']['artifact']['parts'][0]['text']);
+        self::assertSame('TASK_STATE_COMPLETED', $frames[3]['statusUpdate']['status']['state']);
+    }
+
+    #[Test]
+    public function getTaskReturnsAPreviouslyStoredTask(): void
+    {
+        $sent = Requests::body($this->call('SendMessage', ['message' => self::userMessage()]));
+        $id   = $sent['result']['task']['id'];
+
+        $body = Requests::body($this->call('GetTask', ['id' => $id]));
+
+        self::assertSame($id, $body['result']['task']['id']);
+    }
+
+    #[Test]
+    public function listTasksReturnsTheSpecificationResponseShape(): void
+    {
+        $this->call('SendMessage', ['message' => self::userMessage()]);
+
+        $body = Requests::body($this->call('ListTasks'));
+
+        self::assertCount(1, $body['result']['tasks']);
+        self::assertSame(1, $body['result']['totalSize']);
+        self::assertSame(1, $body['result']['pageSize']);
+        self::assertSame('', $body['result']['nextPageToken']);
+    }
+
+    #[Test]
+    public function cancelTaskIsRejectedAsNotCancelable(): void
+    {
+        $sent = Requests::body($this->call('SendMessage', ['message' => self::userMessage()]));
+        $id   = $sent['result']['task']['id'];
+
+        $response = $this->call('CancelTask', ['id' => $id]);
+        $body     = Requests::body($response);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(-32002, $body['error']['code']);
+    }
+
+    #[Test]
+    public function extendedAgentCardIsNotConfigured(): void
+    {
+        $response = $this->call('GetExtendedAgentCard');
+        $body     = Requests::body($response);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(-32007, $body['error']['code']);
+    }
+
+    #[Test]
+    public function unknownMethodReturnsMethodNotFound(): void
+    {
+        $response = $this->call('Nope');
+        $body     = Requests::body($response);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(-32601, $body['error']['code']);
+        self::assertSame(1, $body['id']);
+    }
+
+    #[Test]
+    public function malformedJsonReturnsParseError(): void
+    {
+        $response = $this->handler()->handle(Requests::jsonRpc('{broken'));
+        $body     = Requests::body($response);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(-32700, $body['error']['code']);
+        self::assertNull($body['id']);
+    }
+
+    #[Test]
+    public function emptyBodyReturnsParseError(): void
+    {
+        $response = $this->handler()->handle(Requests::jsonRpc(''));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(-32700, Requests::body($response)['error']['code']);
+    }
+
+    #[Test]
+    public function nonObjectJsonReturnsParseError(): void
+    {
+        $response = $this->handler()->handle(Requests::jsonRpc('"just a string"'));
+
+        self::assertSame(-32700, Requests::body($response)['error']['code']);
+    }
+
+    #[Test]
+    public function missingMethodIsAnInvalidRequest(): void
+    {
+        $response = $this->handler()->handle(Requests::jsonRpc(Requests::json([
+            'jsonrpc' => '2.0',
+            'id'      => 1,
+        ])));
+
+        self::assertSame(-32600, Requests::body($response)['error']['code']);
+    }
+
+    #[Test]
+    public function wrongJsonRpcVersionIsRejected(): void
+    {
+        $response = $this->handler()->handle(Requests::jsonRpc(Requests::json([
+            'jsonrpc' => '1.0',
+            'id'      => 1,
+            'method'  => 'ListTasks',
+        ])));
+
+        self::assertSame(-32600, Requests::body($response)['error']['code']);
+    }
+
+    #[Test]
+    public function unsupportedProtocolVersionIsRejectedBeforeDispatch(): void
+    {
+        $response = $this->handler()->handle(
+            Requests::jsonRpc(Requests::json([
+                'jsonrpc' => '2.0',
+                'id'      => 1,
+                'method'  => 'SendMessage',
+            ]), version: '0.3'),
+        );
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(-32009, Requests::body($response)['error']['code']);
+        self::assertSame(0, $this->executor->runCount);
+    }
+
+    #[Test]
+    public function missingMessageIsInvalidParams(): void
+    {
+        $response = $this->call('SendMessage', []);
+
+        self::assertSame(-32602, Requests::body($response)['error']['code']);
+    }
+
+    #[Test]
+    public function nonUserRoleIsInvalidParams(): void
+    {
+        $response = $this->call('SendMessage', [
+            'message' => [
+                'role'  => 'ROLE_AGENT',
+                'parts' => [['text' => 'hi']],
+            ],
+        ]);
+
+        self::assertSame(-32602, Requests::body($response)['error']['code']);
+    }
+
+    #[Test]
+    public function getTaskWithoutIdIsInvalidParams(): void
+    {
+        self::assertSame(-32602, Requests::body($this->call('GetTask'))['error']['code']);
+        self::assertSame(-32602, Requests::body($this->call('GetTask', ['id' => '']))['error']['code']);
+        self::assertSame(-32602, Requests::body($this->call('GetTask', ['id' => 42]))['error']['code']);
+    }
+
+    #[Test]
+    public function cancelTaskWithoutIdIsInvalidParams(): void
+    {
+        self::assertSame(-32602, Requests::body($this->call('CancelTask'))['error']['code']);
+    }
+
+    #[Test]
+    public function getUnknownTaskReturnsNotFound(): void
+    {
+        $response = $this->call('GetTask', ['id' => 'unknown']);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(-32001, Requests::body($response)['error']['code']);
+    }
+
+    #[Test]
+    public function cancelUnknownTaskReturnsNotFound(): void
+    {
+        self::assertSame(-32001, Requests::body($this->call('CancelTask', ['id' => 'unknown']))['error']['code']);
+    }
+
+    #[Test]
+    public function nonTextPartIsContentTypeNotSupported(): void
+    {
+        $response = $this->call('SendMessage', [
+            'message' => [
+                'role'  => 'ROLE_USER',
+                'parts' => [['raw' => 'aGk=', 'mediaType' => 'image/png']],
+            ],
+        ]);
+        $body     = Requests::body($response);
+
+        self::assertSame(-32005, $body['error']['code']);
+        self::assertSame(200, $response->getStatusCode());
+    }
+
+    #[Test]
+    public function stringRequestIdIsEchoedBack(): void
+    {
+        $response = $this->handler()->handle(Requests::jsonRpc(Requests::json([
+            'jsonrpc' => '2.0',
+            'id'      => 'abc-123',
+            'method'  => 'ListTasks',
+        ])));
+
+        self::assertSame('abc-123', Requests::body($response)['id']);
+    }
+
+    #[Test]
+    public function missingOrNullIdBecomesNullInTheResponse(): void
+    {
+        $response = $this->handler()->handle(Requests::jsonRpc(Requests::json([
+            'jsonrpc' => '2.0',
+            'method'  => 'ListTasks',
+        ])));
+
+        self::assertNull(Requests::body($response)['id']);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function invalidParamsPayloadProvider(): iterable
+    {
+        yield 'params not an array' => [['params' => 'nope']];
+        yield 'params null' => [['params' => null]];
+    }
+
+    #[Test]
+    #[DataProvider('invalidParamsPayloadProvider')]
+    public function nonArrayParamsIsTreatedAsEmpty(array $envelope): void
+    {
+        $response = $this->handler()->handle(Requests::jsonRpc(Requests::json($envelope + [
+            'jsonrpc' => '2.0',
+            'id'      => 1,
+            'method'  => 'ListTasks',
+        ])));
+
+        self::assertSame(200, $response->getStatusCode());
+    }
+
+    #[Test]
+    public function agentExceptionBecomesAFailedTask(): void
+    {
+        // E2 §2.2: an executor failure on the synchronous path is persisted
+        // as a Failed task and returned as its result; run() does not throw
+        // for executor failures (persistence failures still propagate).
+        $this->executor = ScriptedExecutor::throwing();
+
+        $response = $this->call('SendMessage', ['message' => self::userMessage()]);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('TASK_STATE_FAILED', Requests::body($response)['result']['task']['status']['state']);
+    }
+
+    #[Test]
+    public function storedTaskIsRetainedAfterSendMessage(): void
+    {
+        $this->call('SendMessage', ['message' => self::userMessage()]);
+
+        self::assertCount(1, $this->tasks->all());
+        $this->assertInstanceOf(TaskRecord::class, $this->tasks->all()[0]);
+        self::assertSame(1, $this->executor->runCount);
+    }
+
+    #[Test]
+    public function sendMessageWithReturnImmediatelyDoesNotRunTheAgent(): void
+    {
+        $response = $this->call('SendMessage', [
+            'message'       => self::userMessage(),
+            'configuration' => ['returnImmediately' => true],
+        ]);
+
+        $task = Requests::body($response)['result']['task'];
+
+        // Submitted, not answered: the worker will pick this up.
+        self::assertSame('TASK_STATE_SUBMITTED', $task['status']['state']);
+        self::assertArrayNotHasKey('artifacts', $task);
+        self::assertSame(0, $this->executor->runCount);
+    }
+
+    #[Test]
+    public function returnImmediatelyFalseStillBlocks(): void
+    {
+        $response = $this->call('SendMessage', [
+            'message'       => self::userMessage(),
+            'configuration' => ['returnImmediately' => false],
+        ]);
+
+        $task = Requests::body($response)['result']['task'];
+
+        self::assertSame('TASK_STATE_COMPLETED', $task['status']['state']);
+        self::assertSame(1, $this->executor->runCount);
+    }
+
+    #[Test]
+    public function aRetriedSubmitReturnsTheSameTask(): void
+    {
+        $params = [
+            'message'       => self::userMessage('hi', ['messageId' => 'msg-7']),
+            'configuration' => ['returnImmediately' => true],
+        ];
+
+        $first  = Requests::body($this->call('SendMessage', $params));
+        $second = Requests::body($this->call('SendMessage', $params));
+
+        self::assertSame(
+            $first['result']['task']['id'],
+            $second['result']['task']['id'],
+        );
+        self::assertCount(1, $this->tasks->all());
+    }
+
+    #[Test]
+    public function anUnclaimedSubmittedTaskIsCanceledImmediately(): void
+    {
+        $submitted = Requests::body($this->call('SendMessage', [
+            'message'       => self::userMessage(),
+            'configuration' => ['returnImmediately' => true],
+        ]));
+        $id        = $submitted['result']['task']['id'];
+
+        $body = Requests::body($this->call('CancelTask', ['id' => $id]));
+
+        self::assertSame('TASK_STATE_CANCELED', $body['result']['task']['status']['state']);
+    }
+
+    #[Test]
+    public function aRunningTaskIsFlaggedForCancellationAndStaysRunning(): void
+    {
+        $submitted = Requests::body($this->call('SendMessage', [
+            'message'       => self::userMessage(),
+            'configuration' => ['returnImmediately' => true],
+        ]));
+        $id        = $submitted['result']['task']['id'];
+
+        $this->tasks->claimNext('worker-1', 60);
+
+        $body = Requests::body($this->call('CancelTask', ['id' => $id]));
+
+        // Cancellation is best effort: the worker is mid-execution and stops at
+        // its next checkpoint.
+        self::assertSame('TASK_STATE_WORKING', $body['result']['task']['status']['state']);
+        self::assertTrue($this->tasks->isCancelRequested($id));
+    }
+
+    #[Test]
+    public function cancelingAnUnknownTaskIsNotFound(): void
+    {
+        $response = $this->call('CancelTask', ['id' => 'ghost']);
+        $body     = Requests::body($response);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(-32001, $body['error']['code']);
+    }
+}
