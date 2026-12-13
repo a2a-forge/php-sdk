@@ -87,7 +87,7 @@ CORE sources refer only to PHP-native types. Consequences, all deliberate:
 |---|---|---|
 | `a2a-forge/core` | This package (repo root) | Released extraction (E6.1) |
 | `a2a-forge/mezzio` | Mezzio integration: PSR-15 handlers, route registrar, generic composition root, typed server config | Planned (E6.3) |
-| `a2a-forge/storage-sqlite` | PDO-SQLite `TaskStoreInterface` | Planned (E6.2) |
+| `a2a-forge/storage-sqlite` | PDO-SQLite `TaskStoreInterface` | Extracted (E6.2), under `packages/storage-sqlite/` |
 | `a2a-forge/client-http` | Generic PSR-18 A2A client, card discovery | Planned (E6.4) |
 | streaming / push / auth / signing / observability / CLI | Extension points only (core contracts already segregate capabilities) | Deferred |
 
@@ -119,10 +119,71 @@ Known intentional differences at extraction time:
 
 ## Boundary enforcement
 
-`tests/Boundary/CoreDependencyBoundaryTest.php` tokenizes every file under
+`tests/CoreDependencyBoundaryTest.php` tokenizes every file under
 `src/` (auto-discovered, not a hand-maintained list) and fails on any
 reference to forbidden prefixes (`DevFlow\`, `Psr\`, `Mezzio\`, `Laminas\`,
-`Symfony\`, `Doctrine\`, `GuzzleHttp\`, `Ramsey\`, …) in imports, qualified
-names, or class-name strings, plus a Composer-metadata check that `require`
-contains nothing but `php`. Documentation/comments are not code references
-and do not false-positive.
+`Symfony\`, `Doctrine\`, `GuzzleHttp\`, `Ramsey\`, …) in imports (including
+grouped/aliased), qualified names, class-name strings, or names built by
+concatenating string literals; it also bans dynamic class-loading symbols
+(`eval`, `class_alias`) and checks Composer metadata (`require` php-only,
+dev requirements limited to test tooling). Names assembled at runtime from
+non-literal parts remain a documented limit of the guard. Documentation/
+comments are not code references and do not false-positive. The SQLite
+package carries the equivalent guard for its own `src/` in
+`packages/storage-sqlite/tests/PackageBoundaryTest.php`.
+
+Coding standard: `phpcs.xml.dist` (repository root, PSR-12 based with
+documented deviations) covers `src/`, `tests/`, and `packages/`.
+
+## Storage package (`a2a-forge/storage-sqlite`)
+
+Why SQLite is an optional package: durable persistence is an operational
+choice, not protocol. CORE defines the `TaskStoreInterface` contract and
+ships `InMemoryTaskStore` as the reference/testing implementation; hosts
+that need durability across processes plug in this package (or a future
+server-database package) without CORE gaining PDO, filesystem, or
+extension requirements.
+
+Why the interface stays in CORE: `TaskExecutionService` — the single
+lifecycle owner — depends only on the interface, so the nine-state machine,
+idempotent submission, and checkpoint semantics are identical no matter
+which store backs them. The ported contract suites (CORE lifecycle tests;
+the SQLite package's store, legacy-state, cancellation-concurrency, and
+multi-connection suites) pin that equivalence.
+
+Why Mona's `AgentRunStateStore` is not in the public package: it is a
+host-specific port (Mona's AutonomousRunner checkpoint reads) whose types
+and semantics belong to the host. The extracted store implements only
+`TaskStoreInterface` — notably, `has()`/`isCancelRequested()` are already
+CORE interface methods, and `history()` remains as a convenience accessor
+beyond the interface, mirroring `InMemoryTaskStore`.
+
+Publishing: `packages/storage-sqlite/` subtree-splits into its own
+repository (`github.com/a2a-forge/storage-sqlite`) on the shared monorepo
+tag; its `composer.json` already requires `a2a-forge/core` with a normal
+constraint (`^1.0`) plus `ext-pdo`/`ext-pdo_sqlite`. The in-monorepo path
+repository (with a local `1.0.0` version override for the untagged root
+package) is development scaffolding and is removed/hygiened at split time.
+
+### Host cutover requirements (Mona, phase E6.6)
+
+Mona's dual-interface `SqliteTaskStore` stays operational until E6.6; no
+rewiring happens during extraction. At cutover Mona must:
+
+1. Depend on `a2a-forge/core` + `a2a-forge/storage-sqlite` (path repos
+   during transition, Packagist after release) and delete its local
+   `DevFlow\A2a\` CORE copies behind deprecated alias shims for one
+   transition release.
+2. Replace its dual-interface SQLite store with a Mona-side decorator that
+   composes the public `SqliteTaskStore` and additionally satisfies
+   `AgentRunStateStore` (`has`, `isCancelRequested`, `history` — all
+   delegable to the composed store).
+3. Point its existing database files at the new store unchanged: schema,
+   table names, column meanings, and dual-read state vocabulary are
+   identical by design; verify with the legacy-state suite against a
+   production-shaped database copy before switching.
+4. Re-run Mona's A2A, AutonomousRunner/Swoole, and chat-delegation suites
+   against the composed store and compare with the E6.1.1 baseline
+   (573 / 24 / 7 tests).
+5. Remove the shims and the Mona-local store copies after one transition
+   release.

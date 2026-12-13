@@ -134,7 +134,8 @@ This repository is the monorepo root for A2A Forge. Planned sibling packages
 
 - `a2a-forge/mezzio` — PSR-15 handlers, route registration, generic server
   composition for Mezzio applications.
-- `a2a-forge/storage-sqlite` — durable PDO-SQLite `TaskStoreInterface`.
+- `a2a-forge/storage-sqlite` — durable PDO-SQLite `TaskStoreInterface`
+  (extracted; see `packages/storage-sqlite/README.md`).
 - `a2a-forge/client-http` — generic PSR-18 HTTP client for remote agents.
 
 They will be published from this repository by subtree split; see
