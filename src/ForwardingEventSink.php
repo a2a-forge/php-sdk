@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace A2aForge\Core;
+
+use A2aForge\Core\TaskRecord;
+use Throwable;
+
+use function max;
+
+/**
+ * Sink used by {@see TaskExecutionService}: persists every event to the task
+ * store, notifies the lifecycle listener, forwards downstream, and answers
+ * the cooperative cancellation probe from the store. Assigns monotonic
+ * per-execution sequence numbers to events that arrive unsequenced.
+ */
+final class ForwardingEventSink implements ExecutionEventSink
+{
+    private int $sequence = 0;
+
+    public function __construct(
+        private readonly TaskStoreInterface $tasks,
+        private readonly TaskRecord $record,
+        private readonly ?ExecutionEventSink $downstream = null,
+        private readonly ?TaskLifecycleListener $listener = null,
+        private readonly ?ListenerFailureHandlerInterface $failureHandler = null,
+    ) {
+    }
+
+    #[Override]
+    public function onEvent(ExecutionEvent $event): void
+    {
+        if ($event->sequence === 0) {
+            $event = $event->withSequence(++$this->sequence);
+        } else {
+            $this->sequence = max($this->sequence, $event->sequence);
+        }
+
+        $this->tasks->appendEvent($this->record->taskId, $event);
+        $this->notifyListener($event);
+        $this->downstream?->onEvent($event);
+    }
+
+    /**
+     * E2 §9: a throwing listener never alters the persisted event, never
+     * fails the execution, and never recurses. The failure is first
+     * recorded durably via the store diagnostic port (bypasses this
+     * sink and the listener, best-effort), then reported to the optional
+     * failure handler exactly once and swallowed.
+     */
+    private function notifyListener(ExecutionEvent $event): void
+    {
+        if ($this->listener === null) {
+            return;
+        }
+
+        try {
+            $this->listener->onEvent($this->record, $event);
+        } catch (Throwable $failure) {
+            try {
+                $this->tasks->appendDiagnostic($this->record->taskId, 'listener_failure', [
+                    'hook'      => 'event',
+                    'exception' => $failure::class,
+                    'message'   => $failure->getMessage(),
+                ]);
+            } catch (Throwable) {
+            }
+
+            if ($this->failureHandler === null) {
+                return;
+            }
+
+            try {
+                $this->failureHandler->onListenerFailure($this->record, 'event', $failure);
+            } catch (Throwable) {
+            }
+        }
+    }
+
+    #[Override]
+    public function isCancelRequested(): bool
+    {
+        return $this->tasks->isCancelRequested($this->record->taskId);
+    }
+}
