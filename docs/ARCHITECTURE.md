@@ -86,7 +86,7 @@ CORE sources refer only to PHP-native types. Consequences, all deliberate:
 | Package | Responsibility | Status |
 |---|---|---|
 | `a2a-forge/core` | This package (repo root) | Released extraction (E6.1) |
-| `a2a-forge/mezzio` | Mezzio integration: PSR-15 handlers, route registrar, generic composition root, typed server config | Planned (E6.3) |
+| `a2a-forge/mezzio` | Mezzio integration: PSR-15 handlers, route registrar, generic composition root, typed server config | Extracted (E6.3), under `packages/mezzio/` |
 | `a2a-forge/storage-sqlite` | PDO-SQLite `TaskStoreInterface` | Extracted (E6.2), under `packages/storage-sqlite/` |
 | `a2a-forge/client-http` | Generic PSR-18 A2A client, card discovery | Planned (E6.4) |
 | streaming / push / auth / signing / observability / CLI | Extension points only (core contracts already segregate capabilities) | Deferred |
@@ -130,7 +130,11 @@ dev requirements limited to test tooling). Names assembled at runtime from
 non-literal parts remain a documented limit of the guard. Documentation/
 comments are not code references and do not false-positive. The SQLite
 package carries the equivalent guard for its own `src/` in
-`packages/storage-sqlite/tests/PackageBoundaryTest.php`.
+`packages/storage-sqlite/tests/PackageBoundaryTest.php`. The Mezzio
+package carries the equivalent host-freedom guard for its `src/` in
+`packages/mezzio/tests/PackageBoundaryTest.php` (forbidden host/upstream
+references in sources; production `require` limited to CORE plus the
+declared PSR/Mezzio/Diactoros set — notably no `client-http` dependency).
 
 Coding standard: `phpcs.xml.dist` (repository root, PSR-12 based with
 documented deviations) covers `src/`, `tests/`, and `packages/`.
@@ -187,3 +191,58 @@ rewiring happens during extraction. At cutover Mona must:
    (573 / 24 / 7 tests).
 5. Remove the shims and the Mona-local store copies after one transition
    release.
+
+## Mezzio package (`a2a-forge/mezzio`)
+
+Why Mezzio integration is its own package: HTTP translation is framework
+policy, not protocol. CORE defines handlers' domain inputs/outputs
+(`TaskExecutionService`, `TaskStoreInterface`, executor/card-provider
+contracts) and never references PSR or Mezzio types; this package owns
+the PSR-15 handlers (JSON-RPC and HTTP+JSON), the Agent Card discovery
+handler, route registration, typed `ServerConfig` validation, and thin
+PSR-11 factories delegating to the `AgentServer` composition root.
+
+Composition contracts (E6.0.1): `AgentServer::create()` is the explicit
+primary path; `fromContainer()` resolves store/executor eagerly and the
+card provider/PSR-17 factories lazily (Diactoros fallback, a declared
+runtime dependency). `ServerConfig` (flat `a2a-forge` section) requires
+`agent_id` + structurally valid `base_url`, defaults `base_path` to
+`/a2a` and `discovery_path` to `/.well-known/agent-card.json`
+(independent of the base path), and enforces the timeout model loudly:
+`workerLeaseSeconds` must exceed `executionTimeoutSeconds` (default
+300s; worker lease default execution + 60s). `TaskWorker` stays in CORE;
+only its factory (worker id/`resumable`/`verbose` from the nested
+`a2a-forge.worker` section) lives here, unregistered by `ConfigProvider`
+because hosting the worker loop is a host-process concern.
+
+Deliberate exclusions: no host adapters (kernel/MCP/registry types), no
+per-agent special cases (e.g. no coordinator identity), no client
+dependency (client-http is a separate E6.4 package; the two must never
+depend on each other), no streaming transport, push, auth, or signing.
+
+Publishing: `packages/mezzio/` subtree-splits into its own repository on
+the shared monorepo tag; its `composer.json` requires `a2a-forge/core`
+with a normal constraint (`^1.0`). The in-monorepo path repository (with
+a local `1.0.0` version override for the untagged root package) is
+development scaffolding and is removed/hygiened at split time, exactly
+like `storage-sqlite`.
+
+### Host cutover requirements (Mona, phase E6.6)
+
+Mona's `DevFlow\A2a` Mezzio integration stays untouched until E6.6. At
+cutover Mona must:
+
+1. Depend on `a2a-forge/mezzio` (path repo during transition, Packagist
+   after release) and delete its local handler/registrar/factory copies
+   behind deprecated alias shims for one transition release.
+2. Rewire composition onto `AgentServer`/`ServerConfig`: Mona's
+   host-specific provider layer (executor/card providers, capability
+   population) stays Mona-side and registers the CORE interfaces;
+   `A2aConfig`'s environment/legacy mapping collapses into the host's
+   own `config` array construction.
+3. Re-point route registration at `AgentServer::registerRoutes()` (or
+   `A2aRouteRegistrar` with Mona's mount/discovery paths) and verify the
+   nine route names/paths against the E6.3 suite expectations.
+4. Re-run Mona's A2A, AutonomousRunner/Swoole, and chat-delegation
+   suites and compare with the E6.3 baseline (573 / 24 / 7 tests).
+5. Remove the shims after one transition release.
