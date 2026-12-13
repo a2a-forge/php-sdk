@@ -88,7 +88,7 @@ CORE sources refer only to PHP-native types. Consequences, all deliberate:
 | `a2a-forge/core` | This package (repo root) | Released extraction (E6.1) |
 | `a2a-forge/mezzio` | Mezzio integration: PSR-15 handlers, route registrar, generic composition root, typed server config | Extracted (E6.3), under `packages/mezzio/` |
 | `a2a-forge/storage-sqlite` | PDO-SQLite `TaskStoreInterface` | Extracted (E6.2), under `packages/storage-sqlite/` |
-| `a2a-forge/client-http` | Generic PSR-18 A2A client, card discovery | Planned (E6.4) |
+| `a2a-forge/client-http` | Bounded HTTP transport: `BoundedHttpClientInterface` + Guzzle implementation with enforced timeouts/size limits (no protocol client) | Extracted (E6.4), under `packages/client-http/` |
 | streaming / push / auth / signing / observability / CLI | Extension points only (core contracts already segregate capabilities) | Deferred |
 
 Publishing model: this repository is the monorepo root; sibling packages live
@@ -135,6 +135,10 @@ package carries the equivalent host-freedom guard for its `src/` in
 `packages/mezzio/tests/PackageBoundaryTest.php` (forbidden host/upstream
 references in sources; production `require` limited to CORE plus the
 declared PSR/Mezzio/Diactoros set — notably no `client-http` dependency).
+The client-http package has the same guard in
+`packages/client-http/tests/PackageBoundaryTest.php` (no host/framework/
+sibling references; production `require` limited to CORE, Guzzle, and the
+PSR interfaces it directly uses).
 
 Coding standard: `phpcs.xml.dist` (repository root, PSR-12 based with
 documented deviations) covers `src/`, `tests/`, and `packages/`.
@@ -246,3 +250,76 @@ cutover Mona must:
 4. Re-run Mona's A2A, AutonomousRunner/Swoole, and chat-delegation
    suites and compare with the E6.3 baseline (573 / 24 / 7 tests).
 5. Remove the shims after one transition release.
+
+## Client transport package (`a2a-forge/client-http`)
+
+Extraction mapping (Mona → package): `BoundedHttpClientInterface`
+(contract; approved to live outside CORE because CORE is zero-PSR) and
+`GuzzleBoundedHttpClient` moved to `A2aForge\Client\Http\`. Everything
+else client-shaped in Mona stays Mona-side for now: `HttpA2aClient`
+(the protocol client) is host-coupled (DomainKernel `AgentTask`/
+`AgentResult`/`TaskState`, `KernelResultConverter`, Ramsey IDs,
+polling orchestration, public transport getters consumed by Mona's
+remote-agent provider), and `HttpA2aClientFactory` is host
+configuration (typed `A2aConfig`, container PSR-17 factories). The
+E6.0.1-planned `ClientConfig` and card discovery are therefore **not**
+in this package: transport timeout is the existing per-request
+parameter of `sendBounded()`, and a native protocol client (which
+would own card discovery and F-A9 mapping) is future work that will
+consume this transport via `instanceof` feature detection. This is a
+documented narrowing of the E6.0.1 matrix row, not a silent change —
+see the E6.4 report, finding G-2.
+
+Transport guarantees (all pinned by tests): per-request timeout
+validated finite/`> 0` (curl `0` = unbounded is rejected), applied as
+overall timeout with connect timeout capped at 5s; response bodies
+size-bounded (default 10 MiB) via declared-length fast-fail plus
+chunked counting during consumption — never an unbounded `(string)`
+cast — raising `ResponseSizeExceededException`; redirects off unless
+explicitly enabled (max 5, http(s) only, strict; Guzzle strips
+Authorization/Cookie cross-origin); HTTP error statuses returned, not
+thrown; transport failures propagate as Guzzle PSR-18 exceptions
+unchanged (curl errno distinguishes timeout 28 from refused 7); only
+http(s) schemes sent; TLS verification never weakened; no retries, no
+logging, no URL/header rewriting, no SSRF claims (endpoint policy is
+the caller's layer).
+
+Timeout vocabulary stays distinct: this package's per-request
+transport timeout is neither the server-side
+`executionTimeoutSeconds`/`leaseSeconds` (mezzio `ServerConfig`) nor a
+protocol client's operation-level wait/poll budgets; no inequality
+between them is imposed here.
+
+Intentional differences from Mona's original implementation:
+`sendBounded()` now forces `http_errors=false` and an explicit
+redirect policy instead of inheriting Guzzle client defaults
+(redirects-followed/throw-on-4xx), validates timeouts and schemes,
+and enforces the new size limit on both send paths. `wrap()` and the
+constructor accept optional limit/redirect parameters (backward
+compatible additions). Mona's `HttpA2aClient` does not yet consume
+`sendBounded()` (it duplicates the Guzzle options inline) — rewiring
+it is E6.6-era work.
+
+Publishing: `packages/client-http/` subtree-splits into its own
+repository on the shared monorepo tag; its `composer.json` requires
+`a2a-forge/core` with a normal constraint (`^1.0`) plus
+`guzzlehttp/guzzle`, `psr/http-client`, `psr/http-message`. The
+in-monorepo path repository (with a local `1.0.0` version override
+for the untagged root package) is development scaffolding and is
+removed/hygiened at split time, exactly like the sibling packages.
+
+### Host cutover requirements (Mona, phase E6.6)
+
+1. Depend on `a2a-forge/client-http` (path repo during transition,
+   Packagist after release); delete Mona's local
+   `BoundedHttpClientInterface`/`GuzzleBoundedHttpClient` copies
+   behind deprecated alias shims for one transition release.
+2. Rewire `HttpA2aClient::post()` onto `sendBounded()` (dropping its
+   inline Guzzle options and its unbounded non-Guzzle fallback, or
+   feature-detecting honestly), and decide the fate of the
+   kernel-coupled protocol client (native rewrite vs. Mona-side
+   adapter) before E6.6 completes.
+3. Re-run Mona's A2A, AutonomousRunner/Swoole, chat-delegation, and
+   agent-runtime Unit suites against the E6.4 baselines
+   (573 / 24 / 7 / 262 tests).
+4. Remove the shims after one transition release.

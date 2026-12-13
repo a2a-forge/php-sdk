@@ -137,7 +137,9 @@ This repository is the monorepo root for A2A Forge. Planned sibling packages
   `packages/mezzio/README.md`).
 - `a2a-forge/storage-sqlite` — durable PDO-SQLite `TaskStoreInterface`
   (extracted; see `packages/storage-sqlite/README.md`).
-- `a2a-forge/client-http` — generic PSR-18 HTTP client for remote agents.
+- `a2a-forge/client-http` — bounded HTTP transport (`BoundedHttpClientInterface`
+  + Guzzle implementation) for client-side integrations (extracted; see
+  `packages/client-http/README.md`).
 
 They will be published from this repository by subtree split; see
 `docs/ARCHITECTURE.md`.
