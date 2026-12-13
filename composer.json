@@ -1,0 +1,36 @@
+{
+    "name": "a2a-forge/core",
+    "description": "Framework-independent PHP core for the Agent2Agent (A2A) protocol: native protocol types, task lifecycle, execution contracts, and pluggable task persistence — with zero PSR or framework dependencies.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["a2a", "agent2agent", "ai-agents", "protocol", "sdk"],
+    "authors": [
+        {
+            "name": "A2A Forge contributors"
+        }
+    ],
+    "require": {
+        "php": ">=8.3"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^12.5 || ^13.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "A2aForge\\Core\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "A2aForge\\Core\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit --colors=always"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
