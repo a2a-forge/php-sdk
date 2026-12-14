@@ -140,6 +140,11 @@ This repository is the monorepo root for A2A Forge. Planned sibling packages
 - `a2a-forge/client-http` — bounded HTTP transport (`BoundedHttpClientInterface`
   + Guzzle implementation) for client-side integrations (extracted; see
   `packages/client-http/README.md`).
+- `a2a-forge/client` — native JSON-RPC protocol client
+  (`A2aClientInterface`), `ClientConfig`, Agent Card discovery and F-A9
+  state mapping over the bounded transport (extracted; see
+  `packages/client/README.md`). Live two-agent proof harness:
+  `integration/two-agent/`.
 
 They will be published from this repository by subtree split; see
 `docs/ARCHITECTURE.md`.

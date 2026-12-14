@@ -16,11 +16,10 @@ the public package contains no host-specific code.
 └───────────────┬─────────────────────────────────────────────┘
                 │ depends on
 ┌───────────────▼─────────────────────────────────────────────┐
-│ a2a-forge/mezzio        a2a-forge/storage-sqlite              │
-│ (planned)               a2a-forge/client-http (planned)       │
-│  PSR-15 handlers,        durable TaskStoreInterface impls,    │
-│  routing, composition,   generic PSR-18 HTTP client           │
-│  typed server config                                          │
+│ a2a-forge/mezzio          a2a-forge/storage-sqlite             │
+│  PSR-15 handlers,          durable TaskStoreInterface impls,  │
+│  routing, composition,     protocol client (client),          │
+│  typed server config       bounded transport (client-http)    │
 └───────────────┬─────────────────────────────────────────────┘
                 │ depends on
 ┌───────────────▼─────────────────────────────────────────────┐
@@ -31,8 +30,11 @@ the public package contains no host-specific code.
 └───────────────────────────────────────────────────────────────┘
 ```
 
-Dependencies point **toward core only**. Core never depends on an integration,
-a framework, or a host. There are no cycles.
+Dependencies point **toward core**. The single deliberate exception is
+`client → client-http` (bounded transport is a strictly lower layer than
+protocol orchestration; E6.5 decision doc §3) — still acyclic, and mezzio /
+storage-sqlite stay independent of both. Core never depends on an
+integration, a framework, or a host. There are no cycles.
 
 ## What belongs in CORE
 
@@ -89,6 +91,7 @@ CORE sources refer only to PHP-native types. Consequences, all deliberate:
 | `a2a-forge/mezzio` | Mezzio integration: PSR-15 handlers, route registrar, generic composition root, typed server config | Extracted (E6.3), under `packages/mezzio/` |
 | `a2a-forge/storage-sqlite` | PDO-SQLite `TaskStoreInterface` | Extracted (E6.2), under `packages/storage-sqlite/` |
 | `a2a-forge/client-http` | Bounded HTTP transport: `BoundedHttpClientInterface` + Guzzle implementation with enforced timeouts/size limits (no protocol client) | Extracted (E6.4), under `packages/client-http/` |
+| `a2a-forge/client` | Native JSON-RPC protocol client (`A2aClientInterface`), `ClientConfig`, Agent Card discovery, F-A9 state mapping | Extracted (E6.5), under `packages/client/` |
 | streaming / push / auth / signing / observability / CLI | Extension points only (core contracts already segregate capabilities) | Deferred |
 
 Publishing model: this repository is the monorepo root; sibling packages live
@@ -138,7 +141,12 @@ declared PSR/Mezzio/Diactoros set — notably no `client-http` dependency).
 The client-http package has the same guard in
 `packages/client-http/tests/PackageBoundaryTest.php` (no host/framework/
 sibling references; production `require` limited to CORE, Guzzle, and the
-PSR interfaces it directly uses).
+PSR interfaces it directly uses). The client package carries the equivalent
+guard in `packages/client/tests/PackageBoundaryTest.php` (no
+host/framework/concrete-transport references; production `require` limited
+to CORE, client-http, and the PSR interfaces — notably no direct Guzzle
+dependency; the optional CORE capability interfaces are deliberately not
+implemented).
 
 Coding standard: `phpcs.xml.dist` (repository root, PSR-12 based with
 documented deviations) covers `src/`, `tests/`, and `packages/`.
@@ -264,11 +272,12 @@ remote-agent provider), and `HttpA2aClientFactory` is host
 configuration (typed `A2aConfig`, container PSR-17 factories). The
 E6.0.1-planned `ClientConfig` and card discovery are therefore **not**
 in this package: transport timeout is the existing per-request
-parameter of `sendBounded()`, and a native protocol client (which
-would own card discovery and F-A9 mapping) is future work that will
-consume this transport via `instanceof` feature detection. This is a
+parameter of `sendBounded()`, and the native protocol client (which
+owns card discovery and F-A9 mapping) was extracted in E6.5 as
+`a2a-forge/client`, consuming this transport via `instanceof` feature
+detection — see the client section below. This is a
 documented narrowing of the E6.0.1 matrix row, not a silent change —
-see the E6.4 report, finding G-2.
+see the E6.4 report, finding G-2, and the E6.5 decision doc §9 (D-1/D-2).
 
 Transport guarantees (all pinned by tests): per-request timeout
 validated finite/`> 0` (curl `0` = unbounded is rejected), applied as
@@ -323,3 +332,79 @@ removed/hygiened at split time, exactly like the sibling packages.
    agent-runtime Unit suites against the E6.4 baselines
    (573 / 24 / 7 / 262 tests).
 4. Remove the shims after one transition release.
+
+## Protocol client package (`a2a-forge/client`)
+
+Extraction mapping (E6.5): the deferred half of the E6.0.1 client-http
+matrix row — native protocol client, `ClientConfig`, card discovery,
+F-A9 client-side mapping — landed in its own package
+(`A2aForge\Client\Protocol\`) instead of inside client-http. Rationale
+and approval basis: `docs/architecture/A2A-E6.5-Client-Architecture-Decisions.md`
+(Option A over B/C; deviations D-1/D-2 recorded there). The package
+depends on CORE and on client-http **only** for the
+`BoundedHttpClientInterface` capability contract, feature-detected via
+`instanceof`; it references no concrete transport and no framework. The
+bounded guarantee (per-request timeout, size limit) therefore exists
+exactly when the injected transport implements that contract; a plain
+PSR-18 transport is used without any timeout claim — documented, never
+hidden.
+
+Pinned semantics (E6.5 decision doc §4/§5, all unit- and harness-tested):
+
+- `JsonRpcA2aClient` implements exactly CORE's five core operations.
+  Optional capability interfaces (streaming, task list, extended card)
+  and the HTTP+JSON/REST client binding are deferred, not stubbed.
+- Timeouts stay vocabulary-distinct: `transportTimeoutSeconds` (per
+  request, ClientConfig) vs. per-call wait budgets vs. server-side
+  execution/lease values; no inequality is enforced. A budgeted
+  `sendMessage` decomposes into submit (`returnImmediately`) + poll, so
+  budget expiry returns the last observed non-terminal state with
+  `a2a.still_running` metadata and the server-issued handle. A transport
+  timeout on a handle-less blocking send is a categorised transport
+  failure, not a fabricated handle (decision D-3).
+- Remote outcomes never throw: JSON-RPC errors preserve
+  `a2a.remote_error_code` / `a2a.remote_error_reason` (e.g.
+  `TASK_NOT_FOUND`, `TASK_NOT_CANCELABLE`); transport failures carry
+  `a2a.transport_error` (`timeout|connection|response_too_large|
+  invalid_response|http_error`).
+- F-A9 client side: unrecognized/missing remote states map lossily to
+  `Failed` with `a2a.state_unmapped = true` and bounded
+  `a2a.remote_state_raw` (sentinel `"<missing>"`, 256-char cap — E6.0.1
+  OPEN #4 pinned for the client in decision D-4). The CORE-side half
+  (single history diagnostic at `finishWithResult`, key stripping)
+  remains future work.
+- `AgentCardDiscovery` fetches and validates cards (`name`/`description`
+  required) and fails loudly — never a silent fallback card. Discovery
+  is an explicit step; the client does not auto-discover.
+
+Live proof: `integration/two-agent/` runs a real coordinator→researcher
+delegation between two independent PHP processes over loopback HTTP
+(mezzio handlers + SQLite stores + CORE TaskWorkers + this client), plus
+restart-persistence, cancellation, idempotency, budget, unknown-state,
+oversize and transport-failure scenarios (15 tests). This closes the
+class of claim behind E3 finding F-E3-1 (live delegation unverified)
+for the extracted packages; Mona's own live path stays E6.6 scope.
+
+Publishing: `packages/client/` subtree-splits into its own repository on
+the shared monorepo tag; its `composer.json` requires `a2a-forge/core`
+and `a2a-forge/client-http` with normal constraints (`^1.0`). The
+in-monorepo path repositories (with local `1.0.0` version overrides) are
+development scaffolding and are removed/hygiened at split time, exactly
+like the sibling packages.
+
+### Host cutover requirements (Mona, phase E6.6)
+
+1. Depend on `a2a-forge/client` (+ `client-http`) via path repo during
+   transition; decide the fate of Mona's kernel-coupled `HttpA2aClient`
+   (replace with `JsonRpcA2aClient` behind a Mona-side adapter to
+   `AgentTask`/`AgentResult`/`TaskState`, or keep the kernel client
+   consuming `sendBounded()`) before E6.6 completes.
+2. Thread the F-A9 metadata (`a2a.state_unmapped`, `a2a.remote_state_raw`)
+   through Mona's result conversion (E6.0.1 WS4 steps 2–4) so lossy
+   mappings stay visible end-to-end; the client side is done (E6.5).
+3. Replace hardcoded delegate budgets in host bins with the typed
+   `blockingBudgetSeconds` method parameter (WS3).
+4. Re-run Mona's A2A, AutonomousRunner/Swoole, chat-delegation, and
+   agent-runtime Unit suites against the E6.5 baselines
+   (573 / 24 / 7 / 262 tests).
+5. Remove transition shims after one release.
