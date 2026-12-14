@@ -18,8 +18,8 @@ use Throwable;
 interface ListenerFailureHandlerInterface
 {
     /**
-     * @param string $hook One of 'transition', 'event' or 'run' — the guarded
-     *                     listener call site that failed.
+     * @param string $hook One of 'transition', 'event', 'run' or 'downstream'
+     *                     — the guarded call site that failed.
      */
     public function onListenerFailure(TaskRecord $record, string $hook, Throwable $failure): void;
 }

@@ -39,15 +39,12 @@ final class ForwardingEventSink implements ExecutionEventSink
 
         $this->tasks->appendEvent($this->record->taskId, $event);
         $this->notifyListener($event);
-        $this->downstream?->onEvent($event);
+        $this->notifyDownstream($event);
     }
 
     /**
      * E2 §9: a throwing listener never alters the persisted event, never
-     * fails the execution, and never recurses. The failure is first
-     * recorded durably via the store diagnostic port (bypasses this
-     * sink and the listener, best-effort), then reported to the optional
-     * failure handler exactly once and swallowed.
+     * fails the execution, and never recurses.
      */
     private function notifyListener(ExecutionEvent $event): void
     {
@@ -58,23 +55,56 @@ final class ForwardingEventSink implements ExecutionEventSink
         try {
             $this->listener->onEvent($this->record, $event);
         } catch (Throwable $failure) {
-            try {
-                $this->tasks->appendDiagnostic($this->record->taskId, 'listener_failure', [
-                    'hook'      => 'event',
-                    'exception' => $failure::class,
-                    'message'   => $failure->getMessage(),
-                ]);
-            } catch (Throwable) {
-            }
+            $this->recordFailure('event', $failure);
+        }
+    }
 
-            if ($this->failureHandler === null) {
-                return;
-            }
+    /**
+     * The downstream sink (e.g. a stream frame collector or a host event
+     * consumer) is held to the same isolation boundary as the listener:
+     * its failure is recorded and reported, never propagated into the
+     * executor. Persistence already happened, so the event is durable
+     * regardless of downstream health.
+     */
+    private function notifyDownstream(ExecutionEvent $event): void
+    {
+        if ($this->downstream === null) {
+            return;
+        }
 
-            try {
-                $this->failureHandler->onListenerFailure($this->record, 'event', $failure);
-            } catch (Throwable) {
-            }
+        try {
+            $this->downstream->onEvent($event);
+        } catch (Throwable $failure) {
+            $this->recordFailure('downstream', $failure);
+        }
+    }
+
+    /**
+     * Shared failure recording for guarded notification call sites
+     * (E2 §9): the failure is first recorded durably via the store
+     * diagnostic port (bypasses this sink and the listener, best-effort),
+     * then reported to the optional failure handler exactly once and
+     * swallowed. Failures while recording or reporting are themselves
+     * swallowed — neither may reintroduce an exception into execution.
+     */
+    private function recordFailure(string $hook, Throwable $failure): void
+    {
+        try {
+            $this->tasks->appendDiagnostic($this->record->taskId, 'listener_failure', [
+                'hook'      => $hook,
+                'exception' => $failure::class,
+                'message'   => $failure->getMessage(),
+            ]);
+        } catch (Throwable) {
+        }
+
+        if ($this->failureHandler === null) {
+            return;
+        }
+
+        try {
+            $this->failureHandler->onListenerFailure($this->record, $hook, $failure);
+        } catch (Throwable) {
         }
     }
 

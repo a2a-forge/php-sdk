@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace A2aForge\Core;
 
 use DateTimeImmutable;
+use InvalidArgumentException;
 use A2aForge\Core\A2aError;
 use A2aForge\Core\A2aTaskState;
 use A2aForge\Core\ExecutionEvent;
 use A2aForge\Core\ExecutionEventType;
 use A2aForge\Core\ExecutionResult;
+use A2aForge\Core\TaskEventCursorReaderInterface;
+use A2aForge\Core\TaskEventPage;
 use A2aForge\Core\TaskRecord;
+use A2aForge\Core\TaskSnapshot;
 use A2aForge\Core\TaskStoreInterface;
 use Override;
 
@@ -33,7 +37,7 @@ use function usort;
  * the synchronous path and for tests, and it defines the exact semantics
  * SqliteTaskStore must reproduce.
  */
-final class InMemoryTaskStore implements TaskStoreInterface
+final class InMemoryTaskStore implements TaskStoreInterface, TaskEventCursorReaderInterface
 {
     /** @var array<string, TaskRecord> */
     private array $tasks = [];
@@ -267,6 +271,79 @@ final class InMemoryTaskStore implements TaskStoreInterface
     public function history(string $taskId): array
     {
         return $this->has($taskId) ? $this->tasks[$taskId]->history : [];
+    }
+
+    /**
+     * The database sequence of an in-memory history row is its 1-based
+     * index in the record's append-ordered history — the exact
+     * equivalent of the SQLite store's per-task `seq` column. The
+     * rehydrated events keep their persisted execution sequence; the
+     * page cursor advances by database sequence, diagnostic rows
+     * included.
+     *
+     * @throws A2aError
+     * @throws InvalidArgumentException
+     */
+    #[Override]
+    public function eventsAfter(string $taskId, int $afterDatabaseSequence, int $limit): TaskEventPage
+    {
+        self::assertValidCursorRead($afterDatabaseSequence, $limit);
+
+        $record  = $this->get($taskId);
+        $history = $record->history;
+        $total   = count($history);
+
+        $events   = [];
+        $cursor   = $afterDatabaseSequence;
+        $examined = 0;
+
+        for ($seq = $afterDatabaseSequence + 1; $seq <= $total && $examined < $limit; ++$seq) {
+            $row = $history[$seq - 1];
+            ++$examined;
+            $cursor = $seq;
+
+            $data = $row['data'] ?? [];
+            $event = ExecutionEvent::fromPersistedRow(
+                $taskId,
+                $record->contextId,
+                (string) ($row['type'] ?? ''),
+                is_array($data) ? $data : [],
+            );
+
+            if ($event !== null) {
+                $events[] = $event;
+            }
+        }
+
+        return new TaskEventPage($events, $cursor);
+    }
+
+    /**
+     * @throws A2aError
+     */
+    #[Override]
+    public function snapshotWithCursor(string $taskId): TaskSnapshot
+    {
+        $record = $this->get($taskId);
+
+        // Single-threaded in-memory state: record and history length are
+        // read from the same immutable record value, so the snapshot and
+        // its cursor are consistent by construction.
+        return new TaskSnapshot($record, count($record->history));
+    }
+
+    /**
+     * @throws InvalidArgumentException
+     */
+    private static function assertValidCursorRead(int $afterDatabaseSequence, int $limit): void
+    {
+        if ($limit < 1) {
+            throw new InvalidArgumentException('Cursor read limit must be at least 1.');
+        }
+
+        if ($afterDatabaseSequence < 0) {
+            throw new InvalidArgumentException('Cursor must be at least 0.');
+        }
     }
 
     #[Override]

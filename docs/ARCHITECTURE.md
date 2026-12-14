@@ -47,6 +47,13 @@ integration, a framework, or a host. There are no cycles.
   `TaskRecord`, `InvalidStateTransitionException`, `AgentMismatchException`.
 - Persistence port: `TaskStoreInterface` (including `appendDiagnostic`, which
   bypasses listeners by contract) + reference `InMemoryTaskStore`.
+- Optional persistence-read capability: `TaskEventCursorReaderInterface`
+  with `TaskEventPage`/`TaskSnapshot` (S0/G3) — database-sequence cursor
+  reads over a task's persisted event history. Deliberately separate
+  from `TaskStoreInterface` so existing store implementations are not
+  broken; hosts feature-detect it. This is a persistence-read capability
+  only: no streaming, polling, subscription, or live-notification
+  mechanism is implied.
 - Observation: `TaskLifecycleListener`, `ListenerFailureHandlerInterface`.
 - Agent card: `AgentCardProviderInterface`, `StaticAgentCardProvider`.
 - Client contracts: `A2aClientInterface` and optional capability interfaces
@@ -54,7 +61,9 @@ integration, a framework, or a host. There are no cycles.
   `ExtendedCardClientInterface`).
 - Runners/helpers: `TaskWorker` (claim/lease loop over the store+service;
   logging via injected callable, no process-global side effects),
-  `ForwardingEventSink`.
+  `ForwardingEventSink` (persists each event first, then notifies the
+  lifecycle listener and the downstream sink — both exception-isolated
+  since S0/G0, with durable diagnostics and an optional failure handler).
 
 ## Why CORE has zero PSR dependencies
 
@@ -112,7 +121,8 @@ in both trees (verified by the ported test suite).
 
 Known intentional differences at extraction time:
 
-- `InMemoryTaskStore` in core implements only `TaskStoreInterface`; the
+- `InMemoryTaskStore` in core implements `TaskStoreInterface` plus the
+  optional `TaskEventCursorReaderInterface` (S0/G3); the
   host-specific dual-interface (`AgentRunStateStore` in Mona) stays in Mona
   via its own decorator/copy during transition. The extra `history()`
   convenience accessor is retained in core.
@@ -169,8 +179,9 @@ multi-connection suites) pin that equivalence.
 
 Why Mona's `AgentRunStateStore` is not in the public package: it is a
 host-specific port (Mona's AutonomousRunner checkpoint reads) whose types
-and semantics belong to the host. The extracted store implements only
-`TaskStoreInterface` — notably, `has()`/`isCancelRequested()` are already
+and semantics belong to the host. The extracted store implements
+`TaskStoreInterface` plus the optional `TaskEventCursorReaderInterface`
+(S0/G3 database-sequence cursor reads) — notably, `has()`/`isCancelRequested()` are already
 CORE interface methods, and `history()` remains as a convenience accessor
 beyond the interface, mirroring `InMemoryTaskStore`.
 

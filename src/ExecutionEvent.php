@@ -6,6 +6,11 @@ namespace A2aForge\Core;
 
 use A2aForge\Core\A2aTaskState;
 
+use function is_array;
+use function is_int;
+use function is_string;
+use function sprintf;
+
 /**
  * One native execution event (E1, D7). Delivery is at-least-once: sinks must
  * tolerate duplicates; {@see $sequence} is monotonic per execution and is
@@ -27,6 +32,107 @@ final readonly class ExecutionEvent
         public int $sequence = 0,
         public array $metadata = [],
     ) {
+    }
+
+    /**
+     * Rehydrate one persisted history row into an execution event
+     * (S0/G3). Rows are written by the stores' appendEvent path as
+     * `{type, data}` where `data` carries `sequence`, `metadata` and
+     * whichever of `state` / `text` / `artifact` were present.
+     *
+     * Returns `null` for rows that are not normal execution events:
+     * unknown/host types and every {@see ExecutionEventType::Diagnostic}
+     * row (diagnostics are returned by no cursor read; they only
+     * advance the database cursor — see
+     * {@see TaskEventCursorReaderInterface}). Only the persisted text
+     * is recovered for messages: message id, role and non-text parts
+     * were never persisted and are not fabricated.
+     *
+     * A row whose type IS a normal event type but whose payload is
+     * malformed (missing/non-integer execution sequence, unparseable
+     * state, non-string text, non-array artifact/metadata) is store
+     * corruption and throws rather than producing a valid-looking
+     * event from invented data.
+     *
+     * @param array<string, mixed> $data
+     *
+     * @throws A2aError INVALID_AGENT_RESPONSE on a malformed normal-event row
+     */
+    public static function fromPersistedRow(string $taskId, string $contextId, string $type, array $data): ?self
+    {
+        $eventType = ExecutionEventType::tryFrom($type);
+
+        if ($eventType === null || $eventType === ExecutionEventType::Diagnostic) {
+            return null;
+        }
+
+        $sequence = $data['sequence'] ?? null;
+        if (! is_int($sequence)) {
+            throw A2aError::invalidAgentResponse(sprintf(
+                'Persisted "%s" event for task "%s" has no integer execution sequence.',
+                $type,
+                $taskId,
+            ));
+        }
+
+        $metadata = $data['metadata'] ?? [];
+        if (! is_array($metadata)) {
+            throw A2aError::invalidAgentResponse(sprintf(
+                'Persisted "%s" event for task "%s" has non-array metadata.',
+                $type,
+                $taskId,
+            ));
+        }
+
+        $state = null;
+        if (isset($data['state'])) {
+            if (! is_string($data['state'])) {
+                throw A2aError::invalidAgentResponse(sprintf(
+                    'Persisted "%s" event for task "%s" has a non-string state.',
+                    $type,
+                    $taskId,
+                ));
+            }
+
+            try {
+                $state = A2aTaskState::fromProtocolValue($data['state']);
+            } catch (\InvalidArgumentException $e) {
+                throw A2aError::invalidAgentResponse(sprintf(
+                    'Persisted "%s" event for task "%s" has an unparseable state: %s',
+                    $type,
+                    $taskId,
+                    $e->getMessage(),
+                ));
+            }
+        }
+
+        $message = null;
+        if (isset($data['text'])) {
+            if (! is_string($data['text'])) {
+                throw A2aError::invalidAgentResponse(sprintf(
+                    'Persisted "%s" event for task "%s" has non-string text.',
+                    $type,
+                    $taskId,
+                ));
+            }
+
+            $message = A2aMessage::text($data['text'], $contextId);
+        }
+
+        $artifact = null;
+        if (isset($data['artifact'])) {
+            if (! is_array($data['artifact'])) {
+                throw A2aError::invalidAgentResponse(sprintf(
+                    'Persisted "%s" event for task "%s" has a non-array artifact.',
+                    $type,
+                    $taskId,
+                ));
+            }
+
+            $artifact = $data['artifact'];
+        }
+
+        return new self($taskId, $contextId, $eventType, $state, $message, $artifact, $sequence, $metadata);
     }
 
     public function withSequence(int $sequence): self
