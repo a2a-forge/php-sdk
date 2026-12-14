@@ -1,0 +1,76 @@
+{
+    "name": "a2a-forge/two-agent-harness",
+    "description": "E6.5 live two-agent interoperability harness: two independent PHP A2A agents (researcher + coordinator) over loopback HTTP. Development/test scaffolding only — not a published package.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.3",
+        "a2a-forge/client": "^1.0",
+        "a2a-forge/client-http": "^1.0",
+        "a2a-forge/core": "^1.0",
+        "a2a-forge/mezzio": "^1.0",
+        "a2a-forge/storage-sqlite": "^1.0",
+        "guzzlehttp/guzzle": "^7.10",
+        "laminas/laminas-diactoros": "^3.8"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^12.5 || ^13.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "A2aForge\\Harness\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "A2aForge\\Harness\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../..",
+            "options": {
+                "symlink": true,
+                "versions": {"a2a-forge/core": "1.0.0"}
+            }
+        },
+        {
+            "type": "path",
+            "url": "../../packages/client",
+            "options": {
+                "symlink": true,
+                "versions": {"a2a-forge/client": "1.0.0"}
+            }
+        },
+        {
+            "type": "path",
+            "url": "../../packages/client-http",
+            "options": {
+                "symlink": true,
+                "versions": {"a2a-forge/client-http": "1.0.0"}
+            }
+        },
+        {
+            "type": "path",
+            "url": "../../packages/mezzio",
+            "options": {
+                "symlink": true,
+                "versions": {"a2a-forge/mezzio": "1.0.0"}
+            }
+        },
+        {
+            "type": "path",
+            "url": "../../packages/storage-sqlite",
+            "options": {
+                "symlink": true,
+                "versions": {"a2a-forge/storage-sqlite": "1.0.0"}
+            }
+        }
+    ]
+}

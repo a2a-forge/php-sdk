@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Built-in-server router for one harness agent process.
+ *
+ * Dispatch follows A2aRouteRegistrar::definitions(): the discovery path
+ * serves the Agent Card, POST {basePath} serves JSON-RPC, and everything
+ * under {basePath}/ serves the REST binding. Each request composes a
+ * fresh AgentServer (stateless handlers over the agent's own SQLite
+ * store), exactly like production composition per process.
+ */
+
+use A2aForge\Harness\AgentFactory;
+use A2aForge\Mezzio\AgentServer;
+use Laminas\Diactoros\ResponseFactory;
+use Laminas\Diactoros\ServerRequestFactory;
+use Laminas\Diactoros\StreamFactory;
+
+require __DIR__ . '/../vendor/autoload.php';
+
+$agent   = AgentFactory::env('A2A_HARNESS_AGENT');
+$baseUrl = 'http://127.0.0.1:' . ($_SERVER['SERVER_PORT'] ?? '0000');
+
+$config = AgentFactory::serverConfig($agent, $baseUrl);
+$server = AgentServer::create(
+    $config,
+    AgentFactory::executor($agent),
+    new \A2aForge\Core\StaticAgentCardProvider(
+        AgentFactory::card($agent, $config->advertisedEndpoint()),
+        $agent,
+    ),
+    AgentFactory::store(),
+    new ResponseFactory(),
+    new StreamFactory(),
+);
+
+$request = ServerRequestFactory::fromGlobals();
+
+$path   = $request->getUri()->getPath();
+$method = strtoupper($request->getMethod());
+$base   = $config->basePath === '' ? '' : $config->basePath;
+
+$response = match (true) {
+    $method === 'GET' && $path === $config->discoveryPath => $server->agentCardHandler()->handle($request),
+    $method === 'POST' && ($base === '' ? $path === '/' : $path === $base) => $server->jsonRpcHandler()->handle($request),
+    $base !== '' && str_starts_with($path, $base . '/') => $server->restHandler()->handle($request),
+    default => null,
+};
+
+if ($response === null) {
+    http_response_code(404);
+    header('Content-Type: application/json');
+    echo '{"error":"not found"}';
+
+    return true;
+}
+
+http_response_code($response->getStatusCode());
+
+foreach ($response->getHeaders() as $name => $values) {
+    foreach ($values as $value) {
+        header($name . ': ' . $value, false);
+    }
+}
+
+$body = $response->getBody();
+
+if ($body->isSeekable()) {
+    $body->rewind();
+}
+
+echo (string) $body;
+
+return true;
