@@ -224,7 +224,7 @@ final class AgentServerTest extends TestCase
         $server->registerRoutes($app, 'custom.a2a');
 
         $routes = $app->getRoutes();
-        self::assertCount(9, $routes);
+        self::assertCount(10, $routes);
 
         $paths = [];
         foreach ($routes as $route) {

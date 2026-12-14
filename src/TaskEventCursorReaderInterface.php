@@ -62,6 +62,12 @@ interface TaskEventCursorReaderInterface
      * in the persisted history. A task with no history rows yields
      * cursor `0`.
      *
+     * The returned record carries the task's state fields; its
+     * `history` property is NOT hydrated by this read (history is
+     * served incrementally by {@see eventsAfter()} — that is the
+     * point of the cursor contract), so consumers must not rely on
+     * it here.
+     *
      * @throws A2aError when the task does not exist (TASK_NOT_FOUND)
      */
     public function snapshotWithCursor(string $taskId): TaskSnapshot;

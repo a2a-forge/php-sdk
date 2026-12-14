@@ -12,8 +12,10 @@ use A2aForge\Core\TaskRecord;
 use A2aForge\Mezzio\A2aObjectFactory;
 use A2aForge\Mezzio\ErrorResponseFactory;
 use A2aForge\Mezzio\Handler\JsonRpcHandler;
+use A2aForge\Mezzio\StreamFrameTranslator;
 use A2aForge\Mezzio\Tests\Support\Requests;
 use A2aForge\Mezzio\Tests\Support\ScriptedExecutor;
+use A2aForge\Mezzio\Tests\Support\SynchronousStreamingDriver;
 use A2aForge\Mezzio\VersionNegotiator;
 use Laminas\Diactoros\ResponseFactory;
 use Laminas\Diactoros\StreamFactory;
@@ -53,6 +55,10 @@ final class JsonRpcHandlerTest extends TestCase
             new ErrorResponseFactory(),
             new ResponseFactory(),
             new StreamFactory(),
+            new StreamFrameTranslator(),
+            null,
+            new SynchronousStreamingDriver(),
+            1,
         );
     }
 
@@ -151,15 +157,121 @@ final class JsonRpcHandlerTest extends TestCase
     #[Test]
     public function sendStreamingMessageReturnsOrderedFrames(): void
     {
-        $response = $this->call('SendStreamingMessage', ['message' => self::userMessage('hi')]);
+        $response = $this->call('SendStreamingMessage', ['message' => self::userMessage('hi')], 'req-42');
 
-        $frames = Requests::body($response)['result']['stream'];
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('text/event-stream', $response->getHeaderLine('Content-Type'));
+
+        $envelopes = Requests::sseFrames($response);
+        $frames    = [];
+        foreach ($envelopes as $envelope) {
+            self::assertSame('2.0', $envelope['jsonrpc']);
+            self::assertSame('req-42', $envelope['id'], 'request id must be preserved on every frame');
+            self::assertArrayNotHasKey('stream', $envelope['result'], 'streaming result must be a single StreamResponse, not a buffered array');
+            $frames[] = $envelope['result'];
+        }
 
         self::assertSame(['task'], array_keys($frames[0]));
         self::assertSame('TASK_STATE_SUBMITTED', $frames[0]['task']['status']['state']);
         self::assertSame('TASK_STATE_WORKING', $frames[1]['statusUpdate']['status']['state']);
         self::assertSame('answer: hi', $frames[2]['artifactUpdate']['artifact']['parts'][0]['text']);
         self::assertSame('TASK_STATE_COMPLETED', $frames[3]['statusUpdate']['status']['state']);
+        self::assertTrue($frames[3]['statusUpdate']['final']);
+    }
+
+    #[Test]
+    public function subscribeToTaskMissingIdIsInvalidParams(): void
+    {
+        $body = Requests::body($this->call('SubscribeToTask', []));
+
+        self::assertSame(-32602, $body['error']['code']);
+    }
+
+    #[Test]
+    public function subscribeToMissingTaskIsTaskNotFound(): void
+    {
+        $body = Requests::body($this->call('SubscribeToTask', ['id' => 'no-such-task']));
+
+        self::assertSame(-32001, $body['error']['code']);
+    }
+
+    #[Test]
+    public function subscribeToTerminalTaskIsUnsupportedOperation(): void
+    {
+        $sent = Requests::body($this->call('SendMessage', ['message' => self::userMessage()]));
+        $id   = $sent['result']['task']['id'];
+
+        $response = $this->call('SubscribeToTask', ['id' => $id]);
+        $body     = Requests::body($response);
+
+        self::assertSame(-32004, $body['error']['code']);
+        self::assertStringNotContainsString('text/event-stream', $response->getHeaderLine('Content-Type'));
+    }
+
+    #[Test]
+    public function subscribeJoinsAtSnapshotThenTailsLiveEvents(): void
+    {
+        $this->tasks->create('sub-1', 'ctx-sub', 'test-agent', 'input', 'msg-sub-1');
+        $this->tasks->appendEvent('sub-1', new \A2aForge\Core\ExecutionEvent(
+            'sub-1',
+            'ctx-sub',
+            \A2aForge\Core\ExecutionEventType::StateChanged,
+            state: A2aTaskState::Working,
+        ));
+        $this->tasks->transition('sub-1', A2aTaskState::Working);
+
+        $response = $this->call('SubscribeToTask', ['id' => 'sub-1'], 7);
+        self::assertSame('text/event-stream', $response->getHeaderLine('Content-Type'));
+
+        $first = $response->getBody()->read(8192);
+        self::assertStringContainsString('"task"', $first);
+        self::assertStringContainsString('TASK_STATE_WORKING', $first);
+
+        $this->tasks->appendEvent('sub-1', new \A2aForge\Core\ExecutionEvent(
+            'sub-1',
+            'ctx-sub',
+            \A2aForge\Core\ExecutionEventType::Message,
+            message: \A2aForge\Core\A2aMessage::text('live tick', 'ctx-sub'),
+        ));
+        $this->tasks->appendEvent('sub-1', new \A2aForge\Core\ExecutionEvent(
+            'sub-1',
+            'ctx-sub',
+            \A2aForge\Core\ExecutionEventType::StateChanged,
+            state: A2aTaskState::Completed,
+        ));
+        $this->tasks->transition('sub-1', A2aTaskState::Completed);
+
+        $rest = $response->getBody()->getContents();
+        self::assertStringContainsString('live tick', $rest);
+        self::assertStringContainsString('TASK_STATE_COMPLETED', $rest);
+        self::assertStringContainsString('"id":7', $rest);
+    }
+
+    #[Test]
+    public function sendStreamingMessageWithoutCursorStoreIsUnsupportedAndCreatesNoTask(): void
+    {
+        $store   = new \A2aForge\Mezzio\Tests\Support\NonCursorTaskStore();
+        $service = new TaskExecutionService($this->executor, $store, null, 'test-agent');
+        $handler = new JsonRpcHandler(
+            $service,
+            $store,
+            new A2aObjectFactory(),
+            new VersionNegotiator(),
+            new ErrorResponseFactory(),
+            new ResponseFactory(),
+            new StreamFactory(),
+        );
+
+        $response = $handler->handle(Requests::jsonRpc(Requests::json([
+            'jsonrpc' => '2.0',
+            'id'      => 1,
+            'method'  => 'SendStreamingMessage',
+            'params'  => ['message' => self::userMessage('hi')],
+        ])));
+
+        $body = Requests::body($response);
+        self::assertSame(-32004, $body['error']['code']);
+        self::assertSame([], $store->all(), 'no orphan task may be created when streaming is unavailable');
     }
 
     #[Test]

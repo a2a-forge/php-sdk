@@ -140,8 +140,13 @@ in the nested `a2a-forge.worker` section (`id`, `resumable`, `verbose`).
   `AgentExecutorInterface` / `AgentCardProviderInterface` implementations.
 - No client (`a2a-forge/client-http` is a separate planned package); this
   package has no client dependency.
-- No streaming transport beyond the existing buffered frame collection,
-  no push notifications, auth, or signing (out of scope by phase design).
+- No push notifications or signing (out of scope by phase design).
+- SSE streaming (`message:stream`, `tasks/:id:subscribe`, and the
+  JSON-RPC equivalents) is implemented here; see
+  `docs/architecture/A2A-FORGE-STREAMING-CONTRACT.md` for the transport,
+  lifecycle, security, and capability contract. Authorization is the
+  host's responsibility via Mezzio middleware (no auth dependency is
+  introduced by this package).
 - No storage implementation; use CORE's `InMemoryTaskStore` or
   `a2a-forge/storage-sqlite`.
 

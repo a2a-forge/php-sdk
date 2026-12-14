@@ -10,8 +10,10 @@ use A2aForge\Core\TaskExecutionService;
 use A2aForge\Mezzio\A2aObjectFactory;
 use A2aForge\Mezzio\ErrorResponseFactory;
 use A2aForge\Mezzio\Handler\RestHandler;
+use A2aForge\Mezzio\StreamFrameTranslator;
 use A2aForge\Mezzio\Tests\Support\Requests;
 use A2aForge\Mezzio\Tests\Support\ScriptedExecutor;
+use A2aForge\Mezzio\Tests\Support\SynchronousStreamingDriver;
 use A2aForge\Mezzio\VersionNegotiator;
 use Laminas\Diactoros\ResponseFactory;
 use Laminas\Diactoros\StreamFactory;
@@ -49,6 +51,10 @@ final class RestHandlerTest extends TestCase
             new ResponseFactory(),
             new StreamFactory(),
             $basePath,
+            new StreamFrameTranslator(),
+            null,
+            new SynchronousStreamingDriver(),
+            1,
         );
     }
 
@@ -127,6 +133,65 @@ final class RestHandlerTest extends TestCase
         self::assertSame('ctx-9', $frames[0]['task']['contextId']);
         self::assertSame($taskId, $frames[1]['statusUpdate']['taskId']);
         self::assertSame($taskId, $frames[2]['artifactUpdate']['taskId']);
+    }
+
+    #[Test]
+    public function subscribeToMissingTaskReturnsNotFound(): void
+    {
+        $response = $this->get(A2aProtocol::BASE_PATH . A2aProtocol::PATH_TASKS . '/nope:subscribe');
+
+        self::assertSame(404, $response->getStatusCode());
+        self::assertStringContainsString('TASK_NOT_FOUND', (string) $response->getBody());
+    }
+
+    #[Test]
+    public function subscribeToTerminalTaskReturnsUnsupportedOperation(): void
+    {
+        $sent = Requests::body(
+            $this->post(A2aProtocol::BASE_PATH . A2aProtocol::PATH_MESSAGE_SEND, self::sendBody()),
+        );
+
+        $response = $this->get(A2aProtocol::BASE_PATH . A2aProtocol::PATH_TASKS . '/' . $sent['id'] . ':subscribe');
+
+        self::assertStringContainsString('UNSUPPORTED_OPERATION', (string) $response->getBody());
+        self::assertStringNotContainsString('text/event-stream', $response->getHeaderLine('Content-Type'));
+    }
+
+    #[Test]
+    public function subscribeJoinsAtSnapshotThenTailsLiveEvents(): void
+    {
+        $this->tasks->create('sub-9', 'ctx-9', 'test-agent', 'input', 'msg-9');
+        $this->tasks->appendEvent('sub-9', new \A2aForge\Core\ExecutionEvent(
+            'sub-9',
+            'ctx-9',
+            \A2aForge\Core\ExecutionEventType::StateChanged,
+            state: \A2aForge\Core\A2aTaskState::Working,
+        ));
+        $this->tasks->transition('sub-9', \A2aForge\Core\A2aTaskState::Working);
+
+        $response = $this->get(A2aProtocol::BASE_PATH . A2aProtocol::PATH_TASKS . '/sub-9:subscribe');
+        self::assertSame('text/event-stream', $response->getHeaderLine('Content-Type'));
+
+        $first = $response->getBody()->read(8192);
+        self::assertStringContainsString('TASK_STATE_WORKING', $first);
+
+        $this->tasks->appendEvent('sub-9', new \A2aForge\Core\ExecutionEvent(
+            'sub-9',
+            'ctx-9',
+            \A2aForge\Core\ExecutionEventType::Message,
+            message: \A2aForge\Core\A2aMessage::text('rest live tick', 'ctx-9'),
+        ));
+        $this->tasks->appendEvent('sub-9', new \A2aForge\Core\ExecutionEvent(
+            'sub-9',
+            'ctx-9',
+            \A2aForge\Core\ExecutionEventType::StateChanged,
+            state: \A2aForge\Core\A2aTaskState::Completed,
+        ));
+        $this->tasks->transition('sub-9', \A2aForge\Core\A2aTaskState::Completed);
+
+        $rest = $response->getBody()->getContents();
+        self::assertStringContainsString('rest live tick', $rest);
+        self::assertStringContainsString('TASK_STATE_COMPLETED', $rest);
     }
 
     #[Test]

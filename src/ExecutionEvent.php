@@ -21,6 +21,8 @@ final readonly class ExecutionEvent
     /**
      * @param array<string, mixed> $artifact Spec Artifact array for ArtifactUpdate events.
      * @param array<string, mixed> $metadata
+     * @param bool                 $artifactAppend when true, `$artifact` is an append chunk of the artifact identified by its artifactId (A2A TaskArtifactUpdateEvent.append); meaningless for other event types
+     * @param bool|null            $artifactLastChunk explicit lastChunk flag for ArtifactUpdate events; null (default) lets the wire translator derive it (`true` for a complete artifact, `false` for an append chunk)
      */
     public function __construct(
         public string $taskId,
@@ -31,6 +33,8 @@ final readonly class ExecutionEvent
         public ?array $artifact = null,
         public int $sequence = 0,
         public array $metadata = [],
+        public bool $artifactAppend = false,
+        public ?bool $artifactLastChunk = null,
     ) {
     }
 
@@ -38,21 +42,29 @@ final readonly class ExecutionEvent
      * Rehydrate one persisted history row into an execution event
      * (S0/G3). Rows are written by the stores' appendEvent path as
      * `{type, data}` where `data` carries `sequence`, `metadata` and
-     * whichever of `state` / `text` / `artifact` were present.
+     * whichever of `state` / `message` (current) or `text` (legacy) /
+     * `artifact` (+ optional `artifactAppend`/`artifactLastChunk`)
+     * were present.
      *
      * Returns `null` for rows that are not normal execution events:
      * unknown/host types and every {@see ExecutionEventType::Diagnostic}
      * row (diagnostics are returned by no cursor read; they only
      * advance the database cursor — see
-     * {@see TaskEventCursorReaderInterface}). Only the persisted text
-     * is recovered for messages: message id, role and non-text parts
-     * were never persisted and are not fabricated.
+     * {@see TaskEventCursorReaderInterface}).
+     *
+     * Message recovery: rows written by current stores carry the full
+     * message array under `message` (all parts, including file/data),
+     * which is recovered verbatim. Legacy rows carry only `text` (the
+     * plain text of the message, written before full-message
+     * persistence); those recover as that text with a fresh message id
+     * and the row's context — message id, role and non-text parts were
+     * never persisted in such rows and are not fabricated.
      *
      * A row whose type IS a normal event type but whose payload is
      * malformed (missing/non-integer execution sequence, unparseable
-     * state, non-string text, non-array artifact/metadata) is store
-     * corruption and throws rather than producing a valid-looking
-     * event from invented data.
+     * state, non-string text, non-array message/artifact/metadata,
+     * non-boolean artifact chunk flags) is store corruption and throws
+     * rather than producing a valid-looking event from invented data.
      *
      * @param array<string, mixed> $data
      *
@@ -107,7 +119,17 @@ final readonly class ExecutionEvent
         }
 
         $message = null;
-        if (isset($data['text'])) {
+        if (isset($data['message'])) {
+            if (! is_array($data['message'])) {
+                throw A2aError::invalidAgentResponse(sprintf(
+                    'Persisted "%s" event for task "%s" has non-array message.',
+                    $type,
+                    $taskId,
+                ));
+            }
+
+            $message = A2aMessage::fromArray($data['message']);
+        } elseif (isset($data['text'])) {
             if (! is_string($data['text'])) {
                 throw A2aError::invalidAgentResponse(sprintf(
                     'Persisted "%s" event for task "%s" has non-string text.',
@@ -132,7 +154,25 @@ final readonly class ExecutionEvent
             $artifact = $data['artifact'];
         }
 
-        return new self($taskId, $contextId, $eventType, $state, $message, $artifact, $sequence, $metadata);
+        $artifactAppend = $data['artifactAppend'] ?? false;
+        if (! is_bool($artifactAppend)) {
+            throw A2aError::invalidAgentResponse(sprintf(
+                'Persisted "%s" event for task "%s" has non-boolean artifactAppend.',
+                $type,
+                $taskId,
+            ));
+        }
+
+        $artifactLastChunk = $data['artifactLastChunk'] ?? null;
+        if ($artifactLastChunk !== null && ! is_bool($artifactLastChunk)) {
+            throw A2aError::invalidAgentResponse(sprintf(
+                'Persisted "%s" event for task "%s" has non-boolean artifactLastChunk.',
+                $type,
+                $taskId,
+            ));
+        }
+
+        return new self($taskId, $contextId, $eventType, $state, $message, $artifact, $sequence, $metadata, $artifactAppend, $artifactLastChunk);
     }
 
     public function withSequence(int $sequence): self
@@ -146,6 +186,8 @@ final readonly class ExecutionEvent
             $this->artifact,
             $sequence,
             $this->metadata,
+            $this->artifactAppend,
+            $this->artifactLastChunk,
         );
     }
 }

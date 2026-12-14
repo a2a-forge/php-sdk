@@ -48,6 +48,33 @@ switch ($path) {
 
         break;
 
+    case '/sse-ticks':
+        // Incremental SSE: frames paced by ?ms= (default 250ms).
+        $ms = min(5000, max(0, (int) ($query['ms'] ?? 250)));
+        header('Content-Type: text/event-stream');
+        while (ob_get_level() > 0) {
+            ob_end_flush();
+        }
+        for ($i = 1; $i <= 3; $i++) {
+            echo "data: {\"tick\":{$i}}\n\n";
+            flush();
+            usleep($ms * 1000);
+        }
+        break;
+
+    case '/sse-stall':
+        // Headers + one frame, then a stall: idle-timeout bait.
+        header('Content-Type: text/event-stream');
+        while (ob_get_level() > 0) {
+            ob_end_flush();
+        }
+        echo "data: {\"tick\":1}\n\n";
+        flush();
+        usleep(5000000);
+        echo "data: {\"tick\":2}\n\n";
+        flush();
+        break;
+
     case '/redirect':
         header('Location: /echo', true, 302);
         break;

@@ -31,7 +31,7 @@ final readonly class AgentCardData
         public string $description,
         public string $version = '1.0.0',
         public array $supportedInterfaces = [],
-        public array $capabilities = ['streaming' => true, 'pushNotifications' => false, 'extendedAgentCard' => false],
+        public array $capabilities = ['streaming' => false, 'pushNotifications' => false, 'extendedAgentCard' => false],
         public array $defaultInputModes = ['text/plain'],
         public array $defaultOutputModes = ['text/plain'],
         public array $skills = [],

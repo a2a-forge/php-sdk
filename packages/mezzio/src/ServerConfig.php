@@ -59,6 +59,8 @@ final readonly class ServerConfig
     public const DEFAULT_EXECUTION_TIMEOUT_SECONDS = 300;
     public const DEFAULT_LEASE_SECONDS             = 60;
     public const DEFAULT_WORKER_IDLE_SLEEP_MS      = 500;
+    public const DEFAULT_STREAM_POLL_INTERVAL_MS   = 100;
+    public const DEFAULT_STREAM_PAGE_SIZE          = 100;
 
     private const SECTION_PATH = 'a2a-forge';
 
@@ -77,6 +79,9 @@ final readonly class ServerConfig
         public int $leaseSeconds,
         public int $workerLeaseSeconds,
         public int $workerIdleSleepMs,
+        public int $streamPollIntervalMs = self::DEFAULT_STREAM_POLL_INTERVAL_MS,
+        public int $streamPageSize = self::DEFAULT_STREAM_PAGE_SIZE,
+        public int $streamMaxLifetimeSeconds = 0,
     ) {
     }
 
@@ -105,7 +110,10 @@ final readonly class ServerConfig
      * `/.well-known/agent-card.json`), `execution_timeout_seconds`
      * (default 300), `lease_seconds` (default 60),
      * `worker_lease_seconds` (default: execution timeout + 60),
-     * `worker_idle_sleep_ms` (default 500).
+     * `worker_idle_sleep_ms` (default 500),
+     * `stream_poll_interval_ms` (default 100), `stream_page_size`
+     * (default 100), `stream_max_lifetime_seconds` (default 0 =
+     * unlimited stream lifetime).
      *
      * Pure: no environment reads, deterministic output for a given input.
      *
@@ -170,6 +178,28 @@ final readonly class ServerConfig
             $problems,
         );
 
+        $streamPollIntervalMs = self::optionalPositiveInt(
+            $a2a,
+            'stream_poll_interval_ms',
+            self::DEFAULT_STREAM_POLL_INTERVAL_MS,
+            self::SECTION_PATH,
+            $problems,
+        );
+        $streamPageSize = self::optionalPositiveInt(
+            $a2a,
+            'stream_page_size',
+            self::DEFAULT_STREAM_PAGE_SIZE,
+            self::SECTION_PATH,
+            $problems,
+        );
+        $streamMaxLifetimeSeconds = self::optionalNonNegativeInt(
+            $a2a,
+            'stream_max_lifetime_seconds',
+            0,
+            self::SECTION_PATH,
+            $problems,
+        );
+
         // Lease <-> executor-ceiling pairing: the worker can only renew
         // its lease from progress events, and an agent turn is one
         // blocking call bounded by the execution timeout. A lease at or
@@ -199,6 +229,9 @@ final readonly class ServerConfig
             $leaseSeconds,
             $workerLeaseSeconds,
             $workerIdleSleepMs,
+            $streamPollIntervalMs,
+            $streamPageSize,
+            $streamMaxLifetimeSeconds,
         );
     }
 
@@ -248,6 +281,9 @@ final readonly class ServerConfig
             $this->leaseSeconds,
             $this->workerLeaseSeconds,
             $this->workerIdleSleepMs,
+            $this->streamPollIntervalMs,
+            $this->streamPageSize,
+            $this->streamMaxLifetimeSeconds,
         );
     }
 
@@ -313,6 +349,45 @@ final readonly class ServerConfig
             $parsed = (int) trim($value);
 
             return $parsed > 0 ? $parsed : null;
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<array-key, mixed> $values
+     * @param list<string>            $problems
+     */
+    private static function optionalNonNegativeInt(
+        array $values,
+        string $key,
+        int $default,
+        string $path,
+        array &$problems,
+    ): int {
+        if (! array_key_exists($key, $values) || $values[$key] === null) {
+            return $default;
+        }
+
+        $parsed = self::nonNegativeInt($values[$key]);
+
+        if ($parsed === null) {
+            $problems[] = sprintf('%s.%s must be a non-negative integer.', $path, $key);
+
+            return $default;
+        }
+
+        return $parsed;
+    }
+
+    private static function nonNegativeInt(mixed $value): ?int
+    {
+        if (is_int($value)) {
+            return $value >= 0 ? $value : null;
+        }
+
+        if (is_string($value) && trim($value) !== '' && ctype_digit(trim($value))) {
+            return (int) trim($value);
         }
 
         return null;

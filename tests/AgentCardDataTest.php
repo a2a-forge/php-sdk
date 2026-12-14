@@ -40,6 +40,28 @@ final class AgentCardDataTest extends TestCase
     }
 
     #[Test]
+    public function defaultCardDoesNotAdvertiseStreaming(): void
+    {
+        $array = $this->card()->toArray();
+
+        self::assertFalse($array['capabilities']['streaming']);
+        self::assertFalse($array['capabilities']['pushNotifications']);
+        self::assertFalse($array['capabilities']['extendedAgentCard']);
+    }
+
+    #[Test]
+    public function streamingCapabilityIsExplicitHostOptIn(): void
+    {
+        $card = new AgentCardData(
+            name: 'Streaming Agent',
+            description: 'Streams',
+            capabilities: ['streaming' => true, 'pushNotifications' => false, 'extendedAgentCard' => false],
+        );
+
+        self::assertTrue($card->toArray()['capabilities']['streaming']);
+    }
+
+    #[Test]
     public function staticProviderServesItsCardForMatchingAndWildcardIds(): void
     {
         $card     = $this->card();

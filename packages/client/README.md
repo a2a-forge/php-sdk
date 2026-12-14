@@ -134,9 +134,18 @@ only on the `sendBounded()` path.
 - **No retries, no transport construction, no logging.** Polling loops are
   operation semantics; each poll is a fresh bounded request. The opaque
   `ExecutionRequest.metadata` stays local and is not sent on the wire.
-- **Deferred:** streaming, task listing, extended cards (the optional
-  CORE capability interfaces are deliberately not implemented), the
-  HTTP+JSON/REST client binding, push notifications, and auth headers.
+- **Streaming clients** (`RestStreamingA2aClient`,
+  `StreamingJsonRpcA2aClient`, `AbstractStreamingA2aClient`) consume SSE
+  streams from both bindings and surface categorized results through the
+  same metadata vocabulary as the blocking clients; see
+  `docs/architecture/A2A-FORGE-STREAMING-CONTRACT.md` for the frame,
+  lifecycle, and capability contract.
+- **No retries, no transport construction, no logging.** Polling loops are
+  operation semantics; each poll is a fresh bounded request. The opaque
+  `ExecutionRequest.metadata` stays local and is not sent on the wire.
+- **Task listing, extended cards, push notifications, and auth headers**
+  remain deferred (the optional CORE capability interfaces are
+  deliberately not implemented).
 
 ## Publishing
 

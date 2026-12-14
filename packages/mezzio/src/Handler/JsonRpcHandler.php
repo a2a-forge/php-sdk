@@ -7,12 +7,13 @@ namespace A2aForge\Mezzio\Handler;
 use A2aForge\Core\A2aError;
 use A2aForge\Core\A2aMessage;
 use A2aForge\Core\A2aProtocol;
+use A2aForge\Core\TaskEventCursorReaderInterface;
 use A2aForge\Mezzio\A2aObjectFactory;
 use A2aForge\Mezzio\VersionNegotiator;
-use A2aForge\Core\ExecutionEvent;
-use A2aForge\Core\ExecutionEventSink;
 use A2aForge\Core\ExecutionRequest;
 use A2aForge\Mezzio\ErrorResponseFactory;
+use A2aForge\Mezzio\Stream\TaskStreamingService;
+use A2aForge\Mezzio\StreamingTaskDriverInterface;
 use A2aForge\Mezzio\StreamFrameTranslator;
 use A2aForge\Core\TaskExecutionService;
 use A2aForge\Core\TaskStoreInterface;
@@ -48,6 +49,8 @@ use const JSON_UNESCAPED_SLASHES;
  */
 final readonly class JsonRpcHandler implements RequestHandlerInterface
 {
+    private readonly TaskStreamingService $streaming;
+
     public function __construct(
         private TaskExecutionService $service,
         private TaskStoreInterface $tasks,
@@ -57,7 +60,23 @@ final readonly class JsonRpcHandler implements RequestHandlerInterface
         private ResponseFactoryInterface $responses,
         private StreamFactoryInterface $streams,
         private StreamFrameTranslator $frameTranslator = new StreamFrameTranslator(),
+        ?TaskEventCursorReaderInterface $cursorReader = null,
+        ?StreamingTaskDriverInterface $streamingDriver = null,
+        int $streamPollIntervalMs = 100,
+        int $streamPageSize = 100,
+        int $streamMaxLifetimeSeconds = 0,
     ) {
+        $this->streaming = new TaskStreamingService(
+            $tasks,
+            $cursorReader ?? ($tasks instanceof TaskEventCursorReaderInterface ? $tasks : null),
+            $service,
+            $objects,
+            $streamingDriver,
+            $streamPollIntervalMs,
+            $streamPageSize,
+            $streamMaxLifetimeSeconds,
+            $frameTranslator,
+        );
     }
 
     #[Override]
@@ -108,6 +127,7 @@ final readonly class JsonRpcHandler implements RequestHandlerInterface
         return match ($method) {
             A2aProtocol::METHOD_SEND_MESSAGE    => $this->sendMessage($params, $id),
             A2aProtocol::METHOD_SEND_STREAMING_MESSAGE => $this->sendStreamingMessage($params, $id),
+            A2aProtocol::METHOD_SUBSCRIBE_TO_TASK => $this->subscribeToTask($params, $id),
             A2aProtocol::METHOD_GET_TASK        => $this->getTask($params, $id),
             A2aProtocol::METHOD_LIST_TASKS      => $this->listTasks($id),
             A2aProtocol::METHOD_CANCEL_TASK     => $this->cancelTask($params, $id),
@@ -138,25 +158,66 @@ final readonly class JsonRpcHandler implements RequestHandlerInterface
     }
 
     /**
-     * Collects the full event sequence for a streaming request.
-     *
-     * Phase 2 has no response hijack, so the frames are returned in a single
-     * JSON-RPC result rather than written incrementally over SSE. The frame
-     * order and content are identical to the REST binding.
+     * Streaming is delivered incrementally over SSE: the handler
+     * submits the task and returns a lazy body tailing the persisted
+     * history; each `data:` payload is one JSON-RPC response whose
+     * result is a single StreamResponse (never a buffered array).
      *
      * @param array<array-key, mixed> $params
      */
     private function sendStreamingMessage(array $params, string|int|null $id): ResponseInterface
     {
-        $request = $this->buildRequest($params, $this->messageId($params));
-        $sink    = $this->frameCollector(
-            [['task' => $this->objects->initialTask((string) $request->taskId, $request->message->contextId)]],
-            (string) $request->taskId,
+        $messageId = $this->messageId($params);
+        $request   = $this->buildRequest($params, $messageId);
+        $stream    = $this->streaming->startForSend(
+            $request,
+            $messageId,
+            fn (array $frame): string => $this->jsonRpcFrame($frame, $id),
         );
 
-        $this->service->run($request, $sink);
+        return $this->sseResponse($stream);
+    }
 
-        return $this->result(['stream' => $sink->frames], $id);
+    /**
+     * @param array<array-key, mixed> $params
+     */
+    private function subscribeToTask(array $params, string|int|null $id): ResponseInterface
+    {
+        /** @var mixed $taskId */
+        $taskId = $params['id'] ?? null;
+
+        if (! is_string($taskId) || $taskId === '') {
+            throw A2aError::invalidParams('"id" is required for SubscribeToTask.');
+        }
+
+        $stream = $this->streaming->startForSubscribe(
+            $taskId,
+            fn (array $frame): string => $this->jsonRpcFrame($frame, $id),
+        );
+
+        return $this->sseResponse($stream);
+    }
+
+    /**
+     * @param array<string, mixed> $frame
+     */
+    private function jsonRpcFrame(array $frame, string|int|null $id): string
+    {
+        return "data: " . json_encode(
+            ['jsonrpc' => '2.0', 'id' => $id, 'result' => $frame],
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+        ) . "\n\n";
+    }
+
+    private function sseResponse(\Psr\Http\Message\StreamInterface $stream): ResponseInterface
+    {
+        return $this->responses->createResponse(200)
+            ->withBody($stream)
+            ->withHeader('Content-Type', 'text/event-stream')
+            ->withHeader('Cache-Control', 'no-cache')
+            ->withHeader('Connection', 'keep-alive')
+            ->withHeader('X-Accel-Buffering', 'no')
+            ->withHeader(A2aProtocol::HEADER_VERSION, A2aProtocol::VERSION);
     }
 
     /**
@@ -217,59 +278,6 @@ final readonly class JsonRpcHandler implements RequestHandlerInterface
     private function extendedCard(string|int|null $id): ResponseInterface
     {
         throw A2aError::extendedAgentCardNotConfigured();
-    }
-
-    /**
-     * Collects native execution events as legacy stream frames (E2 §3 handler
-     * repoint): frame shapes match the pre-E2 EventTranslator output.
-     *
-     * @param list<array<string, mixed>> $initialFrames
-     * @return ExecutionEventSink&object{frames: list<array<string, mixed>>}
-     */
-    private function frameCollector(array $initialFrames, string $taskId): ExecutionEventSink
-    {
-        $tasks   = $this->tasks;
-        $objects = $this->objects;
-
-        return new class (
-            $initialFrames,
-            $objects,
-            $tasks,
-            $taskId,
-            $this->frameTranslator,
-        ) implements ExecutionEventSink {
-            /** @var list<array<string, mixed>> */
-            public array $frames;
-
-            /**
-             * @param list<array<string, mixed>> $initialFrames
-             */
-            public function __construct(
-                array $initialFrames,
-                private readonly A2aObjectFactory $objects,
-                private readonly TaskStoreInterface $tasks,
-                private readonly string $id,
-                private readonly StreamFrameTranslator $frameTranslator,
-            ) {
-                $this->frames = $initialFrames;
-            }
-
-            #[Override]
-            public function onEvent(ExecutionEvent $event): void
-            {
-                $frame = $this->frameTranslator->toFrame($event, $this->objects);
-
-                if ($frame !== null) {
-                    $this->frames[] = $frame;
-                }
-            }
-
-            #[Override]
-            public function isCancelRequested(): bool
-            {
-                return $this->tasks->isCancelRequested($this->id);
-            }
-        };
     }
 
     /**

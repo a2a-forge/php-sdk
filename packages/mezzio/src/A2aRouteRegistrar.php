@@ -27,7 +27,7 @@ use function trim;
  * Mezzio route registration for the A2A server surfaces.
  *
  * This is the Mezzio integration boundary for routes: the host application
- * calls {@see register()} once from its routes definition and the nine A2A
+ * calls {@see register()} once from its routes definition and the ten A2A
  * routes are registered explicitly and predictably — no scanning, no
  * duplicate registration (guarded). The base path is configurable so a host
  * can mount the protocol endpoints under a prefix; the discovery path is
@@ -106,6 +106,12 @@ final class A2aRouteRegistrar
             ],
             [
                 'methods' => ['GET'],
+                'path'    => $base . A2aProtocol::PATH_TASKS . '/:id:subscribe',
+                'handler' => RestHandler::class,
+                'name'    => $namePrefix . '.task.subscribe',
+            ],
+            [
+                'methods' => ['GET'],
                 'path'    => $base . A2aProtocol::PATH_TASKS . '/:id',
                 'handler' => RestHandler::class,
                 'name'    => $namePrefix . '.task',
@@ -126,7 +132,7 @@ final class A2aRouteRegistrar
     }
 
     /**
-     * Registers the nine A2A routes on the application exactly once.
+     * Registers the ten A2A routes on the application exactly once.
      *
      * @throws InvalidArgumentException When $basePath or $discoveryPath is not an absolute path.
      * @throws LogicException           When any route name is already registered.

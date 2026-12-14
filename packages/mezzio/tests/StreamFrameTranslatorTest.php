@@ -79,6 +79,154 @@ final class StreamFrameTranslatorTest extends TestCase
     }
 
     #[Test]
+    public function multipleTextPartsAreConcatenatedIntoTheAssistantArtifact(): void
+    {
+        $translator = new StreamFrameTranslator();
+        $objects    = new A2aObjectFactory();
+
+        $frame = $translator->toFrame(new ExecutionEvent(
+            't1',
+            'c1',
+            ExecutionEventType::Message,
+            message: new A2aMessage('m1', 'c1', [['text' => 'foo'], ['text' => 'bar']], 'agent'),
+        ), $objects);
+
+        self::assertSame('foobar', $frame['artifactUpdate']['artifact']['parts'][0]['text']);
+        self::assertArrayNotHasKey('message', $frame);
+    }
+
+    #[Test]
+    public function fileOnlyMessageBecomesMessageFrameWithPartsVerbatim(): void
+    {
+        $translator = new StreamFrameTranslator();
+        $objects    = new A2aObjectFactory();
+
+        $filePart = ['file' => ['bytes' => 'aGVsbG8=', 'mimeType' => 'text/plain', 'name' => 'hello.txt']];
+        $frame    = $translator->toFrame(new ExecutionEvent(
+            't1',
+            'c1',
+            ExecutionEventType::Message,
+            message: new A2aMessage('m1', 'c1', [$filePart], 'agent'),
+        ), $objects);
+
+        self::assertArrayNotHasKey('artifactUpdate', $frame);
+        self::assertSame([$filePart], $frame['message']['parts']);
+        self::assertSame('m1', $frame['message']['messageId']);
+        self::assertSame('ROLE_AGENT', $frame['message']['role']);
+        self::assertSame('t1', $frame['message']['taskId']);
+    }
+
+    #[Test]
+    public function dataOnlyMessageBecomesMessageFrameWithPartsVerbatim(): void
+    {
+        $translator = new StreamFrameTranslator();
+        $objects    = new A2aObjectFactory();
+
+        $dataPart = ['data' => ['key' => 'value', 'count' => 3]];
+        $frame    = $translator->toFrame(new ExecutionEvent(
+            't1',
+            'c1',
+            ExecutionEventType::Message,
+            message: new A2aMessage('m1', 'c1', [$dataPart], 'user'),
+        ), $objects);
+
+        self::assertSame([$dataPart], $frame['message']['parts']);
+        self::assertSame('ROLE_USER', $frame['message']['role']);
+    }
+
+    #[Test]
+    public function mixedMessageBecomesMessageFramePreservingEveryPart(): void
+    {
+        $translator = new StreamFrameTranslator();
+        $objects    = new A2aObjectFactory();
+
+        $parts = [
+            ['text' => 'see attachments'],
+            ['file' => ['url' => 'https://example.invalid/a.txt', 'mimeType' => 'text/plain']],
+            ['data' => ['k' => 'v']],
+        ];
+        $frame = $translator->toFrame(new ExecutionEvent(
+            't1',
+            'c1',
+            ExecutionEventType::Message,
+            message: new A2aMessage('m1', 'c1', $parts, 'agent', ['origin' => 'test']),
+        ), $objects);
+
+        self::assertArrayNotHasKey('artifactUpdate', $frame);
+        self::assertSame($parts, $frame['message']['parts']);
+        self::assertSame(['origin' => 'test'], $frame['message']['metadata']);
+    }
+
+    #[Test]
+    public function messageWithoutPartsCarriesNoFrame(): void
+    {
+        $translator = new StreamFrameTranslator();
+        $objects    = new A2aObjectFactory();
+
+        self::assertNull($translator->toFrame(new ExecutionEvent(
+            't1',
+            'c1',
+            ExecutionEventType::Message,
+            message: new A2aMessage('m1', 'c1', [], 'agent'),
+        ), $objects));
+    }
+
+    #[Test]
+    public function artifactAppendChunkEmitsAppendWithDerivedNonFinalLastChunk(): void
+    {
+        $translator = new StreamFrameTranslator();
+        $objects    = new A2aObjectFactory();
+
+        $frame = $translator->toFrame(new ExecutionEvent(
+            't1',
+            'c1',
+            ExecutionEventType::ArtifactUpdate,
+            artifact: ['artifactId' => 'a1', 'parts' => [['text' => 'chunk-1']]],
+            artifactAppend: true,
+        ), $objects);
+
+        self::assertTrue($frame['artifactUpdate']['append']);
+        self::assertFalse($frame['artifactUpdate']['lastChunk']);
+    }
+
+    #[Test]
+    public function artifactAppendFinalChunkEmitsAppendWithExplicitLastChunk(): void
+    {
+        $translator = new StreamFrameTranslator();
+        $objects    = new A2aObjectFactory();
+
+        $frame = $translator->toFrame(new ExecutionEvent(
+            't1',
+            'c1',
+            ExecutionEventType::ArtifactUpdate,
+            artifact: ['artifactId' => 'a1', 'parts' => [['text' => 'chunk-2']]],
+            artifactAppend: true,
+            artifactLastChunk: true,
+        ), $objects);
+
+        self::assertTrue($frame['artifactUpdate']['append']);
+        self::assertTrue($frame['artifactUpdate']['lastChunk']);
+    }
+
+    #[Test]
+    public function explicitNonFinalCompleteArtifactKeepsItsLastChunkFlag(): void
+    {
+        $translator = new StreamFrameTranslator();
+        $objects    = new A2aObjectFactory();
+
+        $frame = $translator->toFrame(new ExecutionEvent(
+            't1',
+            'c1',
+            ExecutionEventType::ArtifactUpdate,
+            artifact: ['artifactId' => 'a1', 'parts' => [['text' => 'part-1']]],
+            artifactLastChunk: false,
+        ), $objects);
+
+        self::assertArrayNotHasKey('append', $frame['artifactUpdate']);
+        self::assertFalse($frame['artifactUpdate']['lastChunk']);
+    }
+
+    #[Test]
     public function diagnosticAndEmptyEventsCarryNoFrame(): void
     {
         $translator = new StreamFrameTranslator();

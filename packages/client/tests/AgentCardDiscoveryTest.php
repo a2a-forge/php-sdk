@@ -196,7 +196,7 @@ final class AgentCardDiscoveryTest extends TestCase
         ]);
 
         self::assertSame('1.0.0', $card->version);
-        self::assertSame(['streaming' => true, 'pushNotifications' => false, 'extendedAgentCard' => false], $card->capabilities);
+        self::assertSame(['streaming' => false, 'pushNotifications' => false, 'extendedAgentCard' => false], $card->capabilities);
         self::assertSame(['text/plain'], $card->defaultInputModes);
         self::assertCount(1, $card->skills);
         self::assertSame('ok', $card->skills[0]->id);

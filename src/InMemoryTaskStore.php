@@ -203,11 +203,20 @@ final class InMemoryTaskStore implements TaskStoreInterface, TaskEventCursorRead
         }
 
         if ($event->message !== null) {
-            $data['text'] = $event->message->plainText();
+            // Full message (all parts) for current readers; `text` kept so
+            // older readers that only recover plain text keep working.
+            $data['message'] = $event->message->toArray();
+            $data['text']    = $event->message->plainText();
         }
 
         if ($event->artifact !== null) {
             $data['artifact'] = $event->artifact;
+            if ($event->artifactAppend) {
+                $data['artifactAppend'] = true;
+            }
+            if ($event->artifactLastChunk !== null) {
+                $data['artifactLastChunk'] = $event->artifactLastChunk;
+            }
         }
 
         $this->appendEventRow($taskId, $event->type->value, $data);

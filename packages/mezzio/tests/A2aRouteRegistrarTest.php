@@ -32,18 +32,18 @@ use function array_unique;
 use function array_values;
 
 /**
- * The Mezzio integration boundary for routes — the nine A2A routes
+ * The Mezzio integration boundary for routes — the ten A2A routes
  * are explicit data, prefix-configurable, registered exactly once, and
  * handlers are referenced by class name (never constructed here).
  */
 final class A2aRouteRegistrarTest extends TestCase
 {
     #[Test]
-    public function defaultDefinitionsAreTheNineA2aRoutesExactlyOnce(): void
+    public function defaultDefinitionsAreTheTenA2aRoutesExactlyOnce(): void
     {
         $definitions = A2aRouteRegistrar::definitions();
 
-        self::assertCount(9, $definitions);
+        self::assertCount(10, $definitions);
 
         $names = array_column($definitions, 'name');
         self::assertSame($names, array_values(array_unique($names)));
@@ -55,6 +55,7 @@ final class A2aRouteRegistrarTest extends TestCase
             ['POST', '/a2a/message:stream', RestHandler::class, 'a2aforge.a2a.message.stream'],
             ['GET', '/a2a/tasks', RestHandler::class, 'a2aforge.a2a.tasks.list'],
             ['POST', '/a2a/tasks', RestHandler::class, 'a2aforge.a2a.tasks.subscribe'],
+            ['GET', '/a2a/tasks/:id:subscribe', RestHandler::class, 'a2aforge.a2a.task.subscribe'],
             ['GET', '/a2a/tasks/:id', RestHandler::class, 'a2aforge.a2a.task'],
             ['POST', '/a2a/tasks/:id:cancel', RestHandler::class, 'a2aforge.a2a.task.cancel'],
             ['GET', '/a2a/extendedAgentCard', RestHandler::class, 'a2aforge.a2a.extended_card'],
@@ -76,7 +77,8 @@ final class A2aRouteRegistrarTest extends TestCase
         self::assertSame(A2aProtocol::AGENT_CARD_PATH, $definitions[0]['path']);
         self::assertSame('/custom', $definitions[1]['path']);
         self::assertSame('/custom/message:send', $definitions[2]['path']);
-        self::assertSame('/custom/tasks/:id:cancel', $definitions[7]['path']);
+        self::assertSame('/custom/tasks/:id:subscribe', $definitions[6]['path']);
+        self::assertSame('/custom/tasks/:id:cancel', $definitions[8]['path']);
         self::assertSame('custom.a2a.card', $definitions[0]['name']);
         self::assertSame('custom.a2a.rpc', $definitions[1]['name']);
     }
@@ -147,12 +149,13 @@ final class A2aRouteRegistrarTest extends TestCase
         (new A2aRouteRegistrar())->register($app);
 
         $routes = $app->getRoutes();
-        self::assertCount(9, $routes);
+        self::assertCount(10, $routes);
 
         $names = array_map(static fn ($route): string => $route->getName(), $routes);
         self::assertContains('a2aforge.a2a.card', $names);
         self::assertContains('a2aforge.a2a.rpc', $names);
         self::assertContains('a2aforge.a2a.task.cancel', $names);
+        self::assertContains('a2aforge.a2a.task.subscribe', $names);
     }
 
     #[Test]

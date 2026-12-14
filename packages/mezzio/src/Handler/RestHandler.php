@@ -9,11 +9,13 @@ use A2aForge\Core\A2aMessage;
 use A2aForge\Core\A2aProtocol;
 use A2aForge\Mezzio\A2aObjectFactory;
 use A2aForge\Mezzio\VersionNegotiator;
-use A2aForge\Core\ExecutionEvent;
-use A2aForge\Core\ExecutionEventSink;
 use A2aForge\Core\ExecutionRequest;
 use A2aForge\Mezzio\ErrorResponseFactory;
+use A2aForge\Mezzio\Stream\TaskEventStreamFactory;
+use A2aForge\Mezzio\Stream\TaskStreamingService;
+use A2aForge\Mezzio\StreamingTaskDriverInterface;
 use A2aForge\Mezzio\StreamFrameTranslator;
+use A2aForge\Core\TaskEventCursorReaderInterface;
 use A2aForge\Core\TaskExecutionService;
 use A2aForge\Core\TaskStoreInterface;
 use Override;
@@ -54,6 +56,8 @@ use const JSON_UNESCAPED_UNICODE;
  */
 final readonly class RestHandler implements RequestHandlerInterface
 {
+    private readonly TaskStreamingService $streaming;
+
     public function __construct(
         private TaskExecutionService $service,
         private TaskStoreInterface $tasks,
@@ -64,7 +68,23 @@ final readonly class RestHandler implements RequestHandlerInterface
         private StreamFactoryInterface $streams,
         private string $basePath = A2aProtocol::BASE_PATH,
         private StreamFrameTranslator $frameTranslator = new StreamFrameTranslator(),
+        ?TaskEventCursorReaderInterface $cursorReader = null,
+        ?StreamingTaskDriverInterface $streamingDriver = null,
+        int $streamPollIntervalMs = 100,
+        int $streamPageSize = 100,
+        int $streamMaxLifetimeSeconds = 0,
     ) {
+        $this->streaming = new TaskStreamingService(
+            $tasks,
+            $cursorReader ?? ($tasks instanceof TaskEventCursorReaderInterface ? $tasks : null),
+            $service,
+            $objects,
+            $streamingDriver,
+            $streamPollIntervalMs,
+            $streamPageSize,
+            $streamMaxLifetimeSeconds,
+            $frameTranslator,
+        );
     }
 
     #[Override]
@@ -103,6 +123,10 @@ final readonly class RestHandler implements RequestHandlerInterface
         }
 
         $taskId = $this->taskIdFromPath($path);
+
+        if ($taskId !== null && $method === 'GET' && str_contains($path, ':subscribe')) {
+            return $this->subscribeTask($taskId);
+        }
 
         if ($taskId !== null && $method === 'GET') {
             return $this->getTask($taskId);
@@ -145,23 +169,34 @@ final readonly class RestHandler implements RequestHandlerInterface
     private function streamMessage(array $body): ResponseInterface
     {
         $request = $this->buildRequest($body);
-        $sink    = $this->frameCollector(
-            [['task' => $this->objects->initialTask((string) $request->taskId, $request->message->contextId)]],
-            (string) $request->taskId,
+        $stream  = $this->streaming->startForSend(
+            $request,
+            null,
+            TaskEventStreamFactory::sseChunk(...),
         );
 
-        $this->service->run($request, $sink);
+        return $this->sseResponse($stream);
+    }
 
-        $sse = '';
-        foreach ($sink->frames as $frame) {
-            $sse .= $this->frame($frame);
+    private function subscribeTask(string $taskId): ResponseInterface
+    {
+        if ($taskId === '') {
+            throw A2aError::invalidParams('Task id is required for SubscribeToTask.');
         }
 
+        $stream = $this->streaming->startForSubscribe($taskId, TaskEventStreamFactory::sseChunk(...));
+
+        return $this->sseResponse($stream);
+    }
+
+    private function sseResponse(\Psr\Http\Message\StreamInterface $stream): ResponseInterface
+    {
         return $this->responses->createResponse(200)
-            ->withBody($this->streams->createStream($sse))
+            ->withBody($stream)
             ->withHeader('Content-Type', 'text/event-stream')
             ->withHeader('Cache-Control', 'no-cache')
             ->withHeader('Connection', 'keep-alive')
+            ->withHeader('X-Accel-Buffering', 'no')
             ->withHeader(A2aProtocol::HEADER_VERSION, A2aProtocol::VERSION);
     }
 
@@ -198,56 +233,6 @@ final readonly class RestHandler implements RequestHandlerInterface
             'pageSize'      => count($tasks),
             'nextPageToken' => '',
         ]);
-    }
-
-    /**
-     * @param list<array<string, mixed>> $initialFrames
-     * @return ExecutionEventSink&object{frames: list<array<string, mixed>>}
-     */
-    private function frameCollector(array $initialFrames, string $taskId): ExecutionEventSink
-    {
-        $tasks   = $this->tasks;
-        $objects = $this->objects;
-
-        return new class (
-            $initialFrames,
-            $objects,
-            $tasks,
-            $taskId,
-            $this->frameTranslator,
-        ) implements ExecutionEventSink {
-            /** @var list<array<string, mixed>> */
-            public array $frames;
-
-            /**
-             * @param list<array<string, mixed>> $initialFrames
-             */
-            public function __construct(
-                array $initialFrames,
-                private readonly A2aObjectFactory $objects,
-                private readonly TaskStoreInterface $tasks,
-                private readonly string $id,
-                private readonly StreamFrameTranslator $frameTranslator,
-            ) {
-                $this->frames = $initialFrames;
-            }
-
-            #[Override]
-            public function onEvent(ExecutionEvent $event): void
-            {
-                $frame = $this->frameTranslator->toFrame($event, $this->objects);
-
-                if ($frame !== null) {
-                    $this->frames[] = $frame;
-                }
-            }
-
-            #[Override]
-            public function isCancelRequested(): bool
-            {
-                return $this->tasks->isCancelRequested($this->id);
-            }
-        };
     }
 
     /**
@@ -387,17 +372,6 @@ final readonly class RestHandler implements RequestHandlerInterface
         }
 
         return $decoded;
-    }
-
-    /**
-     * @param array<string, mixed> $frame
-     */
-    private function frame(array $frame): string
-    {
-        return 'data: ' . json_encode(
-            $frame,
-            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
-        ) . "\n\n";
     }
 
     /**

@@ -16,6 +16,7 @@ use Throwable;
 use function is_array;
 use function is_string;
 use function sprintf;
+use function strtoupper;
 use function trim;
 
 /**
@@ -128,6 +129,43 @@ final readonly class A2aObjectFactory
             'role'      => A2aProtocol::ROLE_AGENT,
             'parts'     => [$this->textPart($text)],
         ];
+    }
+
+    /**
+     * Render a CORE message as a wire Message, preserving every part
+     * verbatim (text, file and data parts are already spec-shaped
+     * arrays at the CORE layer). The role is mapped onto the protocol
+     * vocabulary the same way the clients map outbound roles: agent
+     * roles become ROLE_AGENT, everything else ROLE_USER.
+     *
+     * @return array<string, mixed>
+     */
+    public function wireMessage(A2aMessage $message, string $taskId): array
+    {
+        $wire = [
+            'messageId' => $message->messageId,
+            'contextId' => $message->contextId,
+            'role'      => self::wireRole($message->role),
+            'parts'     => $message->parts,
+        ];
+
+        if ($taskId !== '') {
+            $wire['taskId'] = $taskId;
+        }
+
+        if ($message->metadata !== []) {
+            $wire['metadata'] = $message->metadata;
+        }
+
+        return $wire;
+    }
+
+    private static function wireRole(string $role): string
+    {
+        return match (strtoupper($role)) {
+            'AGENT', A2aProtocol::ROLE_AGENT => A2aProtocol::ROLE_AGENT,
+            default => A2aProtocol::ROLE_USER,
+        };
     }
 
     /**

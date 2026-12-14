@@ -175,7 +175,7 @@ final readonly class AgentCardDiscovery
      */
     private static function capabilities(mixed $value): array
     {
-        $defaults = ['streaming' => true, 'pushNotifications' => false, 'extendedAgentCard' => false];
+        $defaults = ['streaming' => false, 'pushNotifications' => false, 'extendedAgentCard' => false];
 
         if (! is_array($value)) {
             return $defaults;

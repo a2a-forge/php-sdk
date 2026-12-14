@@ -299,6 +299,123 @@ final class TaskEventCursorReaderTest extends TestCase
         }
     }
 
+    #[Test]
+    public function fileAndDataMessagePartsSurvivePersistedRoundTrip(): void
+    {
+        $parts = [
+            ['text' => 'see attachments'],
+            ['file' => ['bytes' => 'aGVsbG8=', 'mimeType' => 'text/plain', 'name' => 'hello.txt']],
+            ['data' => ['key' => 'value', 'count' => 3]],
+        ];
+
+        $this->store->appendEvent('t-1', new ExecutionEvent(
+            't-1',
+            'ctx-1',
+            ExecutionEventType::Message,
+            message: new A2aMessage('msg-1', 'ctx-1', $parts, 'agent', ['origin' => 'test']),
+            sequence: 3,
+        ));
+
+        $page = $this->store->eventsAfter('t-1', 0, 100);
+
+        self::assertCount(1, $page->events);
+        $message = $page->events[0]->message;
+        self::assertNotNull($message);
+        self::assertSame($parts, $message->parts);
+        self::assertSame('msg-1', $message->messageId);
+        self::assertSame('agent', $message->role);
+        self::assertSame(['origin' => 'test'], $message->metadata);
+    }
+
+    #[Test]
+    public function legacyTextOnlyRowStillRecoversAsTextMessage(): void
+    {
+        // Rows persisted before full-message persistence carry only `text`.
+        $this->store->appendDiagnostic('t-1', 'message', ['sequence' => 1, 'metadata' => [], 'text' => 'legacy hello']);
+
+        $page = $this->store->eventsAfter('t-1', 0, 100);
+
+        self::assertCount(1, $page->events);
+        self::assertSame('legacy hello', $page->events[0]->message?->plainText());
+        self::assertSame('ctx-1', $page->events[0]->message?->contextId);
+    }
+
+    #[Test]
+    public function artifactChunkFlagsSurvivePersistedRoundTrip(): void
+    {
+        $this->store->appendEvent('t-1', new ExecutionEvent(
+            't-1',
+            'ctx-1',
+            ExecutionEventType::ArtifactUpdate,
+            artifact: ['artifactId' => 'a-1', 'parts' => [['text' => 'chunk-1']]],
+            sequence: 1,
+            artifactAppend: true,
+            artifactLastChunk: false,
+        ));
+        $this->store->appendEvent('t-1', new ExecutionEvent(
+            't-1',
+            'ctx-1',
+            ExecutionEventType::ArtifactUpdate,
+            artifact: ['artifactId' => 'a-1', 'parts' => [['text' => 'chunk-2']]],
+            sequence: 2,
+            artifactAppend: true,
+            artifactLastChunk: true,
+        ));
+        $this->store->appendEvent('t-1', new ExecutionEvent(
+            't-1',
+            'ctx-1',
+            ExecutionEventType::ArtifactUpdate,
+            artifact: ['artifactId' => 'a-2', 'parts' => [['text' => 'whole']]],
+            sequence: 3,
+        ));
+
+        $page = $this->store->eventsAfter('t-1', 0, 100);
+
+        self::assertTrue($page->events[0]->artifactAppend);
+        self::assertFalse($page->events[0]->artifactLastChunk);
+        self::assertTrue($page->events[1]->artifactAppend);
+        self::assertTrue($page->events[1]->artifactLastChunk);
+        self::assertFalse($page->events[2]->artifactAppend);
+        self::assertNull($page->events[2]->artifactLastChunk);
+    }
+
+    #[Test]
+    public function nonBooleanArtifactChunkFlagIsLoudCorruption(): void
+    {
+        $this->store->appendDiagnostic('t-1', 'artifact_update', [
+            'sequence' => 1,
+            'metadata' => [],
+            'artifact' => ['artifactId' => 'a-1'],
+            'artifactAppend' => 'yes',
+        ]);
+
+        try {
+            $this->store->eventsAfter('t-1', 0, 100);
+            self::fail('expected corruption to surface');
+        } catch (A2aError $e) {
+            self::assertSame(-32006, $e->rpcCode);
+            self::assertStringContainsString('non-boolean artifactAppend', $e->getMessage());
+        }
+    }
+
+    #[Test]
+    public function nonArrayPersistedMessageIsLoudCorruption(): void
+    {
+        $this->store->appendDiagnostic('t-1', 'message', [
+            'sequence' => 1,
+            'metadata' => [],
+            'message' => 'not-an-array',
+        ]);
+
+        try {
+            $this->store->eventsAfter('t-1', 0, 100);
+            self::fail('expected corruption to surface');
+        } catch (A2aError $e) {
+            self::assertSame(-32006, $e->rpcCode);
+            self::assertStringContainsString('non-array message', $e->getMessage());
+        }
+    }
+
     private function appendWorking(int $sequence): void
     {
         $this->store->appendEvent('t-1', new ExecutionEvent(

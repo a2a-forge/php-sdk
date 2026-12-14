@@ -74,6 +74,7 @@ final class AgentServer
         private readonly Closure $cardProviderResolver,
         private readonly Closure $responsesResolver,
         private readonly Closure $streamsResolver,
+        private readonly ?StreamingTaskDriverInterface $streamingDriver = null,
     ) {
     }
 
@@ -90,6 +91,7 @@ final class AgentServer
         ResponseFactoryInterface $responses,
         StreamFactoryInterface $streams,
         ?TaskLifecycleListener $listener = null,
+        ?StreamingTaskDriverInterface $streamingDriver = null,
     ): self {
         return new self(
             $config,
@@ -101,6 +103,7 @@ final class AgentServer
             static fn (): AgentCardProviderInterface => $cardProvider,
             static fn (): ResponseFactoryInterface => $responses,
             static fn (): StreamFactoryInterface => $streams,
+            $streamingDriver,
         );
     }
 
@@ -145,6 +148,7 @@ final class AgentServer
             static fn (): AgentCardProviderInterface => self::resolveCardProvider($container),
             static fn (): ResponseFactoryInterface => self::resolveResponses($container),
             static fn (): StreamFactoryInterface => self::resolveStreams($container),
+            self::resolveStreamingDriver($container),
         );
     }
 
@@ -198,6 +202,12 @@ final class AgentServer
             $this->errors,
             $this->responses(),
             $this->streams(),
+            new StreamFrameTranslator(),
+            null,
+            $this->streamingDriver,
+            $this->config->streamPollIntervalMs,
+            $this->config->streamPageSize,
+            $this->config->streamMaxLifetimeSeconds,
         );
     }
 
@@ -212,6 +222,12 @@ final class AgentServer
             $this->responses(),
             $this->streams(),
             $this->config->basePath,
+            new StreamFrameTranslator(),
+            null,
+            $this->streamingDriver,
+            $this->config->streamPollIntervalMs,
+            $this->config->streamPageSize,
+            $this->config->streamMaxLifetimeSeconds,
         );
     }
 
@@ -326,6 +342,23 @@ final class AgentServer
         }
 
         return $listener;
+    }
+
+    private static function resolveStreamingDriver(ContainerInterface $container): ?StreamingTaskDriverInterface
+    {
+        if (! $container->has(StreamingTaskDriverInterface::class)) {
+            return null;
+        }
+
+        $driver = $container->get(StreamingTaskDriverInterface::class);
+
+        if (! $driver instanceof StreamingTaskDriverInterface) {
+            throw new UnexpectedValueException(
+                'Service must be a ' . StreamingTaskDriverInterface::class . '.',
+            );
+        }
+
+        return $driver;
     }
 
     private static function resolveResponses(ContainerInterface $container): ResponseFactoryInterface
