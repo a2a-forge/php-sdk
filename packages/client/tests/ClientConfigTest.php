@@ -184,4 +184,61 @@ final class ClientConfigTest extends TestCase
             }
         }
     }
+
+    #[Test]
+    public function overallTimeoutNullIsAllowed(): void
+    {
+        $config = ClientConfig::fromArray([
+            'endpoint' => 'http://127.0.0.1:8080/a2a',
+            'overall_timeout_seconds' => null,
+        ]);
+        self::assertNull($config->overallTimeoutSeconds);
+    }
+
+    #[Test]
+    public function overallTimeoutMissingIsNull(): void
+    {
+        $config = ClientConfig::fromArray(['endpoint' => 'http://127.0.0.1:8080/a2a']);
+        self::assertNull($config->overallTimeoutSeconds);
+    }
+
+    #[Test]
+    public function overallTimeoutPositiveIsAccepted(): void
+    {
+        $config = ClientConfig::fromArray([
+            'endpoint' => 'http://127.0.0.1:8080/a2a',
+            'overall_timeout_seconds' => 42.5,
+        ]);
+        self::assertSame(42.5, $config->overallTimeoutSeconds);
+    }
+
+    #[DataProvider('invalidOverallTimeouts')]
+    #[Test]
+    public function invalidOverallTimeoutsAreRejected(mixed $timeout): void
+    {
+        try {
+            ClientConfig::fromArray([
+                'endpoint' => 'http://127.0.0.1:8080/a2a',
+                'overall_timeout_seconds' => $timeout,
+            ]);
+            self::fail('Expected InvalidClientConfigException for overall_timeout_seconds ' . var_export($timeout, true));
+        } catch (InvalidClientConfigException $e) {
+            self::assertStringContainsString('.overall_timeout_seconds ', implode("\n", $e->problems));
+        }
+    }
+
+    /**
+     * @return array<string, array{mixed>}
+     */
+    public static function invalidOverallTimeouts(): array
+    {
+        return [
+            'zero' => [0],
+            'negative' => [-5],
+            'negative float' => [-0.5],
+            'zero float' => [0.0],
+            'non-numeric string' => ['abc'],
+            'infinity string' => ['INF'],
+        ];
+    }
 }

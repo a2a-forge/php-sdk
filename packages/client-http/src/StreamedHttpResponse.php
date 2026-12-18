@@ -84,7 +84,10 @@ final class StreamedHttpResponse
 
             while (! $this->closed && ! $body->eof()) {
                 if ($this->deadline !== null && microtime(true) > $this->deadline) {
-                    throw new StreamTransportException('Streaming response exceeded its overall time budget.');
+                    throw new StreamTransportException(
+                        'Streaming response exceeded its overall time budget.',
+                        StreamTransportException::CATEGORY_OVERALL_DEADLINE,
+                    );
                 }
 
                 try {
@@ -92,7 +95,7 @@ final class StreamedHttpResponse
                 } catch (\Throwable $e) {
                     throw new StreamTransportException(
                         'Streaming read failed: ' . $e->getMessage(),
-                        0,
+                        StreamTransportException::CATEGORY_IDLE_READ,
                         $e,
                     );
                 }

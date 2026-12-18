@@ -12,6 +12,7 @@ use A2aForge\Core\ExecutionResult;
 use InvalidArgumentException;
 
 use function array_values;
+use function count;
 use function is_array;
 use function is_string;
 use function substr;
@@ -80,46 +81,72 @@ final class StreamFrameDecoder
     /**
      * @param array<array-key, mixed> $frame one StreamResponse payload
      *
-     * @throws InvalidArgumentException When the frame is structurally invalid.
+     * @throws InvalidArgumentException When the frame is structurally invalid,
+     *                                  or carries multiple mutually exclusive
+     *                                  payload keys (task/statusUpdate/
+     *                                  artifactUpdate/message).
      */
     public function apply(array $frame): ?ExecutionEvent
     {
-        if (isset($frame['task']) && is_array($frame['task'])) {
-            $this->snapshotResult = $this->taskToResult($frame['task']);
-            $this->lastState      = $this->snapshotResult->state;
-
-            return null;
+        $recognized = [];
+        foreach (['task', 'statusUpdate', 'artifactUpdate', 'message'] as $key) {
+            if (isset($frame[$key]) && is_array($frame[$key])) {
+                $recognized[] = $key;
+            }
         }
 
-        if (isset($frame['statusUpdate']) && is_array($frame['statusUpdate'])) {
-            return $this->applyStatus($frame['statusUpdate']);
+        if (\count($recognized) > 1) {
+            throw new InvalidArgumentException(sprintf(
+                'Stream frame carries multiple mutually exclusive payloads: %s.',
+                implode(', ', $recognized),
+            ));
         }
 
-        if (isset($frame['artifactUpdate']) && is_array($frame['artifactUpdate'])) {
-            return $this->applyArtifact($frame['artifactUpdate']);
+        if (\count($recognized) === 0) {
+            if ($frame === []) {
+                throw new InvalidArgumentException('Empty stream frame.');
+            }
+
+            return null; // forward-compatible: unknown fields only
         }
 
-        if (isset($frame['message']) && is_array($frame['message'])) {
-            $message                 = A2aMessage::fromArray($frame['message']);
-            $this->messages[]        = $message;
-            $this->snapshotResult    = null;
-            $rawTaskId               = $frame['message']['taskId'] ?? null;
-            $this->adoptIds(is_string($rawTaskId) ? $rawTaskId : null, $message->contextId);
+        return match ($recognized[0]) {
+            'task'          => $this->applyTask($frame['task']),
+            'statusUpdate'  => $this->applyStatus($frame['statusUpdate']),
+            'artifactUpdate'=> $this->applyArtifact($frame['artifactUpdate']),
+            'message'       => $this->applyMessage($frame['message']),
+        };
+    }
 
-            return new ExecutionEvent(
-                $this->taskId,
-                $this->contextId,
-                ExecutionEventType::Message,
-                sequence: ++$this->sequence,
-                message: $message,
-            );
-        }
-
-        if ($frame === []) {
-            throw new InvalidArgumentException('Empty stream frame.');
-        }
+    /**
+     * @param array<array-key, mixed> $task
+     */
+    private function applyTask(array $task): ?ExecutionEvent
+    {
+        $this->snapshotResult = $this->taskToResult($task);
+        $this->lastState      = $this->snapshotResult->state;
 
         return null;
+    }
+
+    /**
+     * @param array<array-key, mixed> $message
+     */
+    private function applyMessage(array $message): ExecutionEvent
+    {
+        $msg                 = A2aMessage::fromArray($message);
+        $this->messages[]    = $msg;
+        $this->snapshotResult = null;
+        $rawTaskId           = $message['taskId'] ?? null;
+        $this->adoptIds(is_string($rawTaskId) ? $rawTaskId : null, $msg->contextId);
+
+        return new ExecutionEvent(
+            $this->taskId,
+            $this->contextId,
+            ExecutionEventType::Message,
+            sequence: ++$this->sequence,
+            message: $msg,
+        );
     }
 
     /**
@@ -143,8 +170,12 @@ final class StreamFrameDecoder
         }
         $this->snapshotResult = null;
 
-        $final = ($update['final'] ?? false) === true;
-        if ($final || $state?->isTerminal() === true) {
+        // A frame is terminal only when the carried task state is
+        // terminal. `final=true` on a non-terminal state is
+        // contradictory and must not be misclassified as completion;
+        // the stream instead ends as still-running (at EOF) or
+        // continues on the next frame.
+        if ($state?->isTerminal() === true) {
             $this->terminal = true;
         }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace A2aForge\Client\Protocol\Tests;
 
 use A2aForge\Client\Http\StreamedHttpResponse;
+use A2aForge\Client\Http\StreamTransportException;
 use A2aForge\Client\Protocol\ClientConfig;
 use A2aForge\Client\Protocol\JsonRpcA2aClient;
 use A2aForge\Client\Protocol\RestStreamingA2aClient;
@@ -14,6 +15,8 @@ use A2aForge\Client\Protocol\Tests\Support\FakeStreamingTransport;
 use A2aForge\Client\Protocol\Tests\Support\FakeTransportException;
 use A2aForge\Core\A2aMessage;
 use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\ExecutionEvent;
+use A2aForge\Core\ExecutionEventSink;
 use A2aForge\Core\ExecutionEventType;
 use A2aForge\Core\ExecutionRequest;
 use Laminas\Diactoros\RequestFactory;
@@ -521,5 +524,237 @@ final class StreamingClientsTest extends TestCase
 
         self::assertSame(A2aTaskState::Failed, $result->state);
         self::assertSame('UNSUPPORTED_OPERATION', $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_REASON]);
+    }
+
+    /**
+     * A sink that throws on every onEvent call, recording the event first.
+     */
+    private static function throwingSink(int $throwOnEventNumber): ExecutionEventSink
+    {
+        return new class($throwOnEventNumber) implements ExecutionEventSink {
+            public int $delivered = 0;
+
+            public function __construct(
+                private int $throwOnEventNumber,
+            ) {
+            }
+
+            public function onEvent(ExecutionEvent $event): void
+            {
+                $this->delivered++;
+                if ($this->delivered >= $this->throwOnEventNumber) {
+                    throw new \RuntimeException('sink failure on event ' . $this->delivered);
+                }
+            }
+
+            public function isCancelRequested(): bool
+            {
+                return false;
+            }
+        };
+    }
+
+    #[Test]
+    public function jsonRpcSinkThrowsOnFirstEventIsSinkFailureNotStillRunning(): void
+    {
+        $transport = new FakeStreamingTransport([
+            self::streamed(self::rpcSse([
+                self::taskFrame('TASK_STATE_SUBMITTED'),
+                self::statusFrame('TASK_STATE_WORKING', false),
+                self::statusFrame('TASK_STATE_COMPLETED', true),
+            ])),
+        ]);
+
+        $sink = self::throwingSink(1);
+
+        $result = self::jsonRpcClient($transport)->streamMessage(
+            self::request(),
+            $sink,
+        );
+
+        // The sink threw on the first event: result is not an ordinary
+        // still-running result — it carries the sink_failure category.
+        self::assertSame(
+            JsonRpcA2aClient::TRANSPORT_SINK_FAILURE,
+            $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR] ?? null,
+        );
+        self::assertNotSame(A2aTaskState::Failed, $result->state, 'remote task must not be misrepresented as failed');
+        self::assertSame('task-1', $result->taskId);
+        self::assertSame(1, $sink->delivered);
+    }
+
+    #[Test]
+    public function jsonRpcSinkThrowsAfterMultipleEventsIsSinkFailure(): void
+    {
+        $transport = new FakeStreamingTransport([
+            self::streamed(self::rpcSse([
+                self::taskFrame('TASK_STATE_SUBMITTED'),
+                self::statusFrame('TASK_STATE_WORKING', false),
+                self::artifactFrame('chunk1'),
+                self::statusFrame('TASK_STATE_COMPLETED', true),
+            ])),
+        ]);
+
+        $sink = self::throwingSink(3);
+
+        $result = self::jsonRpcClient($transport)->streamMessage(
+            self::request(),
+            $sink,
+        );
+
+        self::assertSame(
+            JsonRpcA2aClient::TRANSPORT_SINK_FAILURE,
+            $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR] ?? null,
+        );
+        self::assertSame(A2aTaskState::Completed, $result->state, 'last observed remote state preserved');
+        self::assertSame(3, $sink->delivered);
+        self::assertStringContainsString('sink failure', $result->metadata['a2a.sink_exception_message'] ?? '');
+        self::assertStringContainsString('RuntimeException', $result->metadata['a2a.sink_exception_class'] ?? '');
+    }
+
+    #[Test]
+    public function jsonRpcSinkFailureClosesResponse(): void
+    {
+        $transport = new FakeStreamingTransport([
+            self::streamed(self::rpcSse([
+                self::taskFrame('TASK_STATE_SUBMITTED'),
+                self::statusFrame('TASK_STATE_WORKING', false),
+            ])),
+        ]);
+
+        $result = self::jsonRpcClient($transport)->streamMessage(
+            self::request(),
+            self::throwingSink(1),
+        );
+
+        self::assertSame(
+            JsonRpcA2aClient::TRANSPORT_SINK_FAILURE,
+            $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR] ?? null,
+        );
+        self::assertTrue($transport->issued[0]->isClosed(), 'response body must be closed after sink failure');
+    }
+
+    #[Test]
+    public function restSinkThrowsOnFirstEventIsSinkFailureNotStillRunning(): void
+    {
+        $transport = new FakeStreamingTransport([
+            self::streamed(self::restSse([
+                self::taskFrame('TASK_STATE_SUBMITTED'),
+                self::statusFrame('TASK_STATE_WORKING', false),
+            ])),
+        ]);
+
+        $result = self::restClient($transport)->streamMessage(
+            self::request(),
+            self::throwingSink(1),
+        );
+
+        self::assertSame(
+            JsonRpcA2aClient::TRANSPORT_SINK_FAILURE,
+            $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR] ?? null,
+        );
+        self::assertNotSame(A2aTaskState::Failed, $result->state, 'remote task must not be misrepresented as failed');
+        self::assertSame(A2aTaskState::Working, $result->state);
+    }
+
+    #[Test]
+    public function restSinkThrowsAfterMultipleEventsIsSinkFailure(): void
+    {
+        $transport = new FakeStreamingTransport([
+            self::streamed(self::restSse([
+                self::taskFrame('TASK_STATE_SUBMITTED'),
+                self::statusFrame('TASK_STATE_WORKING', false),
+                self::artifactFrame('chunk1'),
+                self::statusFrame('TASK_STATE_COMPLETED', true),
+            ])),
+        ]);
+
+        $result = self::restClient($transport)->streamMessage(
+            self::request(),
+            self::throwingSink(3),
+        );
+
+        self::assertSame(
+            JsonRpcA2aClient::TRANSPORT_SINK_FAILURE,
+            $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR] ?? null,
+        );
+        self::assertSame(A2aTaskState::Completed, $result->state, 'last observed remote state preserved');
+        self::assertStringContainsString('sink failure', $result->metadata['a2a.sink_exception_message'] ?? '');
+        self::assertStringContainsString('RuntimeException', $result->metadata['a2a.sink_exception_class'] ?? '');
+    }
+
+    #[Test]
+    public function transportFailureClassificationRetainedForExistingCategories(): void
+    {
+        // Idle/connection/timeout categories still flow through unchanged.
+        $transport = new FakeStreamingTransport([FakeTransportException::timedOut()]);
+
+        $result = self::jsonRpcClient($transport)->streamMessage(self::request(), new CollectingSink());
+
+        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(
+            JsonRpcA2aClient::TRANSPORT_TIMEOUT,
+            $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR],
+        );
+    }
+
+    #[Test]
+    public function overallDeadlineExpiryIsClassifiedAsTimeoutNotConnection(): void
+    {
+        // StreamTransportException with CATEGORY_OVERALL_DEADLINE must be
+        // classified as TRANSPORT_TIMEOUT, not TRANSPORT_CONNECTION.
+        $transport = new FakeStreamingTransport([
+            new StreamTransportException(
+                'Streaming response exceeded its overall time budget.',
+                StreamTransportException::CATEGORY_OVERALL_DEADLINE,
+            ),
+        ]);
+
+        $result = self::jsonRpcClient($transport)->streamMessage(self::request(), new CollectingSink());
+
+        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(
+            JsonRpcA2aClient::TRANSPORT_TIMEOUT,
+            $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR],
+        );
+    }
+
+    #[Test]
+    public function idleReadTimeoutIsClassifiedAsTimeout(): void
+    {
+        // StreamTransportException with CATEGORY_IDLE_READ must also be
+        // classified as TRANSPORT_TIMEOUT.
+        $transport = new FakeStreamingTransport([
+            new StreamTransportException(
+                'Streaming read failed: ...',
+                StreamTransportException::CATEGORY_IDLE_READ,
+            ),
+        ]);
+
+        $result = self::jsonRpcClient($transport)->streamMessage(self::request(), new CollectingSink());
+
+        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(
+            JsonRpcA2aClient::TRANSPORT_TIMEOUT,
+            $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR],
+        );
+    }
+
+    #[Test]
+    public function streamTransportExceptionWithoutCategoryDefaultsToConnection(): void
+    {
+        // Backward compatibility: a StreamTransportException with the
+        // default CATEGORY_CONNECTION is classified as connection.
+        $transport = new FakeStreamingTransport([
+            new StreamTransportException('connection lost'),
+        ]);
+
+        $result = self::jsonRpcClient($transport)->streamMessage(self::request(), new CollectingSink());
+
+        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(
+            JsonRpcA2aClient::TRANSPORT_CONNECTION,
+            $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR],
+        );
     }
 }

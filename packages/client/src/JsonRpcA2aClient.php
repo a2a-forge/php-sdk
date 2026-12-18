@@ -88,6 +88,7 @@ final class JsonRpcA2aClient implements A2aClientInterface
     public const TRANSPORT_RESPONSE_TOO_LARGE = 'response_too_large';
     public const TRANSPORT_INVALID_RESPONSE   = 'invalid_response';
     public const TRANSPORT_HTTP_ERROR         = 'http_error';
+    public const TRANSPORT_SINK_FAILURE       = 'sink_failure';
 
     private const RAW_STATE_MAX_CHARS = 256;
 

@@ -51,6 +51,7 @@ final readonly class ClientConfig
 {
     public const DEFAULT_TRANSPORT_TIMEOUT_SECONDS = 330.0;
     public const DEFAULT_POLL_INTERVAL_MS          = 500;
+    public const DEFAULT_OVERALL_TIMEOUT_SECONDS   = null;
 
     private const SECTION_PATH = 'a2a-forge.client';
 
@@ -58,6 +59,7 @@ final readonly class ClientConfig
      * @param string      $endpoint                Full JSON-RPC endpoint URL (e.g. `http://host:8080/a2a`).
      * @param string      $protocolVersion         Major.minor A2A version sent as `A2A-Version`.
      * @param float       $transportTimeoutSeconds Per-request transport timeout budget.
+     * @param float|null  $overallTimeoutSeconds   Overall deadline for the whole streaming operation (null = none).
      * @param string      $discoveryPath           Normalized absolute Agent Card discovery path (origin-rooted).
      * @param string|null $agentCardUrl            Optional full Agent Card URL overriding endpoint derivation.
      * @param int         $pollIntervalMs          Poll interval for wait/budget loops.
@@ -66,6 +68,7 @@ final readonly class ClientConfig
         public string $endpoint,
         public string $protocolVersion,
         public float $transportTimeoutSeconds,
+        public ?float $overallTimeoutSeconds,
         public string $discoveryPath,
         public ?string $agentCardUrl,
         public int $pollIntervalMs,
@@ -79,6 +82,7 @@ final readonly class ClientConfig
      *
      * Section keys: `endpoint` (required); `protocol_version` (default
      * `1.0`), `transport_timeout_seconds` (default 330),
+     * `overall_timeout_seconds` (default null = no overall deadline),
      * `discovery_path` (default `/.well-known/agent-card.json`),
      * `agent_card_url` (optional full URL), `poll_interval_ms`
      * (default 500).
@@ -102,6 +106,7 @@ final readonly class ClientConfig
 
         $protocolVersion = self::protocolVersion($client, $problems);
         $transportTimeout = self::transportTimeout($client, $problems);
+        $overallTimeout   = self::overallTimeout($client, $problems);
         $discoveryPath    = self::normalizeDiscoveryPath($client, $problems);
         $agentCardUrl     = self::optionalCardUrl($client, $problems);
         $pollIntervalMs   = self::optionalPositiveInt(
@@ -119,6 +124,7 @@ final readonly class ClientConfig
             $endpoint,
             $protocolVersion,
             $transportTimeout,
+            $overallTimeout,
             $discoveryPath,
             $agentCardUrl,
             $pollIntervalMs,
@@ -250,6 +256,27 @@ final readonly class ClientConfig
         $problems[] = self::SECTION_PATH . '.transport_timeout_seconds must be a finite number greater than zero.';
 
         return self::DEFAULT_TRANSPORT_TIMEOUT_SECONDS;
+    }
+
+    /**
+     * @param array<array-key, mixed> $values
+     * @param list<string>            $problems
+     */
+    private static function overallTimeout(array $values, array &$problems): ?float
+    {
+        if (! array_key_exists('overall_timeout_seconds', $values) || $values['overall_timeout_seconds'] === null) {
+            return self::DEFAULT_OVERALL_TIMEOUT_SECONDS;
+        }
+
+        $value = $values['overall_timeout_seconds'];
+
+        if ((is_int($value) || is_numeric($value)) && is_finite((float) $value) && (float) $value > 0.0) {
+            return (float) $value;
+        }
+
+        $problems[] = self::SECTION_PATH . '.overall_timeout_seconds must be a finite number greater than zero.';
+
+        return self::DEFAULT_OVERALL_TIMEOUT_SECONDS;
     }
 
     /**

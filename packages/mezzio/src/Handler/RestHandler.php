@@ -25,6 +25,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Throwable;
+use InvalidArgumentException;
 
 use function count;
 use function explode;
@@ -74,6 +75,13 @@ final readonly class RestHandler implements RequestHandlerInterface
         int $streamPageSize = 100,
         int $streamMaxLifetimeSeconds = 0,
     ) {
+        if ($streamPollIntervalMs <= 0) {
+            throw new InvalidArgumentException('streamPollIntervalMs must be greater than zero.');
+        }
+        if ($streamPageSize <= 0) {
+            throw new InvalidArgumentException('streamPageSize must be greater than zero.');
+        }
+
         $this->streaming = new TaskStreamingService(
             $tasks,
             $cursorReader ?? ($tasks instanceof TaskEventCursorReaderInterface ? $tasks : null),

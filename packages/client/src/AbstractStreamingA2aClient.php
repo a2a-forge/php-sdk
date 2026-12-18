@@ -7,6 +7,7 @@ namespace A2aForge\Client\Protocol;
 use A2aForge\Client\Http\SseFrameTooLargeException;
 use A2aForge\Client\Http\SseParseException;
 use A2aForge\Client\Http\SseParser;
+use A2aForge\Client\Http\StreamTransportException;
 use A2aForge\Client\Http\StreamingHttpTransportInterface;
 use A2aForge\Core\A2aError;
 use A2aForge\Core\A2aMessage;
@@ -169,7 +170,7 @@ abstract class AbstractStreamingA2aClient implements StreamingA2aClientInterface
             $response = $this->transport->sendStream(
                 $request,
                 $this->config->transportTimeoutSeconds,
-                null,
+                $this->config->overallTimeoutSeconds,
             );
         } catch (ClientExceptionInterface $e) {
             return $this->transportFailureResult(
@@ -307,7 +308,38 @@ abstract class AbstractStreamingA2aClient implements StreamingA2aClientInterface
         }
 
         if ($event !== null) {
-            $sink->onEvent($event);
+            try {
+                $sink->onEvent($event);
+            } catch (Throwable $sinkError) {
+                // A caller-owned sink failed to consume a streamed event.
+                // This is a local delivery failure, not a remote task
+                // failure: the last observed remote state is preserved,
+                // the result carries a distinct transport-error category
+                // so the caller can distinguish it from a normal
+                // still-running task, and bounded diagnostic metadata is
+                // attached for diagnosis. The response is closed by the
+                // enclosing finally block.
+                $last = $decoder->lastResult()
+                    ?? new ExecutionResult($decoder->taskId, $decoder->contextId, A2aTaskState::Submitted);
+
+                $sinkMetadata = array_merge($last->metadata, [
+                    JsonRpcA2aClient::META_TRANSPORT_ERROR => JsonRpcA2aClient::TRANSPORT_SINK_FAILURE,
+                    'a2a.sink_exception_class'  => get_class($sinkError),
+                    'a2a.sink_exception_message' => self::boundedSinkMessage($sinkError->getMessage()),
+                ]);
+
+                $sinkResult = new ExecutionResult(
+                    $last->taskId,
+                    $last->contextId,
+                    $last->state,
+                    $last->messages,
+                    $last->artifacts,
+                    $last->error,
+                    $sinkMetadata,
+                );
+
+                return $this->stillRunningResult($sinkResult, null);
+            }
 
             if ($sink->isCancelRequested() && ! $decoder->isTerminal()) {
                 $last = $decoder->lastResult()
@@ -465,6 +497,7 @@ abstract class AbstractStreamingA2aClient implements StreamingA2aClientInterface
             JsonRpcA2aClient::TRANSPORT_RESPONSE_TOO_LARGE => 'The remote agent response exceeded the transport size limit.',
             JsonRpcA2aClient::TRANSPORT_INVALID_RESPONSE => 'The remote agent returned an invalid response.',
             JsonRpcA2aClient::TRANSPORT_HTTP_ERROR => 'The remote agent answered with an HTTP error without a protocol error body.',
+            JsonRpcA2aClient::TRANSPORT_SINK_FAILURE => 'The event sink failed to consume a streamed event; the remote task state is unchanged.',
             default => 'Transport failure while contacting the remote agent.',
         };
 
@@ -530,6 +563,16 @@ abstract class AbstractStreamingA2aClient implements StreamingA2aClientInterface
 
     private static function classifyTransportError(ClientExceptionInterface $exception): string
     {
+        // StreamTransportException carries a stable machine-readable
+        // category; use it directly instead of matching on message text.
+        if ($exception instanceof StreamTransportException) {
+            return match ($exception->category) {
+                StreamTransportException::CATEGORY_OVERALL_DEADLINE,
+                StreamTransportException::CATEGORY_IDLE_READ => JsonRpcA2aClient::TRANSPORT_TIMEOUT,
+                default => JsonRpcA2aClient::TRANSPORT_CONNECTION,
+            };
+        }
+
         $chain = $exception;
 
         while ($chain !== null) {
@@ -549,5 +592,23 @@ abstract class AbstractStreamingA2aClient implements StreamingA2aClientInterface
             'AGENT', A2aProtocol::ROLE_AGENT => A2aProtocol::ROLE_AGENT,
             default => A2aProtocol::ROLE_USER,
         };
+    }
+
+    /**
+     * Truncate and sanitize a sink exception message for safe inclusion
+     * in result metadata. Bounded to 256 bytes; newlines are collapsed
+     * so a single log line cannot be injected through the message.
+     *
+     * @param string $message Raw exception message from the caller's sink.
+     */
+    private static function boundedSinkMessage(string $message): string
+    {
+        $sanitized = str_replace(["\r", "\n", "\0"], ' ', $message);
+
+        if (strlen($sanitized) > 256) {
+            $sanitized = substr($sanitized, 0, 256) . '…';
+        }
+
+        return $sanitized;
     }
 }

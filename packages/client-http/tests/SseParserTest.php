@@ -97,23 +97,139 @@ final class SseParserTest extends TestCase
     }
 
     #[Test]
-    public function incompleteFrameAtEofIsAnErrorNotSilentLoss(): void
+    public function frameWithoutTrailingBlankLineIsFlushedAtFinish(): void
     {
+        // Per the SSE spec, EOF terminates the last line and flushes a
+        // pending data frame; it is not a parse error.
         $parser = new SseParser();
-        $parser->feed("data: never-terminated\n");
+        $events = [...$parser->feed("data: never-terminated\n"), ...$parser->finish()];
 
-        $this->expectException(SseParseException::class);
-        $parser->finish();
+        self::assertCount(1, $events);
+        self::assertSame('never-terminated', $events[0]->data);
     }
 
     #[Test]
-    public function unterminatedPartialLineAtEofIsAnError(): void
+    public function partialLineWithoutTerminatorIsFlushedAtFinish(): void
     {
         $parser = new SseParser();
-        $parser->feed("data: par");
+        $events = [...$parser->feed("data: par"), ...$parser->finish()];
 
-        $this->expectException(SseParseException::class);
+        self::assertCount(1, $events);
+        self::assertSame('par', $events[0]->data);
+    }
+
+    #[Test]
+    public function eventOnlyFrameDispatchesEmptyDataEvent(): void
+    {
+        $parser = new SseParser();
+        $events = $parser->feed("event: message\n\n");
         $parser->finish();
+
+        self::assertCount(1, $events);
+        self::assertSame('', $events[0]->data);
+        self::assertSame('message', $events[0]->event);
+        self::assertNull($events[0]->id);
+    }
+
+    #[Test]
+    public function idOnlyFrameDispatchesEmptyDataEvent(): void
+    {
+        $parser = new SseParser();
+        $events = $parser->feed("id: 7\n\n");
+        $parser->finish();
+
+        self::assertCount(1, $events);
+        self::assertSame('', $events[0]->data);
+        self::assertNull($events[0]->event);
+        self::assertSame('7', $events[0]->id);
+    }
+
+    #[Test]
+    public function eventAndIdOnlyFrameAtEofDispatchesEmptyDataEvent(): void
+    {
+        $parser = new SseParser();
+        $parser->feed("event: message\nid: 7");
+        $events = $parser->finish();
+
+        self::assertCount(1, $events);
+        self::assertSame('', $events[0]->data);
+        self::assertSame('message', $events[0]->event);
+        self::assertSame('7', $events[0]->id);
+    }
+
+    #[Test]
+    public function emptyDataFieldDispatchesEmptyDataEvent(): void
+    {
+        $events = (new SseParser())->feed("data:\n\n");
+
+        self::assertCount(1, $events);
+        self::assertSame('', $events[0]->data);
+    }
+
+    #[Test]
+    public function bareCrLineEndingsTerminateLines(): void
+    {
+        // Bare CR terminates a line (SSE spec). Empty lines terminated
+        // by bare CR dispatch frames just like CRLF/LF empty lines, so
+        // `\r\r` acts as the frame separator here.
+        $events = (new SseParser())->feed("data: a\r\r\ndata: b\r\r\n");
+
+        self::assertSame(['a', 'b'], array_map(static fn (SseEvent $e): string => $e->data, $events));
+    }
+
+    #[Test]
+    public function utf8BomAtStreamStartIsStripped(): void
+    {
+        $parser = new SseParser();
+        $events = $parser->feed("\xEF\xBB\xBFdata: hello\n\n");
+        $parser->finish();
+
+        self::assertCount(1, $events);
+        self::assertSame('hello', $events[0]->data);
+    }
+
+    #[Test]
+    public function bomIsNotStrippedAfterStreamStart(): void
+    {
+        // Once a line has been processed, a later BOM-looking sequence
+        // is ordinary data, not a BOM.
+        $parser = new SseParser();
+        $events = $parser->feed("data: \xEF\xBB\xBF\n\n");
+        $parser->finish();
+
+        self::assertCount(1, $events);
+        self::assertSame("\xEF\xBB\xBF", $events[0]->data);
+    }
+
+    #[Test]
+    public function lineEndingsMixedAcrossChunkBoundaries(): void
+    {
+        $wire  = "data: a\r\ndata: b\rdata: c\n\n";
+        $whole = (new SseParser())->feed($wire);
+
+        $bytewiseParser = new SseParser();
+        $bytewise       = [];
+        foreach (str_split($wire) as $byte) {
+            $bytewise = [...$bytewise, ...$bytewiseParser->feed($byte)];
+        }
+        $bytewiseParser->finish();
+
+        self::assertEquals($whole, $bytewise);
+        // `data: a`, `data: b` and `data: c` accumulate into one
+        // multiline frame (no empty line between them); `\n\n`
+        // terminates it.
+        self::assertSame(["a\nb\nc"], array_map(static fn (SseEvent $e): string => $e->data, $whole));
+    }
+
+    #[Test]
+    public function emptyFrameWithNoFieldsProducesNoEvent(): void
+    {
+        $parser = new SseParser();
+        $events = $parser->feed("\n\n");
+        $parser->finish();
+
+        self::assertSame([], $events);
+        self::assertSame([], $parser->finish());
     }
 
     #[Test]
