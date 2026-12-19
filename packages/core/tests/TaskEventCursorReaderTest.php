@@ -214,10 +214,12 @@ final class TaskEventCursorReaderTest extends TestCase
     #[Test]
     public function unknownTaskIsTaskNotFoundForBothOperations(): void
     {
-        foreach ([
+        foreach (
+            [
             fn () => $this->store->eventsAfter('missing', 0, 10),
             fn () => $this->store->snapshotWithCursor('missing'),
-        ] as $call) {
+            ] as $call
+        ) {
             try {
                 $call();
                 self::fail('expected A2aError');

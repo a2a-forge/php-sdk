@@ -62,7 +62,10 @@ final class TaskStreamingServiceTest extends TestCase
         $tasks = new InMemoryTaskStore();
         $tasks->create('t-1', 'ctx-1', 'test-agent', 'input', 'msg-1');
         $tasks->appendEvent('t-1', new ExecutionEvent(
-            't-1', 'ctx-1', ExecutionEventType::Working, state: A2aTaskState::Working,
+            't-1',
+            'ctx-1',
+            ExecutionEventType::Working,
+            state: A2aTaskState::Working,
         ));
 
         $service  = new TaskExecutionService(ScriptedExecutor::ok(), $tasks, null, 'test-agent');

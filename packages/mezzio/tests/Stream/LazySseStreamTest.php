@@ -103,11 +103,13 @@ final class LazySseStreamTest extends TestCase
             yield 'x';
         })());
 
-        foreach ([
+        foreach (
+            [
             static fn() => $stream->seek(0),
             static fn() => $stream->rewind(),
             static fn() => $stream->write('x'),
-        ] as $call) {
+            ] as $call
+        ) {
             try {
                 $call();
                 self::fail('expected RuntimeException');

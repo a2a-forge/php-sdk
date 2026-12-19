@@ -129,7 +129,7 @@ final class StreamAuthorizationBoundaryTest extends TestCase
      */
     private static function authMiddleware(bool $allowed): MiddlewareInterface
     {
-        return new class($allowed) implements MiddlewareInterface {
+        return new class ($allowed) implements MiddlewareInterface {
             /** @var bool */
             private $allowed;
 
@@ -272,7 +272,7 @@ final class StreamAuthorizationBoundaryTest extends TestCase
      */
     private static function handlerMiddleware(RequestHandlerInterface $handler): MiddlewareInterface
     {
-        return new class($handler) implements MiddlewareInterface {
+        return new class ($handler) implements MiddlewareInterface {
             public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
             {
                 return $this->handler->handle($request);
