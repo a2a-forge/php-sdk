@@ -63,19 +63,19 @@ jobs:
         run: vendor/bin/phpunit -c phpunit.xml.dist --no-coverage
 
       - name: Run client tests
-        run: php vendor/bin/phpunit --no-coverage --working-dir=packages/client
+        run: cd packages/client && vendor/bin/phpunit --no-coverage
 
       - name: Run client-http tests
-        run: php vendor/bin/phpunit --no-coverage --working-dir=packages/client-http
+        run: cd packages/client-http && vendor/bin/phpunit --no-coverage
 
       - name: Run mezzio tests
-        run: php vendor/bin/phpunit --no-coverage --working-dir=packages/mezzio
+        run: cd packages/mezzio && vendor/bin/phpunit --no-coverage
 
       - name: Run storage-sqlite tests
-        run: php vendor/bin/phpunit --no-coverage --working-dir=packages/storage-sqlite
+        run: cd packages/storage-sqlite && vendor/bin/phpunit --no-coverage
 
       - name: Run two-agent integration tests
-        run: php vendor/bin/phpunit --no-coverage --working-dir=integration/two-agent
+        run: cd integration/two-agent && vendor/bin/phpunit --no-coverage
 
   docs:
     runs-on: ubuntu-latest

@@ -3,9 +3,9 @@
   A2A Forge coding standard (E6.2/F-E6.1.1-04).
 
   Base: PSR-12, with two documented deviations:
-  - Line length stays a warning, raised to 140 chars: long SQL templates,
-    JSON shapes and test fixtures are common here; 120 produced noise
-    without catching defects. Errors (not warnings) fail the check.
+  - Line length is not enforced: long SQL templates, JSON shapes and test
+    fixtures are common here; a hard limit produces noise without catching
+    defects. Errors (not warnings) fail CI.
   - One-class-per-file is relaxed under tests/: test doubles routinely
     share a file with their test case. Production src/ remains
     one-class-per-file (PSR-4 autoloading enforces it anyway).
@@ -16,13 +16,8 @@
 <ruleset name="A2A Forge">
     <description>A2A Forge public-library coding standard (PSR-12 based).</description>
 
-    <rule ref="PSR12"/>
-
-    <rule ref="Generic.Files.LineLength">
-        <properties>
-            <property name="lineLimit" value="140"/>
-            <property name="absoluteLineLimit" value="0"/>
-        </properties>
+    <rule ref="PSR12">
+        <exclude name="Generic.Files.LineLength"/>
     </rule>
 
     <rule ref="PSR1.Classes.ClassDeclaration.MultipleClasses">
