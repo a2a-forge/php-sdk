@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<files psalm-version="6.21.5@50b1ef4fdac7d0a092a1fcea2e46bf4974b932bf">
+  <file src="packages/core/src/A2aClientInterface.php">
+    <UnusedClass>
+      <code><![CDATA[A2aClientInterface]]></code>
+    </UnusedClass>
+  </file>
+  <file src="packages/core/src/A2aError.php">
+    <PossiblyUnusedMethod>
+      <code><![CDATA[contentTypeNotSupported]]></code>
+      <code><![CDATA[extendedAgentCardNotConfigured]]></code>
+      <code><![CDATA[invalidParams]]></code>
+      <code><![CDATA[jsonParse]]></code>
+      <code><![CDATA[methodNotFound]]></code>
+      <code><![CDATA[pushNotificationNotSupported]]></code>
+      <code><![CDATA[unsupportedOperation]]></code>
+      <code><![CDATA[versionNotSupported]]></code>
+    </PossiblyUnusedMethod>
+    <PossiblyUnusedProperty>
+      <code><![CDATA[$httpStatus]]></code>
+      <code><![CDATA[$metadata]]></code>
+      <code><![CDATA[$reason]]></code>
+      <code><![CDATA[$rpcCode]]></code>
+      <code><![CDATA[$status]]></code>
+    </PossiblyUnusedProperty>
+  </file>
+  <file src="packages/core/src/A2aProtocol.php">
+    <UnusedClass>
+      <code><![CDATA[A2aProtocol]]></code>
+    </UnusedClass>
+  </file>
+  <file src="packages/core/src/AgentCardData.php">
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+      <code><![CDATA[toArray]]></code>
+    </PossiblyUnusedMethod>
+  </file>
+  <file src="packages/core/src/AgentCardProviderInterface.php">
+    <PossiblyUnusedMethod>
+      <code><![CDATA[cardFor]]></code>
+    </PossiblyUnusedMethod>
+  </file>
+  <file src="packages/core/src/AgentMismatchException.php">
+    <PossiblyUnusedProperty>
+      <code><![CDATA[$recordAgentId]]></code>
+      <code><![CDATA[$serviceAgentId]]></code>
+      <code><![CDATA[$taskId]]></code>
+    </PossiblyUnusedProperty>
+  </file>
+  <file src="packages/core/src/ExecutionEventSink.php">
+    <PossiblyUnusedMethod>
+      <code><![CDATA[isCancelRequested]]></code>
+    </PossiblyUnusedMethod>
+  </file>
+  <file src="packages/core/src/ExecutionResult.php">
+    <PossiblyUnusedMethod>
+      <code><![CDATA[isTerminal]]></code>
+    </PossiblyUnusedMethod>
+  </file>
+  <file src="packages/core/src/ExtendedCardClientInterface.php">
+    <UnusedClass>
+      <code><![CDATA[ExtendedCardClientInterface]]></code>
+    </UnusedClass>
+  </file>
+  <file src="packages/core/src/InMemoryTaskStore.php">
+    <RedundantCastGivenDocblockType>
+      <code><![CDATA[(string) ($row['type'] ?? '')]]></code>
+    </RedundantCastGivenDocblockType>
+    <UnusedClass>
+      <code><![CDATA[InMemoryTaskStore]]></code>
+    </UnusedClass>
+  </file>
+  <file src="packages/core/src/InvalidStateTransitionException.php">
+    <PossiblyUnusedProperty>
+      <code><![CDATA[$from]]></code>
+      <code><![CDATA[$to]]></code>
+    </PossiblyUnusedProperty>
+  </file>
+  <file src="packages/core/src/SkillData.php">
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+    </PossiblyUnusedMethod>
+  </file>
+  <file src="packages/core/src/StaticAgentCardProvider.php">
+    <UnusedClass>
+      <code><![CDATA[StaticAgentCardProvider]]></code>
+    </UnusedClass>
+  </file>
+  <file src="packages/core/src/StreamingA2aClientInterface.php">
+    <UnusedClass>
+      <code><![CDATA[StreamingA2aClientInterface]]></code>
+    </UnusedClass>
+  </file>
+  <file src="packages/core/src/TaskEventCursorReaderInterface.php">
+    <PossiblyUnusedMethod>
+      <code><![CDATA[eventsAfter]]></code>
+      <code><![CDATA[snapshotWithCursor]]></code>
+    </PossiblyUnusedMethod>
+  </file>
+  <file src="packages/core/src/TaskEventPage.php">
+    <PossiblyUnusedProperty>
+      <code><![CDATA[$databaseCursor]]></code>
+      <code><![CDATA[$events]]></code>
+    </PossiblyUnusedProperty>
+  </file>
+  <file src="packages/core/src/TaskExecutionService.php">
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+      <code><![CDATA[requestCancel]]></code>
+      <code><![CDATA[run]]></code>
+      <code><![CDATA[submit]]></code>
+    </PossiblyUnusedMethod>
+  </file>
+  <file src="packages/core/src/TaskListClientInterface.php">
+    <UnusedClass>
+      <code><![CDATA[TaskListClientInterface]]></code>
+    </UnusedClass>
+  </file>
+  <file src="packages/core/src/TaskRecord.php">
+    <PossiblyUnusedMethod>
+      <code><![CDATA[canTransitionTo]]></code>
+      <code><![CDATA[fromRow]]></code>
+      <code><![CDATA[isCancelable]]></code>
+      <code><![CDATA[toRow]]></code>
+    </PossiblyUnusedMethod>
+  </file>
+  <file src="packages/core/src/TaskSnapshot.php">
+    <PossiblyUnusedProperty>
+      <code><![CDATA[$databaseCursor]]></code>
+      <code><![CDATA[$task]]></code>
+    </PossiblyUnusedProperty>
+  </file>
+  <file src="packages/core/src/TaskStoreInterface.php">
+    <PossiblyUnusedMethod>
+      <code><![CDATA[all]]></code>
+      <code><![CDATA[purgeExpiredTerminalTasks]]></code>
+    </PossiblyUnusedMethod>
+    <PossiblyUnusedReturnValue>
+      <code><![CDATA[bool]]></code>
+    </PossiblyUnusedReturnValue>
+  </file>
+  <file src="packages/core/src/TaskSubscriptionClientInterface.php">
+    <UnusedClass>
+      <code><![CDATA[TaskSubscriptionClientInterface]]></code>
+    </UnusedClass>
+  </file>
+  <file src="packages/core/src/TaskWorker.php">
+    <UnusedClass>
+      <code><![CDATA[TaskWorker]]></code>
+    </UnusedClass>
+  </file>
+  <file src="packages/core/src/ValidationException.php">
+    <UnusedClass>
+      <code><![CDATA[ValidationException]]></code>
+    </UnusedClass>
+  </file>
+  <file src="packages/core/src/ValidationProblem.php">
+    <PossiblyUnusedMethod>
+      <code><![CDATA[__construct]]></code>
+    </PossiblyUnusedMethod>
+    <PossiblyUnusedProperty>
+      <code><![CDATA[$actual]]></code>
+      <code><![CDATA[$expected]]></code>
+    </PossiblyUnusedProperty>
+  </file>
+</files>
