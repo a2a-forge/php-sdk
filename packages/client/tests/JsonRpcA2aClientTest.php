@@ -346,10 +346,10 @@ final class JsonRpcA2aClientTest extends TestCase
     }
 
     #[Test]
-    public function errorDataUnknownDetailTypeStillExtractsReason(): void
+    public function errorDataUnknownDetailTypeYieldsNoReason(): void
     {
-        // Any detail object with a `reason` key yields that reason,
-        // regardless of its @type.
+        // A detail with an unrecognized @type must not be treated as ErrorInfo
+        // under canonical A2A v1.0 parsing.
         $http = new FakeBoundedClient([
             Responses::rpcError(500, 'Internal error', [
                 [
@@ -363,7 +363,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         self::assertSame(A2aTaskState::Failed, $result->state);
         self::assertSame(500, $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE]);
-        self::assertSame('UNKNOWN_REASON', $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_REASON]);
+        self::assertFalse(array_key_exists(JsonRpcA2aClient::META_REMOTE_ERROR_REASON, $result->metadata));
     }
 
     #[Test]
@@ -655,5 +655,66 @@ final class JsonRpcA2aClientTest extends TestCase
         $sent = self::decodedRequest($http);
         self::assertSame(['text/plain', 'application/json'], $sent['params']['configuration']['acceptedOutputModes']);
         self::assertFalse(isset($sent['params']['configuration']['returnImmediately']));
+    }
+
+    #[Test]
+    public function canonicalErrorInfoArrayParsesReason(): void
+    {
+        // Canonical A2A v1.0: error.data is a list of ErrorInfo detail objects.
+        $http = new FakeBoundedClient([
+            Responses::rpcError(-32001, 'Task not found', [
+                [
+                    '@type' => 'type.googleapis.com/google.rpc.ErrorInfo',
+                    'reason' => 'TASK_NOT_FOUND',
+                    'domain' => 'a2a-protocol.org',
+                    'metadata' => ['taskId' => 'missing-task'],
+                ],
+            ], 404),
+        ]);
+
+        $result = self::client($http)->getTask('missing-task', 'ctx-1');
+
+        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(-32001, $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE]);
+        self::assertSame('TASK_NOT_FOUND', $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_REASON]);
+    }
+
+    #[Test]
+    public function canonicalErrorInfoArrayUnknownTypeYieldsNoReason(): void
+    {
+        // A detail with an unrecognized @type must not be treated as ErrorInfo.
+        $http = new FakeBoundedClient([
+            Responses::rpcError(-32001, 'Task not found', [
+                [
+                    '@type' => 'type.googleapis.com/something.Else',
+                    'reason' => 'NOT_ERROR_INFO',
+                ],
+            ], 404),
+        ]);
+
+        $result = self::client($http)->getTask('missing-task', 'ctx-1');
+
+        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(-32001, $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE]);
+        self::assertFalse(array_key_exists(JsonRpcA2aClient::META_REMOTE_ERROR_REASON, $result->metadata));
+    }
+
+    #[Test]
+    public function canonicalErrorInfoArrayMissingTypeYieldsNoReason(): void
+    {
+        // A detail without @type must not be treated as ErrorInfo.
+        $http = new FakeBoundedClient([
+            Responses::rpcError(-32001, 'Task not found', [
+                [
+                    'reason' => 'NO_TYPE',
+                ],
+            ], 404),
+        ]);
+
+        $result = self::client($http)->getTask('missing-task', 'ctx-1');
+
+        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(-32001, $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE]);
+        self::assertFalse(array_key_exists(JsonRpcA2aClient::META_REMOTE_ERROR_REASON, $result->metadata));
     }
 }

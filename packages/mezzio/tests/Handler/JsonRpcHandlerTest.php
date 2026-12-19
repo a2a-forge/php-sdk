@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace A2aForge\Mezzio\Tests\Handler;
 
+use A2aForge\Core\A2aError;
 use A2aForge\Core\A2aProtocol;
 use A2aForge\Core\A2aTaskState;
 use A2aForge\Core\InMemoryTaskStore;
@@ -432,6 +433,106 @@ final class JsonRpcHandlerTest extends TestCase
     public function cancelTaskWithoutIdIsInvalidParams(): void
     {
         self::assertSame(-32602, Requests::body($this->call('CancelTask'))['error']['code']);
+    }
+
+    #[Test]
+    public function missingTaskErrorDataIsCanonicalErrorInfoArray(): void
+    {
+        $response = $this->call('GetTask', ['id' => 'missing-task']);
+        $body     = Requests::body($response);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(-32001, $body['error']['code']);
+        self::assertIsString($body['error']['message']);
+        self::assertNotEmpty($body['error']['message']);
+        self::assertIsArray($body['error']['data']);
+        self::assertNotEmpty($body['error']['data']);
+
+        $detail = $body['error']['data'][0];
+        self::assertSame(A2aError::ERROR_INFO_TYPE, $detail['@type']);
+        self::assertSame('TASK_NOT_FOUND', $detail['reason']);
+        self::assertSame(A2aError::ERROR_DOMAIN, $detail['domain']);
+        self::assertSame(['taskId' => 'missing-task'], $detail['metadata']);
+    }
+
+    #[Test]
+    public function nonCancelableTaskErrorDataIsCanonicalErrorInfoArray(): void
+    {
+        $sent = Requests::body($this->call('SendMessage', ['message' => self::userMessage()]));
+        $id   = $sent['result']['task']['id'];
+
+        $response = $this->call('CancelTask', ['id' => $id]);
+        $body     = Requests::body($response);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(-32002, $body['error']['code']);
+        self::assertIsArray($body['error']['data']);
+        self::assertNotEmpty($body['error']['data']);
+
+        $detail = $body['error']['data'][0];
+        self::assertSame(A2aError::ERROR_INFO_TYPE, $detail['@type']);
+        self::assertSame('TASK_NOT_CANCELABLE', $detail['reason']);
+        self::assertSame(A2aError::ERROR_DOMAIN, $detail['domain']);
+        self::assertSame(['taskId' => $id], $detail['metadata']);
+    }
+
+    #[Test]
+    public function unsupportedOperationErrorDataIsCanonicalErrorInfoArray(): void
+    {
+        $response = $this->call('GetExtendedAgentCard');
+        $body     = Requests::body($response);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(-32007, $body['error']['code']);
+        self::assertIsArray($body['error']['data']);
+        self::assertNotEmpty($body['error']['data']);
+
+        $detail = $body['error']['data'][0];
+        self::assertSame(A2aError::ERROR_INFO_TYPE, $detail['@type']);
+        self::assertSame('EXTENDED_AGENT_CARD_NOT_CONFIGURED', $detail['reason']);
+        self::assertSame(A2aError::ERROR_DOMAIN, $detail['domain']);
+    }
+
+    #[Test]
+    public function standardJsonRpcErrorDataIsEmptyArray(): void
+    {
+        // Standard JSON-RPC errors (-32700 to -32603) do not carry A2A
+        // ErrorInfo reasons; their data array is empty.
+        $response = $this->handler()->handle(Requests::jsonRpc('{broken'));
+        $body     = Requests::body($response);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(-32700, $body['error']['code']);
+        self::assertSame([], $body['error']['data']);
+    }
+
+    #[Test]
+    public function invalidRequestErrorDataIsEmptyArray(): void
+    {
+        $response = $this->handler()->handle(Requests::jsonRpc(Requests::json([
+            'jsonrpc' => '2.0',
+            'id'      => 1,
+        ])));
+        $body = Requests::body($response);
+
+        self::assertSame(-32600, $body['error']['code']);
+        self::assertSame([], $body['error']['data']);
+    }
+
+    #[Test]
+    public function methodNotFoundErrorDataIsEmptyArray(): void
+    {
+        $response = $this->call('Nope');
+        $body     = Requests::body($response);
+
+        self::assertSame(-32601, $body['error']['code']);
+        self::assertSame([], $body['error']['data']);
+    }
+
+    #[Test]
+    public function invalidParamsErrorDataIsEmptyArray(): void
+    {
+        self::assertSame([], Requests::body($this->call('GetTask'))['error']['data']);
     }
 
     #[Test]

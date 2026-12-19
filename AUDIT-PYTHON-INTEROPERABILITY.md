@@ -1,9 +1,9 @@
 # A2A Forge — Official A2A Python SDK Interoperability Audit & Remediation
 
-**Phase 18 Part 5.2** — Test integrity strengthening
-**Status:** Complete — both interop directions pass through genuine SDK APIs
+**Phase 18 Part 5.3** — Canonical A2A v1.0 JSON-RPC error serialization
+**Status:** Complete — Forge emits canonical A2A v1.0 JSON-RPC errors on the wire
 **Python SDK:** `github.com/a2aproject/a2a-python`, v1.4.1 (`a2a-sdk` on PyPI, Apache-2.0, Google LLC)
-**A2A Forge:** `/Users/angelobono/Projekte/mona/a2a-forge/` (branch `main`, commit `a133a47`)
+**A2A Forge:** `/Users/angelobono/Projekte/mona/a2a-forge/` (branch `main`, commit `ef2e518`)
 **Test location:** `integration/python-sdk/`
 
 ---
@@ -48,11 +48,58 @@ error.data = [ { '@type': ..., 'reason': 'TASK_NOT_CANCELABLE', ... } ]
 
 **Fix:** After fixing Defect 1, replaced raw `httpx` JSON-RPC calls in `forge_as_server.py` with genuine SDK calls: `client.get_task(ParseDict(...))` and `client.cancel_task(ParseDict(...))`.
 
-### Defect 4: Python test client hides SDK exception semantics
+### Defect 5: Forge server embeds REST google.rpc.Status in JSON-RPC error.data
 
-**Root cause:** `forge_as_server.py` caught the broad `A2AError` base class in `get_task()` and `cancel_task()`, converting protocol failures into synthetic failed-task dictionaries. This hid the actual SDK exception types (`TaskNotFoundError`, `TaskNotCancelableError`) from tests. Additionally, `TaskNotFoundError` was referenced in `send_message()` without being imported.
+**Root cause:** `ErrorResponseFactory::toJsonRpcError()` assigned `$this->toStatusBody($error)['error']` (the full REST `google.rpc.Status` object with `code`, `status`, `message`, `details`) as JSON-RPC `error.data`. Per A2A v1.0 spec 9.5, JSON-RPC `error.data` must be an array of ProtoJSON Any detail objects — not a REST status wrapper.
 
-**Fix:** Removed the broad `except A2AError` from `get_task()` and `cancel_task()`, letting SDK exceptions propagate. Imported `TaskNotFoundError` (used by `send_message()` polling loop). Tests now assert the actual SDK exception types via `pytest.raises()`.
+**Protocol requirement (A2A v1.0, spec 9.5):** JSON-RPC error structure:
+- `error.code`: numeric JSON-RPC error code
+- `error.message`: human-readable message
+- `error.data`: array of ProtoJSON Any detail objects
+
+For A2A-specific errors (-32001 to -32099), `error.data` MUST contain a `google.rpc.ErrorInfo` object with `@type`, `reason`, `domain`, and optional `metadata`. Standard JSON-RPC errors (-32700 to -32603) emit an empty `data` array.
+
+**Before (incorrect):**
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "error": {
+    "code": -32001,
+    "message": "The specified task ID does not exist or is not accessible: missing-task",
+    "data": {
+      "code": 404,
+      "status": "NOT_FOUND",
+      "message": "The specified task ID does not exist or is not accessible: missing-task",
+      "details": [{"@type": "...", "reason": "TASK_NOT_FOUND", ...}]
+    }
+  }
+}
+```
+
+**After (canonical):**
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "error": {
+    "code": -32001,
+    "message": "The specified task ID does not exist or is not accessible: missing-task",
+    "data": [
+      {
+        "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+        "reason": "TASK_NOT_FOUND",
+        "domain": "a2a-protocol.org",
+        "metadata": {"taskId": "missing-task"}
+      }
+    ]
+  }
+}
+```
+
+**Fix:** `packages/mezzio/src/ErrorResponseFactory.php` — `toJsonRpcError()` now builds `error.data` as a list of ErrorInfo detail objects for A2A-specific errors, and an empty array for standard JSON-RPC errors. A shared `errorData()` helper constructs the ErrorInfo detail without coupling REST and JSON-RPC envelopes. `toStatusBody()` remains unchanged for the REST binding.
+
+**Client:** `packages/client/src/JsonRpcA2aClient.php` — `remoteErrorReason()` updated to validate `@type` matches `ERROR_INFO_TYPE` before accepting a reason from a canonical detail array. Legacy nested Forge format (`error.data.details[]`) retained as documented backward compatibility.
 
 ---
 
@@ -61,7 +108,8 @@ error.data = [ { '@type': ..., 'reason': 'TASK_NOT_CANCELABLE', ... } ]
 | File | Change |
 |------|--------|
 | `packages/mezzio/src/Handler/JsonRpcHandler.php` | `GetTask` and `CancelTask` return bare task fields instead of `{'task': ...}` wrapper |
-| `packages/client/src/JsonRpcA2aClient.php` | `remoteErrorReason()` handles both Forge `details[]` wrapper and Python SDK list format |
+| `packages/mezzio/src/ErrorResponseFactory.php` | `toJsonRpcError()` produces canonical JSON-RPC `error.data` array of ErrorInfo detail objects; `toStatusBody()` unchanged for REST |
+| `packages/client/src/JsonRpcA2aClient.php` | `remoteErrorReason()` validates `@type` before accepting canonical ErrorInfo; legacy nested format retained as backward compatibility |
 | `integration/python-sdk/python/client/forge_as_server.py` | Replaced raw `httpx` calls with genuine SDK `get_task()`/`cancel_task()`; removed broad `except A2AError` that converted exceptions into synthetic results; `TaskNotFoundError` imported for polling loop |
 
 ---
@@ -70,8 +118,8 @@ error.data = [ { '@type': ..., 'reason': 'TASK_NOT_CANCELABLE', ... } ]
 
 | File | Change |
 |------|--------|
-| `packages/mezzio/tests/Handler/JsonRpcHandlerTest.php` | Updated `GetTask`/`CancelTask` assertions from `$body['result']['task']['...']` to `$body['result']['...']` (bare task format) |
-| `packages/client/tests/JsonRpcA2aClientTest.php` | Added 5 regression tests: Python SDK error.data list format, unknown detail type, empty detail array, multiple detail entries, Forge `details[]` format still works |
+| `packages/mezzio/tests/Handler/JsonRpcHandlerTest.php` | Updated `GetTask`/`CancelTask` assertions to bare task format; added 7 canonical JSON-RPC error tests: missing task ErrorInfo detail, non-cancelable task ErrorInfo detail, extended agent card ErrorInfo detail, standard JSON-RPC errors have empty data array (parse error, invalid request, method not found, invalid params) |
+| `packages/client/tests/JsonRpcA2aClientTest.php` | Added canonical ErrorInfo array parsing tests: reason extraction, unknown `@type` yields no reason, missing `@type` yields no reason; updated unknown `@type` test to expect no reason |
 | `integration/python-sdk/php/tests/PythonSdkAsServerTest.php` | `cancelCompletedTaskIsRejected` asserts `META_REMOTE_ERROR_REASON` === `'TASK_NOT_CANCELABLE'`; `unknownTaskReturnsFailed` now also asserts `META_REMOTE_ERROR_CODE` === `-32001` and `META_REMOTE_ERROR_REASON` === `'TASK_NOT_FOUND'` |
 | `integration/python-sdk/python/tests/test_forge_as_server.py` | `test_discovery` uses public `A2ACardResolver.get_agent_card()` (no private `_card` access); `test_get_unknown_task` asserts `pytest.raises(TaskNotFoundError)`; `test_cancel_completed_task_rejected` asserts `pytest.raises(TaskNotCancelableError)` |
 | `integration/python-sdk/python/client/forge_as_server.py` | Removed broad `except A2AError` from `get_task()`/`cancel_task()`; exceptions propagate to callers |
@@ -98,8 +146,8 @@ error.data = [ { '@type': ..., 'reason': 'TASK_NOT_CANCELABLE', ... } ]
 
 | Package | Tests | Assertions | Result |
 |---------|-------|------------|--------|
-| `packages/client` | 120 | 418 | OK |
-| `packages/mezzio` | 189 | 758 | OK |
+| `packages/client` | 123 | 427 | OK |
+| `packages/mezzio` | 196 | 791 | OK |
 
 ### Interop Direction A: Python SDK client → Forge server
 
@@ -168,6 +216,7 @@ The following commits are on `origin/main`:
 4. `docs(audit): record protocol compatibility remediation` (Part 5)
 5. `test(integration): clean up PHP and Python test configuration` (Part 5.1)
 6. `test(integration): strengthen Python SDK error-path verification` (Part 5.2)
+7. `fix(protocol): canonical A2A v1.0 JSON-RPC error serialization` — error.data as ErrorInfo detail array (Part 5.3)
 
 ---
 

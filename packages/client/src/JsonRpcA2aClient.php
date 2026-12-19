@@ -573,8 +573,17 @@ final class JsonRpcA2aClient implements A2aClientInterface
     }
 
     /**
-     * Extracts the google.rpc.Status reason (`error.data.details[0].reason`,
-     * falling back to `error.data.status`) from a JSON-RPC error object.
+     * Extracts the reason from a JSON-RPC error object's `error.data`.
+     *
+     * Canonical A2A v1.0 (spec 9.5): `error.data` is a list of ProtoJSON Any
+     * detail objects. A google.rpc.ErrorInfo detail carries `@type`,
+     * `reason`, `domain` and optional `metadata`. Only details whose `@type`
+     * matches the ErrorInfo type are accepted; arbitrary objects with a
+     * `reason` field are not treated as valid ErrorInfo.
+     *
+     * Legacy Forge format (deprecated): `error.data` is a google.rpc.Status
+     * object with a `details` array containing ErrorInfo objects. Retained
+     * for backward compatibility only; not the canonical A2A v1.0 format.
      *
      * @param array<array-key, mixed> $error
      */
@@ -586,7 +595,25 @@ final class JsonRpcA2aClient implements A2aClientInterface
             return null;
         }
 
-        // Format A: Forge server — error.data is a google.rpc.Status object
+        // Canonical format: error.data is a list of ErrorInfo detail objects.
+        if (array_is_list($data) && isset($data[0]) && is_array($data[0])) {
+            foreach ($data as $detail) {
+                if (! is_array($detail)) {
+                    continue;
+                }
+                if (($detail['@type'] ?? null) !== A2aError::ERROR_INFO_TYPE) {
+                    continue;
+                }
+                $reason = $detail['reason'] ?? null;
+                if (is_string($reason) && $reason !== '') {
+                    return $reason;
+                }
+            }
+
+            return null;
+        }
+
+        // Legacy nested format: error.data is a google.rpc.Status object
         // with a `details` array containing ErrorInfo objects.
         if (array_key_exists('details', $data)) {
             $details = $data['details'];
@@ -599,16 +626,6 @@ final class JsonRpcA2aClient implements A2aClientInterface
             }
 
             return null;
-        }
-
-        // Format B: Python SDK server — error.data is directly a list of
-        // ErrorInfo objects, each with a `reason` key.
-        if (array_is_list($data) && isset($data[0]) && is_array($data[0])) {
-            $reason = $data[0]['reason'] ?? null;
-
-            if (is_string($reason) && $reason !== '') {
-                return $reason;
-            }
         }
 
         return null;
