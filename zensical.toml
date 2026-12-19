@@ -101,3 +101,6 @@ Home = "index.md"
   {"Documentation Tooling" = "development/documentation-tooling.md"},
   {"Architecture Decisions" = "development/architecture-decisions.md"},
 ]
+
+[[project.nav]]
+Legal = "impressum.md"
