@@ -1,59 +1,92 @@
-# A2A Forge — Core
+# A2A Forge — PHP SDK for the Agent2Agent Protocol
 
-Framework-independent PHP core for the [Agent2Agent (A2A)](https://a2a-protocol.org)
-protocol: native protocol types, the nine-state task lifecycle, execution
-contracts, and a pluggable task-persistence port.
+A2A Forge is a modular, framework-independent PHP SDK for building
+interoperable AI agents using the
+[Agent2Agent (A2A)](https://a2a-protocol.org) protocol.
 
-**Zero PSR dependencies. No framework. No container. PHP ≥ 8.3 only.**
+It provides native protocol types, task lifecycle management, execution
+contracts, pluggable persistence, bounded HTTP transport, a native JSON-RPC
+protocol client, and Mezzio server integration — distributed as five
+independently installable Composer packages from a single monorepo.
 
-## What this package is
+**PHP ≥ 8.3. Zero framework dependencies in the core package.**
 
-- Protocol data structures: `A2aMessage`, `AgentCardData`, `ExecutionRequest`,
-  `ExecutionResult`, `ExecutionEvent`, `TaskRecord`, `A2aError`.
-- The task state model: all nine `A2aTaskState` values and the legal-transition
-  matrix (`canTransitionTo()` / `assertCanTransitionTo()`).
-- `TaskExecutionService` — the single owner of task lifecycle persistence:
-  submit (create-only, idempotent), execute/resume with agent-ownership checks,
-  cancellation checkpoints, and durable `listener_failure` diagnostics that can
-  never change a persisted outcome.
-- Contracts you implement: `AgentExecutorInterface` (run work),
-  `TaskStoreInterface` (persist tasks/history/leases),
-  `AgentCardProviderInterface` (describe an agent), `TaskLifecycleListener`
-  (optional observation hooks).
-- Reference implementations: `InMemoryTaskStore` (tests/examples only — state
-  dies with the process!), `StaticAgentCardProvider`, `TaskWorker` (claim/lease
-  loop), `ForwardingEventSink`.
-- Client contracts: `A2aClientInterface` plus optional capability interfaces
-  (`StreamingA2aClientInterface`, `TaskListClientInterface`,
-  `ExtendedCardClientInterface`). Transport implementations live in separate
-  packages (see below).
+## Documentation
 
-## What this package deliberately is not
+The full documentation website is generated from Markdown sources in
+`docs/` using [Zensical](https://zensical.org) and is available locally:
 
-- No HTTP server or client transport (no PSR-7/15/17/18 — by design).
-- No dependency-injection container, no configuration/env access, no logging
-  framework — you compose objects explicitly.
-- No agent registry, coordinator, or orchestration model. One
-  `TaskExecutionService` instance serves one agent id; compose several
-  instances for several agents.
-- No durable storage driver. `InMemoryTaskStore` is a reference/testing store;
-  production hosts supply their own `TaskStoreInterface` (a SQLite
-  implementation is planned as a separate package).
+| Destination | Link |
+|-------------|------|
+| Documentation website (source) | [docs/](docs/) |
+| Getting Started | [docs/getting-started/](docs/getting-started/index.md) |
+| Installation | [docs/getting-started/installation.md](docs/getting-started/installation.md) |
+| Quick Start | [docs/getting-started/quick-start.md](docs/getting-started/quick-start.md) |
+| Architecture | [docs/concepts/architecture.md](docs/concepts/architecture.md) |
+| Package Overview | [docs/packages/index.md](docs/packages/index.md) |
+| API & Configuration Reference | [docs/reference/](docs/reference/index.md) |
 
-## Requirements
+The website can be built and previewed locally (see
+[Building and previewing documentation](#building-and-previewing-documentation)).
 
-- PHP ≥ 8.3
-- No Composer runtime dependencies.
+A public documentation URL has not yet been established. When GitHub Pages
+hosting is configured, replace the documentation links above with the deployed
+URL in one place.
+
+## Packages
+
+A2A Forge is distributed as five independently installable Composer packages.
+Install only what you need — Core is the only required package; every other
+package builds on it.
+
+| Package | Responsibility | Runtime dependencies |
+|---------|---------------|---------------------|
+| [`a2a-forge/core`](packages/core/) | Protocol types, task lifecycle, execution contracts, message and agent-card data | PHP ≥ 8.3 only |
+| [`a2a-forge/client-http`](packages/client-http/) | Bounded PSR-18 HTTP transport with timeouts, size limits, and redirect policy | Core, Guzzle ^7.10, PSR-18/HTTP-message |
+| [`a2a-forge/client`](packages/client/) | Native JSON-RPC protocol client, Agent Card discovery | Core, client-http ^1.0, PSR |
+| [`a2a-forge/storage-sqlite`](packages/storage-sqlite/) | Durable PDO-SQLite task store with atomic claiming and leasing | Core, ext-pdo, ext-pdo_sqlite |
+| [`a2a-forge/mezzio`](packages/mezzio/) | Mezzio/PSR-15 server integration: protocol handlers, Agent Card endpoint, routes | Core, Mezzio ^3.23, laminas-diactoros ^3.8, PSR |
+
+Each package has its own `composer.json`, test suite, and `README.md`. The
+packages are versioned and distributed independently; not every application
+needs all five.
 
 ## Installation
 
+### Local development (this monorepo)
+
+This repository is a private development monorepo (`a2a-forge/php-sdk`). It is
+not published on Packagist. To develop locally:
+
+```bash
+git clone <repository-url>
+cd a2a-forge
+composer install
+```
+
+The root `composer.json` uses path repositories pointing at each package, so
+all five packages resolve from local directories without network access.
+
+### Future public installation
+
+When packages are published, individual packages can be required directly:
+
 ```bash
 composer require a2a-forge/core
+composer require a2a-forge/client-http
+composer require a2a-forge/client
+composer require a2a-forge/storage-sqlite
+composer require a2a-forge/mezzio
 ```
+
+No packages have been published to Packagist as of this writing. Do not add
+`a2a-forge/*` as a Packagist dependency until a public release exists.
 
 ## Quick start
 
-Implement an executor (the only required piece of domain logic):
+The following is a minimal example using `a2a-forge/core`. See the
+[Quick Start guide](docs/getting-started/quick-start.md) for a complete
+walkthrough including transport, persistence, and Mezzio integration.
 
 ```php
 use A2aForge\Core\AgentExecutorInterface;
@@ -67,7 +100,6 @@ final class EchoExecutor implements AgentExecutorInterface
 {
     public function execute(ExecutionRequest $request, ?ExecutionEventSink $events = null): ExecutionResult
     {
-        // Your agent's work goes here. Emit progress via $events when given.
         return new ExecutionResult(
             taskId: $request->taskId ?? '',
             contextId: $request->message->contextId,
@@ -78,8 +110,7 @@ final class EchoExecutor implements AgentExecutorInterface
 }
 ```
 
-Compose the lifecycle service with an explicit store — there is **no default
-store**; the host always chooses:
+Compose the lifecycle service with an explicit store:
 
 ```php
 use A2aForge\Core\InMemoryTaskStore;
@@ -87,68 +118,97 @@ use A2aForge\Core\TaskExecutionService;
 
 $service = new TaskExecutionService(
     executor: new EchoExecutor(),
-    tasks: new InMemoryTaskStore(),   // tests/examples; supply a durable store in production
+    tasks: new InMemoryTaskStore(), // tests/examples only; supply a durable store in production
     listener: null,
-    agentId: 'echo-agent',            // required, explicit — never defaulted
+    agentId: 'echo-agent',
 );
 
 $result = $service->run(new ExecutionRequest(
     message: A2aMessage::text('hello', 'ctx-1'),
-    taskId: null,                     // service assigns
+    taskId: null,
 ));
 ```
 
-In production, drain submitted tasks in a worker process:
+> Check the actual constructor signatures in `packages/core/src/` — this README
+> is a map, not a substitute for the types.
 
-```php
-$worker = new \A2aForge\Core\TaskWorker(
-    tasks: $store,
-    service: $service,
-    workerId: 'worker-1',
-    leaseSeconds: 360,                // must exceed your executor's ceiling
-    log: static fn (string $line) => fwrite(STDERR, "[worker] $line\n"),
-);
-$worker->run(); // claim → execute → persist, at-least-once with leases
+## Architecture
+
+A2A Forge uses a five-package layered architecture. Core is the foundation;
+every other package builds on it, and no package depends on another
+integration package (no cycles).
+
+```
+Host Application
+    ├── a2a-forge/mezzio   (server, PSR-15 handlers)
+    ├── a2a-forge/client   (JSON-RPC protocol client)
+    ├── a2a-forge/storage-sqlite  (durable persistence)
+    └── a2a-forge/client-http  (bounded HTTP transport)
+            └── a2a-forge/core  (protocol types, lifecycle, contracts)
 ```
 
-Serve agent cards without any framework:
+Read the full
+[Architecture documentation](docs/concepts/architecture.md) for detailed design
+principles and extension points, and the
+[Package Overview](docs/packages/index.md) for the dependency graph.
 
-```php
-$provider = new \A2aForge\Core\StaticAgentCardProvider(
-    new \A2aForge\Core\AgentCardData(
-        name: 'Echo Agent',
-        description: 'Echoes input back',
-        // ...see AgentCardData for the full field list
-    ),
-);
-$card = $provider->cardFor('echo-agent'); // throws A2aError::agentNotFound for unknown ids
+## Development
+
+### Installing development dependencies
+
+```bash
+composer install --dev
 ```
 
-> Check the actual constructor signatures in `src/` — this README is a map,
-> not a substitute for the types.
+### Running the test suites
 
-## Related (planned) packages
+From the repository root:
 
-This repository is the monorepo root for A2A Forge. Planned sibling packages
-(not yet released):
+```bash
+composer test
+```
 
-- `a2a-forge/mezzio` — PSR-15 handlers, route registration, generic server
-  composition for Mezzio applications (extracted; see
-  `packages/mezzio/README.md`).
-- `a2a-forge/storage-sqlite` — durable PDO-SQLite `TaskStoreInterface`
-  (extracted; see `packages/storage-sqlite/README.md`).
-- `a2a-forge/client-http` — bounded HTTP transport (`BoundedHttpClientInterface`
-  + Guzzle implementation) for client-side integrations (extracted; see
-  `packages/client-http/README.md`).
-- `a2a-forge/client` — native JSON-RPC protocol client
-  (`A2aClientInterface`), `ClientConfig`, Agent Card discovery and F-A9
-  state mapping over the bounded transport (extracted; see
-  `packages/client/README.md`). Live two-agent proof harness:
-  `integration/two-agent/`.
+Individual packages can be tested from their own directories:
 
-They will be published from this repository by subtree split; see
-`docs/ARCHITECTURE.md`.
+```bash
+cd packages/core && composer test
+cd packages/client && composer test
+# etc.
+```
 
-## License
+### Coding standards and static analysis
 
-MIT — see [LICENSE](LICENSE).
+```bash
+composer cs      # PHPCS (PSR-12)
+composer psalm   # Psalm static analysis
+```
+
+### Building and previewing documentation
+
+Documentation sources live in `docs/` and are generated to `site/` by
+[Zensical](https://zensical.org). The `site/` directory is intentionally
+ignored by Git and is not committed.
+
+```bash
+pip install zensical
+zensical build --strict
+zensical serve
+```
+
+Or use the Composer shortcut:
+
+```bash
+composer serve-docs
+```
+
+Preview at `http://127.0.0.1:8899/` (or the address Zensical reports). For
+static hosting, serve the `site/` directory over HTTP — do not open
+`site/index.html` directly via `file://`, as directory-style URLs will not
+resolve.
+
+## License and project policies
+
+- [LICENSE](LICENSE) — MIT
+- [CHANGELOG.md](CHANGELOG.md) — release notes
+- [CONTRIBUTING.md](CONTRIBUTING.md) — contributing guidelines
+- [SECURITY.md](SECURITY.md) — security policy
