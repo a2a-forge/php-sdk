@@ -329,7 +329,17 @@ final class TaskWorkerTest extends TestCase
             $stderr = (string) stream_get_contents($pipes[2]);
             fclose($pipes[1]);
             fclose($pipes[2]);
-            self::assertSame(0, proc_close($process));
+            $exitCode = proc_close($process);
+            self::assertSame(
+                0,
+                $exitCode,
+                sprintf(
+                    'Subprocess exited with code %d. STDOUT: %s STDERR: %s',
+                    $exitCode,
+                    $stdout,
+                    $stderr,
+                ),
+            );
         } finally {
             if (is_file($script)) {
                 unlink($script);

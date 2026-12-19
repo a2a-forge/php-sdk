@@ -47,6 +47,7 @@ jobs:
 
       - name: Install package dependencies
         run: |
+          composer install --no-interaction --prefer-dist --no-progress --working-dir=packages/core
           composer install --no-interaction --prefer-dist --no-progress --working-dir=packages/client
           composer install --no-interaction --prefer-dist --no-progress --working-dir=packages/client-http
           composer install --no-interaction --prefer-dist --no-progress --working-dir=packages/mezzio

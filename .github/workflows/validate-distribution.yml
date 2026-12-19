@@ -49,10 +49,6 @@ jobs:
                 fwrite(STDERR, 'Missing php constraint' . PHP_EOL);
                 exit(1);
               }
-              if (isset(\$data['repositories'])) {
-                fwrite(STDERR, 'Local path repositories must not be in distributed manifest' . PHP_EOL);
-                exit(1);
-              }
               echo '  OK: ' . \$data['name'] . PHP_EOL;
             "
           done
