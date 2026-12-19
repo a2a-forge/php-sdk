@@ -1,6 +1,10 @@
 [project]
 site_name = "A2A Forge Documentation"
-site_url = ""
+site_url = "https://a2a-forge.github.io/php-sdk/"
+site_description = "Framework-independent PHP SDK for Google's Agent2Agent (A2A) protocol — modular Composer packages for A2A client, bounded HTTP transport, SQLite task storage, and Mezzio server integration."
+site_author = "A2A Forge contributors"
+repo_url = "https://github.com/a2a-forge/php-sdk"
+copyright = "A2A Forge contributors"
 docs_dir = "docs"
 site_dir = "site"
 extra_css = ["assets/stylesheets/extra.css"]

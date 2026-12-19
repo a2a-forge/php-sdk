@@ -2,14 +2,70 @@
 
 <span class="hero-badge">PHP SDK · Agent2Agent Protocol · MIT Licensed</span>
 
-A2A Forge is a modular, framework-independent PHP SDK for building
-interoperable AI agents using the
+A2A Forge is a modular, framework-independent PHP SDK for Google's
 [Agent2Agent (A2A)](https://a2a-protocol.org) protocol.
 
-It provides native protocol types, task lifecycle management, execution
-contracts, pluggable persistence, bounded HTTP transport, a native JSON-RPC
-protocol client, and Mezzio server integration — distributed as five
-independently installable Composer packages from a single monorepo.
+It provides protocol communication and execution infrastructure for PHP applications
+that need to act as A2A agents or clients: native protocol types, task lifecycle
+management, execution contracts, pluggable persistence, bounded HTTP transport, a
+native JSON-RPC protocol client, and Mezzio server integration — distributed as five
+independently installable Composer packages.
+
+A2A Forge handles the protocol layer — message framing, task state transitions,
+Agent Card discovery, streaming delivery, and durable task storage. It does not
+provide model intelligence and does not require a specific LLM provider. An
+application can implement agent execution using deterministic business logic,
+external services, LLM integrations, existing agent frameworks, or any other
+execution system.
+
+## What to install
+
+A2A Forge is distributed as five independently installable Composer packages.
+Install only what you need — Core is the only required package; every other
+package builds on it.
+
+| Package | Purpose | Runtime dependencies |
+|---|---|---|
+| [`a2a-forge/core`](packages/core.md) | Protocol types, task lifecycle, execution contracts — the foundation every other package builds on | PHP ≥ 8.3 only |
+| [`a2a-forge/client-http`](packages/client-http.md) | Bounded PSR-18 HTTP transport with per-request timeouts, response-size limits, and redirect policy | Core, Guzzle ^7.10, PSR-18 |
+| [`a2a-forge/client`](packages/client.md) | Native JSON-RPC protocol client, Agent Card discovery, state mapping | Core, client-http ^1.0, PSR |
+| [`a2a-forge/storage-sqlite`](packages/storage-sqlite.md) | Durable PDO-SQLite task store with atomic claiming, leasing, and WAL mode | Core, ext-pdo, ext-pdo_sqlite |
+| [`a2a-forge/mezzio`](packages/mezzio.md) | Mezzio/PSR-15 server integration: protocol handlers, Agent Card endpoint, routes | Core, Mezzio ^3.23, laminas-diactoros ^3.8, PSR |
+
+### Installation
+
+Packages are registered on Packagist under `a2a-forge/*`. The stable `1.0.0`
+release is tagged on GitHub; Packagist indexing is pending. Until Packagist
+exposes `1.0.0`, install directly from GitHub:
+
+```bash
+# From GitHub VCS (stable 1.0.0 tag)
+composer require "a2a-forge/core:1.0.0" \
+  "a2a-forge/client-http:1.0.0" \
+  "a2a-forge/client:1.0.0" \
+  "a2a-forge/storage-sqlite:1.0.0" \
+  "a2a-forge/mezzio:1.0.0"
+
+# Repositories
+composer config repositories.a2a-forge-core vcs https://github.com/a2a-forge/core.git
+composer config repositories.a2a-forge-client-http vcs https://github.com/a2a-forge/client-http.git
+composer config repositories.a2a-forge-client vcs https://github.com/a2a-forge/client.git
+composer config repositories.a2a-forge-storage-sqlite vcs https://github.com/a2a-forge/storage-sqlite.git
+composer config repositories.a2a-forge-mezzio vcs https://github.com/a2a-forge/mezzio.git
+```
+
+Once Packagist indexes the `1.0.0` tags, packages install directly:
+
+```bash
+composer require a2a-forge/core:^1.0
+composer require a2a-forge/client-http:^1.0
+composer require a2a-forge/client:^1.0
+composer require a2a-forge/storage-sqlite:^1.0
+composer require a2a-forge/mezzio:^1.0
+```
+
+Each package resolves its transitive dependencies automatically — for example,
+`a2a-forge/client` brings in `a2a-forge/client-http` and `a2a-forge/core`.
 
 ## Quick navigation
 
@@ -47,19 +103,6 @@ Practical walkthroughs for common scenarios.
 - [Streaming →](guides/streaming.md)
 - [Custom Storage →](guides/custom-storage.md)
 - [Mezzio Integration →](guides/mezzio-integration.md)
-
-## Package overview
-
-A2A Forge is distributed as five independently installable Composer
-packages. Install only what you need — Core is the only required package.
-
-| Package | Responsibility | Dependencies | Install |
-|---------|---------------|--------------|---------|
-| [a2a-forge/core](packages/core.md) | Protocol semantics — task lifecycle, execution contracts, message types, agent card data | PHP ≥ 8.3 only | `composer require a2a-forge/core:^1.0` |
-| [a2a-forge/client-http](packages/client-http.md) | Bounded PSR-18 HTTP transport — timeouts, size limits, redirect policy, categorized errors | core, Guzzle ^7.10, PSR | `composer require a2a-forge/client-http:^1.0` |
-| [a2a-forge/client](packages/client.md) | Native JSON-RPC protocol client — sendMessage, submitTask, getTask, cancelTask, waitForTask, Agent Card discovery | core, client-http, PSR | `composer require a2a-forge/client:^1.0` |
-| [a2a-forge/storage-sqlite](packages/storage-sqlite.md) | Durable task persistence — PDO-SQLite store, atomic claiming, leasing, WAL mode | core, ext-pdo, ext-pdo_sqlite | `composer require a2a-forge/storage-sqlite:^1.0` |
-| [a2a-forge/mezzio](packages/mezzio.md) | Mezzio / PSR-15 server integration — protocol handlers, Agent Card endpoint, route registration | core, Mezzio ^3.23, laminas-diactoros ^3.8, PSR | `composer require a2a-forge/mezzio:^1.0` |
 
 ## Architecture overview
 
@@ -110,10 +153,12 @@ graph TB
 
 The diagram above shows the five-package dependency structure. Core is the
 foundation — every package builds on it, and no package depends on another
-integration package (no cycles).
+integration package (no cycles). CORE appears as a direct dependency of every
+integration package, not nested under any single one.
 
-Read the full [Architecture](concepts/architecture.md) documentation for
-detailed design principles and extension points.
+Read the full
+[Architecture](concepts/architecture.md) documentation for detailed design
+principles and extension points.
 
 ## Features and concepts
 
@@ -180,6 +225,21 @@ Step-by-step walkthroughs for common scenarios:
 - [Development Setup](development/development-setup.md) — environment setup
   and test commands
 - [Testing](development/testing.md) — test suites and CI configuration
+
+## Development vs. consumption
+
+**Developers and contributors** clone the canonical monorepo:
+
+```bash
+git clone https://github.com/a2a-forge/php-sdk.git a2a-forge
+cd a2a-forge
+composer install
+```
+
+**Consumers** install individual packages through Composer from Packagist
+(once indexed) or from GitHub VCS. Do not treat the monorepo as a consumer
+installation source — it is a development repository, not a sixth Composer
+package.
 
 ---
 

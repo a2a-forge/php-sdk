@@ -14,24 +14,21 @@ independently installable Composer packages from a single monorepo.
 ## Documentation
 
 The full documentation website is generated from Markdown sources in
-`docs/` using [Zensical](https://zensical.org) and is available locally:
+`docs/` using [Zensical](https://zensical.org) and is publicly hosted at
+[https://a2a-forge.github.io/php-sdk/](https://a2a-forge.github.io/php-sdk/).
 
 | Destination | Link |
 |-------------|------|
-| Documentation website (source) | [docs/](docs/) |
-| Getting Started | [docs/getting-started/](docs/getting-started/index.md) |
-| Installation | [docs/getting-started/installation.md](docs/getting-started/installation.md) |
-| Quick Start | [docs/getting-started/quick-start.md](docs/getting-started/quick-start.md) |
-| Architecture | [docs/concepts/architecture.md](docs/concepts/architecture.md) |
-| Package Overview | [docs/packages/index.md](docs/packages/index.md) |
-| API & Configuration Reference | [docs/reference/](docs/reference/index.md) |
+| Documentation website | https://a2a-forge.github.io/php-sdk/ |
+| Getting Started | https://a2a-forge.github.io/php-sdk/getting-started/ |
+| Installation | https://a2a-forge.github.io/php-sdk/getting-started/installation/ |
+| Quick Start | https://a2a-forge.github.io/php-sdk/getting-started/quick-start/ |
+| Architecture | https://a2a-forge.github.io/php-sdk/concepts/architecture/ |
+| Package Overview | https://a2a-forge.github.io/php-sdk/packages/ |
+| API & Configuration Reference | https://a2a-forge.github.io/php-sdk/reference/ |
 
-The website can be built and previewed locally (see
+The website can also be built and previewed locally (see
 [Building and previewing documentation](#building-and-previewing-documentation)).
-
-A public documentation URL has not yet been established. When GitHub Pages
-hosting is configured, replace the documentation links above with the deployed
-URL in one place.
 
 ## Packages
 
@@ -41,11 +38,11 @@ package builds on it.
 
 | Package | Responsibility | Runtime dependencies |
 |---------|---------------|---------------------|
-| [`a2a-forge/core`](packages/core/) | Protocol types, task lifecycle, execution contracts, message and agent-card data | PHP ≥ 8.3 only |
-| [`a2a-forge/client-http`](packages/client-http/) | Bounded PSR-18 HTTP transport with timeouts, size limits, and redirect policy | Core, Guzzle ^7.10, PSR-18/HTTP-message |
-| [`a2a-forge/client`](packages/client/) | Native JSON-RPC protocol client, Agent Card discovery | Core, client-http ^1.0, PSR |
-| [`a2a-forge/storage-sqlite`](packages/storage-sqlite/) | Durable PDO-SQLite task store with atomic claiming and leasing | Core, ext-pdo, ext-pdo_sqlite |
-| [`a2a-forge/mezzio`](packages/mezzio/) | Mezzio/PSR-15 server integration: protocol handlers, Agent Card endpoint, routes | Core, Mezzio ^3.23, laminas-diactoros ^3.8, PSR |
+| [`a2a-forge/core`](https://packagist.org/packages/a2a-forge/core) | Protocol types, task lifecycle, execution contracts, message and agent-card data | PHP ≥ 8.3 only |
+| [`a2a-forge/client-http`](https://packagist.org/packages/a2a-forge/client-http) | Bounded PSR-18 HTTP transport with timeouts, size limits, and redirect policy | Core, Guzzle ^7.10, PSR-18/HTTP-message |
+| [`a2a-forge/client`](https://packagist.org/packages/a2a-forge/client) | Native JSON-RPC protocol client, Agent Card discovery | Core, client-http ^1.0, PSR |
+| [`a2a-forge/storage-sqlite`](https://packagist.org/packages/a2a-forge/storage-sqlite) | Durable PDO-SQLite task store with atomic claiming and leasing | Core, ext-pdo, ext-pdo_sqlite |
+| [`a2a-forge/mezzio`](https://packagist.org/packages/a2a-forge/mezzio) | Mezzio/PSR-15 server integration: protocol handlers, Agent Card endpoint, routes | Core, Mezzio ^3.23, laminas-diactoros ^3.8, PSR |
 
 Each package has its own `composer.json`, test suite, and `README.md`. The
 packages are versioned and distributed independently; not every application
