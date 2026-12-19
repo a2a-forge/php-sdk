@@ -17,8 +17,11 @@ use function sprintf;
  * Extend this exception in integration packages (e.g. client, mezzio) to
  * add package-specific context while preserving the structured problem
  * list that applications can inspect programmatically.
+ *
+ * @psalm-suppress ClassMustBeFinal Extended by client and mezzio packages
+ *                                  outside Psalm's analysis scope.
  */
-final class ValidationException extends RuntimeException
+class ValidationException extends RuntimeException
 {
     /**
      * @param list<ValidationProblem> $problems All detected problems, in detection order.
