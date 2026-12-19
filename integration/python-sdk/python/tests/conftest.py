@@ -16,6 +16,10 @@ from typing import Any
 
 import pytest
 
+# The interoperability tests verify protocol behavior, not tracing/telemetry.
+# Disable the legacy A2A tracing instrumentation for this test environment.
+os.environ.setdefault('OTEL_INSTRUMENTATION_A2A_SDK_ENABLED', 'false')
+
 # Repo root: integration/python-sdk/python/tests/ -> 4 levels up
 FORGE_ROOT = os.path.dirname(
     os.path.dirname(

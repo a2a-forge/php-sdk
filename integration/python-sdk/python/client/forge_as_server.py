@@ -26,7 +26,7 @@ class ForgeClient:
     """Thin wrapper around the official A2A Python SDK client for testing
     against an A2A Forge server (JSON-RPC binding).
 
-    Mirrors the concepts of A2aForge\Client\Protocol\JsonRpcA2aClient so that
+    Mirrors the concepts of A2aForge\\Client\\Protocol\\JsonRpcA2aClient so that
     the same interoperability scenarios can be exercised from Python.
     """
 
