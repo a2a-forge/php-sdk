@@ -1,7 +1,7 @@
 # Installation
 
 A2A Forge requires **PHP ≥ 8.3** and is distributed as five independent
-Composer packages from the [A2A Forge monorepo](https://github.com/a2a-fotge/php-sdk).
+Composer packages from the [A2A Forge monorepo](https://github.com/a2a-forge/php-sdk).
 Each package is installed separately, so you only add the dependencies you
 actually need.
 
@@ -25,30 +25,36 @@ you need:
 
 ```bash
 # Core protocol types — required for everything
-composer require a2a-forge/core
+composer require a2a-forge/core:^1.0
 
 # Protocol client (sendMessage, submitTask, getTask, cancelTask, waitForTask)
-composer require a2a-forge/client
+composer require a2a-forge/client:^1.0
 
 # Bounded HTTP transport (timeouts, size limits, redirect policy)
-composer require a2a-forge/client-http
+composer require a2a-forge/client-http:^1.0
 
 # PDO-SQLite durable task store
-composer require a2a-forge/storage-sqlite
+composer require a2a-forge/storage-sqlite:^1.0
 
 # Mezzio/PSR-15 server integration
-composer require a2a-forge/mezzio
+composer require a2a-forge/mezzio:^1.0
 ```
 
 ## Dependency graph
 
 ```
-a2a-forge/core ─────────────┐
-                            │
-a2a-forge/client-http ──────┼──→ a2a-forge/client
-                            │     └──→ (requires client-http)
-a2a-forge/storage-sqlite ───┘     (standalone)
-a2a-forge/mezzio ─────────────┘   (requires core)
+Host Application
+    ├── a2a-forge/mezzio
+    │       └── a2a-forge/core
+    ├── a2a-forge/client
+    │       ├── a2a-forge/client-http
+    │       │       └── a2a-forge/core
+    │       └── a2a-forge/core
+    ├── a2a-forge/storage-sqlite
+    │       └── a2a-forge/core
+    └── a2a-forge/client-http
+            └── a2a-forge/core
+    └── a2a-forge/core
 ```
 
 **Core has zero runtime dependencies** — no framework, no PSR, no HTTP
@@ -56,8 +62,9 @@ client, no persistence layer. Every other package builds on Core only.
 
 ## Versioning
 
-All packages follow [Semantic Versioning](https://semver.org). The current
-version across all five packages is **1.0.0**. Stability guarantees:
+All packages follow [Semantic Versioning](https://semver.org). The first
+stable release targets version **1.0.0** across all five packages. Stability
+guarantees:
 
 | Component | Stability |
 |---|---|
@@ -73,8 +80,8 @@ version across all five packages is **1.0.0**. Stability guarantees:
 
 Packages are published as separate repositories from the monorepo via
 subtree splits. The `scripts/distribution/split-packages.sh` script handles
-the split and metadata assembly for publication. No GitHub URLs are yet
-configured for `A2A_FORGE_*_URL` environment variables.
+the split and metadata assembly for publication. GitHub destination URLs are
+configured per package via `A2A_FORGE_*_URL` environment variables.
 
 ## Related documentation
 

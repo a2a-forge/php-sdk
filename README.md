@@ -67,20 +67,21 @@ composer install
 The root `composer.json` uses path repositories pointing at each package, so
 all five packages resolve from local directories without network access.
 
-### Future public installation
+### Public installation (Packagist)
 
-When packages are published, individual packages can be required directly:
+Packages are registered on Packagist under `a2a-forge/*`. Install only what
+you need:
 
 ```bash
-composer require a2a-forge/core
-composer require a2a-forge/client-http
-composer require a2a-forge/client
-composer require a2a-forge/storage-sqlite
-composer require a2a-forge/mezzio
+composer require a2a-forge/core:^1.0
+composer require a2a-forge/client-http:^1.0
+composer require a2a-forge/client:^1.0
+composer require a2a-forge/storage-sqlite:^1.0
+composer require a2a-forge/mezzio:^1.0
 ```
 
-No packages have been published to Packagist as of this writing. Do not add
-`a2a-forge/*` as a Packagist dependency until a public release exists.
+Each package resolves its transitive dependencies automatically — for example,
+`a2a-forge/client` brings in `a2a-forge/client-http` and `a2a-forge/core`.
 
 ## Quick start
 
@@ -141,10 +142,16 @@ integration package (no cycles).
 ```
 Host Application
     ├── a2a-forge/mezzio   (server, PSR-15 handlers)
+    │       └── a2a-forge/core
     ├── a2a-forge/client   (JSON-RPC protocol client)
+    │       ├── a2a-forge/client-http
+    │       │       └── a2a-forge/core
+    │       └── a2a-forge/core
     ├── a2a-forge/storage-sqlite  (durable persistence)
+    │       └── a2a-forge/core
     └── a2a-forge/client-http  (bounded HTTP transport)
-            └── a2a-forge/core  (protocol types, lifecycle, contracts)
+            └── a2a-forge/core
+    └── a2a-forge/core  (protocol types, lifecycle, contracts)
 ```
 
 Read the full

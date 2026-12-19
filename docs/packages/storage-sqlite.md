@@ -15,7 +15,7 @@ and requires `ext-pdo` + `ext-pdo_sqlite`.
 ## Installation
 
 ```bash
-composer require a2a-forge/storage-sqlite
+composer require a2a-forge/storage-sqlite:^1.0
 ```
 
 Requires `a2a-forge/core` ^1.0, `ext-pdo`, and `ext-pdo_sqlite`.

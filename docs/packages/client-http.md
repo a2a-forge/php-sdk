@@ -16,7 +16,7 @@ and Guzzle ^7.10.
 ## Installation
 
 ```bash
-composer require a2a-forge/client-http
+composer require a2a-forge/client-http:^1.0
 ```
 
 Requires `a2a-forge/core` ^1.0 and `guzzlehttp/guzzle` ^7.10.

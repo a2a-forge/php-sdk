@@ -79,7 +79,7 @@ client, no persistence layer.
 **Installation:**
 
 ```bash
-composer require a2a-forge/core
+composer require a2a-forge/core:^1.0
 ```
 
 **Documentation:** [a2a-forge/core →](core.md)
@@ -105,7 +105,7 @@ invalid_response, http_error, sink_failure).
 **Installation:**
 
 ```bash
-composer require a2a-forge/client-http
+composer require a2a-forge/client-http:^1.0
 ```
 
 **Documentation:** [a2a-forge/client-http →](client-http.md)
@@ -130,7 +130,7 @@ discovery with strict validation.
 **Installation:**
 
 ```bash
-composer require a2a-forge/client
+composer require a2a-forge/client:^1.0
 ```
 
 **Documentation:** [a2a-forge/client →](client.md)
@@ -155,7 +155,7 @@ read/write access, and parameterized queries throughout.
 **Installation:**
 
 ```bash
-composer require a2a-forge/storage-sqlite
+composer require a2a-forge/storage-sqlite:^1.0
 ```
 
 **Documentation:** [a2a-forge/storage-sqlite →](storage-sqlite.md)
@@ -180,7 +180,7 @@ Card endpoint, route registration, and typed `ServerConfig`.
 **Installation:**
 
 ```bash
-composer require a2a-forge/mezzio
+composer require a2a-forge/mezzio:^1.0
 ```
 
 **Documentation:** [a2a-forge/mezzio →](mezzio.md)

@@ -17,7 +17,7 @@ It depends on `core` and `client-http`.
 ## Installation
 
 ```bash
-composer require a2a-forge/client
+composer require a2a-forge/client:^1.0
 ```
 
 Requires `a2a-forge/core` ^1.0 and `a2a-forge/client-http` ^1.0.

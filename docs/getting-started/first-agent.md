@@ -6,7 +6,7 @@ Mezzio with an SQLite task store.
 ## Prerequisites
 
 ```bash
-composer require a2a-forge/core a2a-forge/mezzio a2a-forge/storage-sqlite
+composer require a2a-forge/core:^1.0 a2a-forge/mezzio:^1.0 a2a-forge/storage-sqlite:^1.0
 ```
 
 You also need a PSR-7/PSR-15 implementation to run Mezzio (see

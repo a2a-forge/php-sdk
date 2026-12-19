@@ -38,13 +38,13 @@ underneath higher-level A2A clients — it speaks bytes, not protocol.
 
 ## Installation
 
-From Packagist (once published):
+From Packagist:
 
 ```bash
-composer require a2a-forge/client-http
+composer require a2a-forge/client-http:^1.0
 ```
 
-During monorepo development (this repository is not yet published),
+During monorepo development (before the 1.0.0 tag),
 reference the in-tree packages with path repositories:
 
 ```json

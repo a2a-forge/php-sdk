@@ -55,11 +55,11 @@ packages. Install only what you need — Core is the only required package.
 
 | Package | Responsibility | Dependencies | Install |
 |---------|---------------|--------------|---------|
-| [a2a-forge/core](packages/core.md) | Protocol semantics — task lifecycle, execution contracts, message types, agent card data | PHP ≥ 8.3 only | `composer require a2a-forge/core` |
-| [a2a-forge/client-http](packages/client-http.md) | Bounded PSR-18 HTTP transport — timeouts, size limits, redirect policy, categorized errors | core, Guzzle ^7.10, PSR | `composer require a2a-forge/client-http` |
-| [a2a-forge/client](packages/client.md) | Native JSON-RPC protocol client — sendMessage, submitTask, getTask, cancelTask, waitForTask, Agent Card discovery | core, client-http, PSR | `composer require a2a-forge/client` |
-| [a2a-forge/storage-sqlite](packages/storage-sqlite.md) | Durable task persistence — PDO-SQLite store, atomic claiming, leasing, WAL mode | core, ext-pdo, ext-pdo_sqlite | `composer require a2a-forge/storage-sqlite` |
-| [a2a-forge/mezzio](packages/mezzio.md) | Mezzio / PSR-15 server integration — protocol handlers, Agent Card endpoint, route registration | core, Mezzio ^3.23, laminas-diactoros ^3.8, PSR | `composer require a2a-forge/mezzio` |
+| [a2a-forge/core](packages/core.md) | Protocol semantics — task lifecycle, execution contracts, message types, agent card data | PHP ≥ 8.3 only | `composer require a2a-forge/core:^1.0` |
+| [a2a-forge/client-http](packages/client-http.md) | Bounded PSR-18 HTTP transport — timeouts, size limits, redirect policy, categorized errors | core, Guzzle ^7.10, PSR | `composer require a2a-forge/client-http:^1.0` |
+| [a2a-forge/client](packages/client.md) | Native JSON-RPC protocol client — sendMessage, submitTask, getTask, cancelTask, waitForTask, Agent Card discovery | core, client-http, PSR | `composer require a2a-forge/client:^1.0` |
+| [a2a-forge/storage-sqlite](packages/storage-sqlite.md) | Durable task persistence — PDO-SQLite store, atomic claiming, leasing, WAL mode | core, ext-pdo, ext-pdo_sqlite | `composer require a2a-forge/storage-sqlite:^1.0` |
+| [a2a-forge/mezzio](packages/mezzio.md) | Mezzio / PSR-15 server integration — protocol handlers, Agent Card endpoint, route registration | core, Mezzio ^3.23, laminas-diactoros ^3.8, PSR | `composer require a2a-forge/mezzio:^1.0` |
 
 ## Architecture overview
 

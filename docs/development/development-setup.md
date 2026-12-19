@@ -12,7 +12,7 @@ Setting up the A2A Forge development environment.
 ## Clone
 
 ```bash
-git clone https://github.com/a2a-fotge/php-sdk.git a2a-forge
+git clone https://github.com/a2a-forge/php-sdk.git a2a-forge
 cd a2a-forge
 ```
 

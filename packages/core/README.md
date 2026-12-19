@@ -35,13 +35,13 @@ Dev-only (tests): `phpunit/phpunit`, `squizlabs/php_codesniffer`, `vimeo/psalm`.
 
 ## Installation
 
-From Packagist (once published):
+From Packagist:
 
 ```bash
-composer require a2a-forge/core
+composer require a2a-forge/core:^1.0
 ```
 
-During monorepo development (this repository is not yet published),
+During monorepo development (before the 1.0.0 tag),
 reference the in-tree package with a path repository:
 
 ```json

@@ -5,7 +5,7 @@ Serving A2A agents through Mezzio with PSR-15 handlers.
 ## Step 1: Install dependencies
 
 ```bash
-composer require a2a-forge/mezzio mezzio/mezzio laminas/laminas-diactoros
+composer require a2a-forge/mezzio:^1.0 mezzio/mezzio laminas/laminas-diactoros
 ```
 
 ## Step 2: Create the server
