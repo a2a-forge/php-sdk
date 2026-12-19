@@ -48,16 +48,22 @@ Generated directories (not committed):
 ## Test scenarios (both directions)
 
 1. **Agent Card discovery** at `/.well-known/agent-card.json` — card name,
-   version, and JSON-RPC interface advertisement.
+   version, and JSON-RPC interface advertisement. Discovery uses the SDK's
+   public `A2ACardResolver.get_agent_card()` API (Part 3) and Forge's public
+   `AgentCardDiscovery::fetch()` API (Part 4).
 2. **Blocking sendMessage** — returns a completed task with the agent's echo.
 3. **Async submit + poll** — `submitTask` returns `Submitted`; `waitForTask`
    polls until `Completed`.
 4. **Task cancellation** — `hold` keyword keeps task in `WORKING`; cancel
    yields `CANCELED`.
-5. **Cancel completed task** — rejected with `TASK_NOT_CANCELABLE`.
+5. **Cancel completed task** — rejected: Python SDK raises
+   `TaskNotCancelableError` (Part 3); Forge client reports remote error code
+   `-32002` / reason `TASK_NOT_CANCELABLE` (Part 4).
 6. **Executor crash** — `crash` keyword raises; result is `Failed` with no
    transport error metadata (protocol failure, not transport failure).
-7. **Unknown task** — `getTask` on a nonexistent ID returns `Failed`.
+7. **Unknown task** — Python SDK raises `TaskNotFoundError` (Part 3); Forge
+   client reports remote error code `-32001` / reason `TASK_NOT_FOUND`
+   (Part 4).
 8. **Short budget** — `sendMessage` with a budget returns `still_running`;
    `waitForTask` collects the result later.
 

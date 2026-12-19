@@ -19,7 +19,11 @@ from __future__ import annotations
 import asyncio
 import time
 
+import httpx
 import pytest
+
+from a2a.client.card_resolver import A2ACardResolver
+from a2a.utils.errors import TaskNotCancelableError, TaskNotFoundError
 
 from client.forge_as_server import ForgeClient  # noqa: E402
 
@@ -35,10 +39,15 @@ class TestForgeAsServer:
     """Python SDK client against A2A Forge server."""
 
     async def test_discovery(self, forge_researcher):
-        """Agent card is discoverable at the well-known path."""
-        client = ForgeClient(forge_researcher.url)
-        c = await client._ensure_client()
-        card = c._card
+        """Agent card is discoverable via the public SDK resolver API."""
+        async with httpx.AsyncClient() as http_client:
+            resolver = A2ACardResolver(
+                httpx_client=http_client,
+                base_url=forge_researcher.url,
+            )
+            card = await resolver.get_agent_card(
+                http_kwargs={'headers': {'A2A-Version': '1.0'}},
+            )
         assert card.name == 'researcher'
         assert card.version == '1.0.0'
         # JSON-RPC interface must be advertised
@@ -47,7 +56,6 @@ class TestForgeAsServer:
             if i.protocol_binding == 'JSONRPC'
         ]
         assert len(jsonrpc_ifaces) >= 1
-        await client.close()
 
     async def test_blocking_send_message(self, forge_researcher):
         """Blocking sendMessage returns a completed task with the agent's answer."""
@@ -102,7 +110,7 @@ class TestForgeAsServer:
         await client.close()
 
     async def test_cancel_completed_task_rejected(self, forge_researcher):
-        """Canceling a completed task is rejected (not cancelable)."""
+        """Canceling a completed task raises TaskNotCancelableError from the SDK."""
         client = ForgeClient(forge_researcher.url)
         result = await client.send_message(
             text='research quick',
@@ -113,9 +121,13 @@ class TestForgeAsServer:
         assert task.get('status', {}).get('state') == 'TASK_STATE_COMPLETED'
 
         task_id = task.get('id')
-        cancel_result = await client.cancel_task(task_id, 'ctx-done')
-        cancel_state = cancel_result.get('task', {}).get('status', {}).get('state', '')
-        assert cancel_state == 'TASK_STATE_FAILED', f'Expected failed, got {cancel_result}'
+        with pytest.raises(TaskNotCancelableError) as exc_info:
+            await client.cancel_task(task_id, 'ctx-done')
+        # Verify the SDK exception carries the expected reason prefix
+        assert exc_info.value.message.startswith('Task cannot be canceled')
+        # Verify the SDK's error code mapping for this exception type
+        from a2a.utils.errors import JSON_RPC_ERROR_CODE_MAP
+        assert JSON_RPC_ERROR_CODE_MAP[TaskNotCancelableError] == -32002
         await client.close()
 
     async def test_executor_crash_is_protocol_failure(self, forge_researcher):
@@ -132,11 +144,11 @@ class TestForgeAsServer:
         await client.close()
 
     async def test_get_unknown_task(self, forge_researcher):
-        """Getting a nonexistent task returns a failed result."""
+        """Getting a nonexistent task raises TaskNotFoundError from the SDK."""
         client = ForgeClient(forge_researcher.url)
-        result = await client.get_task('nonexistent-task-12345', 'ctx-fake')
-        task = result.get('task', {})
-        state = task.get('status', {}).get('state', '')
-        # The Forge server returns a JSON-RPC error for unknown tasks
-        assert state == 'TASK_STATE_FAILED', f'Expected failed, got {result}'
+        with pytest.raises(TaskNotFoundError) as exc_info:
+            await client.get_task('nonexistent-task-12345', 'ctx-fake')
+        # Verify the SDK's error code mapping for this exception type
+        from a2a.utils.errors import JSON_RPC_ERROR_CODE_MAP
+        assert JSON_RPC_ERROR_CODE_MAP[TaskNotFoundError] == -32001
         await client.close()

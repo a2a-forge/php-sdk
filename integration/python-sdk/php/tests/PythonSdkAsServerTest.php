@@ -193,6 +193,14 @@ final class PythonSdkAsServerTest extends TestCase
         $result = $client->getTask('nonexistent-task-12345', 'ctx-fake');
 
         self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(
+            -32001,
+            $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE] ?? null,
+        );
+        self::assertSame(
+            'TASK_NOT_FOUND',
+            $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_REASON] ?? null,
+        );
     }
 
     #[Test]

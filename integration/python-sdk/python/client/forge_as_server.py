@@ -18,7 +18,7 @@ from a2a.types import (
     SendMessageRequest,
     TaskState,
 )
-from a2a.utils.errors import A2AError
+from a2a.utils.errors import TaskNotFoundError
 from google.protobuf.json_format import MessageToDict, ParseDict
 
 
@@ -125,29 +125,13 @@ class ForgeClient:
 
     async def get_task(self, task_id: str, context_id: str) -> dict[str, Any]:
         client = await self._ensure_client()
-        try:
-            task = await client.get_task(ParseDict({'id': task_id}, GetTaskRequest()))
-            return {'task': ForgeClient._task_to_dict(task)}
-        except A2AError:
-            return {
-                'task': {
-                    'id': task_id,
-                    'status': {'state': 'TASK_STATE_FAILED'},
-                }
-            }
+        task = await client.get_task(ParseDict({'id': task_id}, GetTaskRequest()))
+        return {'task': ForgeClient._task_to_dict(task)}
 
     async def cancel_task(self, task_id: str, context_id: str) -> dict[str, Any]:
         client = await self._ensure_client()
-        try:
-            task = await client.cancel_task(ParseDict({'id': task_id}, CancelTaskRequest()))
-            return {'task': ForgeClient._task_to_dict(task)}
-        except A2AError:
-            return {
-                'task': {
-                    'id': task_id,
-                    'status': {'state': 'TASK_STATE_FAILED'},
-                }
-            }
+        task = await client.cancel_task(ParseDict({'id': task_id}, CancelTaskRequest()))
+        return {'task': ForgeClient._task_to_dict(task)}
 
     async def close(self) -> None:
         if self._client is not None:
