@@ -580,25 +580,38 @@ final class JsonRpcA2aClient implements A2aClientInterface
      */
     private static function remoteErrorReason(array $error): ?string
     {
-        $data = is_array($error['data'] ?? null) ? $error['data'] : null;
+        $data = $error['data'] ?? null;
 
-        if ($data === null) {
+        if (! is_array($data)) {
             return null;
         }
 
-        $details = is_array($data['details'] ?? null) ? $data['details'] : [];
+        // Format A: Forge server — error.data is a google.rpc.Status object
+        // with a `details` array containing ErrorInfo objects.
+        if (array_key_exists('details', $data)) {
+            $details = $data['details'];
+            if (is_array($details) && array_is_list($details) && isset($details[0]) && is_array($details[0])) {
+                $reason = $details[0]['reason'] ?? null;
 
-        if (array_is_list($details) && isset($details[0]) && is_array($details[0])) {
-            $reason = $details[0]['reason'] ?? null;
+                if (is_string($reason) && $reason !== '') {
+                    return $reason;
+                }
+            }
+
+            return null;
+        }
+
+        // Format B: Python SDK server — error.data is directly a list of
+        // ErrorInfo objects, each with a `reason` key.
+        if (array_is_list($data) && isset($data[0]) && is_array($data[0])) {
+            $reason = $data[0]['reason'] ?? null;
 
             if (is_string($reason) && $reason !== '') {
                 return $reason;
             }
         }
 
-        $status = $data['status'] ?? null;
-
-        return is_string($status) && $status !== '' ? $status : null;
+        return null;
     }
 
     private function transportFailureResult(

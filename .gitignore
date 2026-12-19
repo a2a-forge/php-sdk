@@ -5,3 +5,18 @@ composer.lock
 site/
 .venv-docs/
 .cache/
+
+# Python generated artifacts (integration tests)
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+.venv/
+venv/
+.env
+build/
+dist/
+
+# Integration Python lockfile is intentionally committed
+!integration/python-sdk/python/requirements.txt

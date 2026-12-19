@@ -166,6 +166,10 @@ final class PythonSdkAsServerTest extends TestCase
             -32002,
             $cancel->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE] ?? null,
         );
+        self::assertSame(
+            'TASK_NOT_CANCELABLE',
+            $cancel->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_REASON] ?? null,
+        );
     }
 
     #[Test]

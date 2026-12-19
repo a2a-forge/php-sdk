@@ -6,8 +6,6 @@ import asyncio
 import time
 from typing import Any
 
-import httpx
-
 from a2a.client import create_client
 from a2a.client.client import ClientConfig
 from a2a.types import (
@@ -20,7 +18,7 @@ from a2a.types import (
     SendMessageRequest,
     TaskState,
 )
-from a2a.utils.errors import TaskNotFoundError
+from a2a.utils.errors import A2AError
 from google.protobuf.json_format import MessageToDict, ParseDict
 
 
@@ -103,7 +101,7 @@ class ForgeClient:
         )
         while time.monotonic() < deadline:
             try:
-                task = await self._jsonrpc_get_task(task_id_result)
+                task = await client.get_task(ParseDict({'id': task_id_result}, GetTaskRequest()))
                 state = task.status.state
                 if state in (
                     TaskState.TASK_STATE_COMPLETED,
@@ -128,103 +126,28 @@ class ForgeClient:
     async def get_task(self, task_id: str, context_id: str) -> dict[str, Any]:
         client = await self._ensure_client()
         try:
-            task = await self._jsonrpc_get_task(task_id)
+            task = await client.get_task(ParseDict({'id': task_id}, GetTaskRequest()))
             return {'task': ForgeClient._task_to_dict(task)}
-        except TaskNotFoundError:
+        except A2AError:
             return {
                 'task': {
                     'id': task_id,
                     'status': {'state': 'TASK_STATE_FAILED'},
                 }
             }
-
-    async def _jsonrpc_get_task(self, task_id: str) -> Any:
-        """Raw JSON-RPC GetTask via httpx, bypassing the SDK's protobuf parsing.
-
-        The Forge server wraps GetTask results as {"task": {...}} but the SDK's
-        Task proto has no "task" field, so parse_lenient silently drops it and
-        returns an empty Task. Raw HTTP avoids this mismatch.
-        """
-        get_req = ParseDict({'id': task_id}, GetTaskRequest())
-        envelope = {
-            'jsonrpc': '2.0',
-            'id': 2,
-            'method': 'GetTask',
-            'params': MessageToDict(get_req),
-        }
-        async with httpx.AsyncClient() as http:
-            resp = await http.post(
-                f'{self.base_url}/a2a',
-                json=envelope,
-                headers={
-                    'A2A-Version': '1.0',
-                    'Content-Type': 'application/json',
-                },
-                timeout=self.timeout,
-            )
-        body = resp.json()
-        if 'error' in body:
-            err = body['error']
-            code = err.get('code')
-            if code == -32602:
-                raise TaskNotFoundError(f'Task not found: {task_id}')
-            raise TaskNotFoundError(f'GetTask failed: {err.get("message", str(err))}')
-        task_dict = body['result']['task']
-        from a2a.types import Task
-        task = Task()
-        from google.protobuf.json_format import ParseDict as _ParseDict
-        _ParseDict(task_dict, task, ignore_unknown_fields=True)
-        return task
 
     async def cancel_task(self, task_id: str, context_id: str) -> dict[str, Any]:
         client = await self._ensure_client()
         try:
-            task = await self._jsonrpc_cancel_task(task_id)
+            task = await client.cancel_task(ParseDict({'id': task_id}, CancelTaskRequest()))
             return {'task': ForgeClient._task_to_dict(task)}
-        except TaskNotFoundError:
+        except A2AError:
             return {
                 'task': {
                     'id': task_id,
                     'status': {'state': 'TASK_STATE_FAILED'},
                 }
             }
-
-    async def _jsonrpc_cancel_task(self, task_id: str) -> Any:
-        """Raw JSON-RPC CancelTask via httpx, bypassing the SDK's protobuf parsing.
-
-        Same wrapping mismatch as GetTask: Forge returns {"task": {...}} but the
-        SDK's Task proto has no "task" field.
-        """
-        cancel_req = ParseDict({'id': task_id}, CancelTaskRequest())
-        envelope = {
-            'jsonrpc': '2.0',
-            'id': 3,
-            'method': 'CancelTask',
-            'params': MessageToDict(cancel_req),
-        }
-        async with httpx.AsyncClient() as http:
-            resp = await http.post(
-                f'{self.base_url}/a2a',
-                json=envelope,
-                headers={
-                    'A2A-Version': '1.0',
-                    'Content-Type': 'application/json',
-                },
-                timeout=self.timeout,
-            )
-        body = resp.json()
-        if 'error' in body:
-            err = body['error']
-            code = err.get('code')
-            if code == -32602:
-                raise TaskNotFoundError(f'Task not found: {task_id}')
-            raise TaskNotFoundError(f'CancelTask failed: {err.get("message", str(err))}')
-        task_dict = body['result']['task']
-        from a2a.types import Task
-        task = Task()
-        from google.protobuf.json_format import ParseDict as _ParseDict
-        _ParseDict(task_dict, task, ignore_unknown_fields=True)
-        return task
 
     async def close(self) -> None:
         if self._client is not None:

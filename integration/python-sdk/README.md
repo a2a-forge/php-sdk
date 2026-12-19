@@ -1,28 +1,12 @@
-# Python SDK Interoperability (Phase 18 Part 4)
+# Python SDK Interoperability (Phase 18 Part 4/5)
 
 Independent interoperability between **A2A Forge** (PHP) and the **official
 A2A Python SDK** (v1.4.1, `a2aproject/a2a-python`), in both directions:
 
 | Part | Direction | Server | Client | Tests |
 |------|-----------|--------|--------|-------|
-| Part 3 | Forge → SDK | A2A Forge (PHP) | Python SDK | `python/tests/test_forge_as_server.py` |
-| Part 4 | SDK → Forge | Python SDK | A2A Forge (PHP) | `php/tests/PythonSdkAsServerTest.php` |
-
-## Topology
-
-```
-Part 3:                              Part 4:
-┌─────────────┐ HTTP/JSON-RPC        ┌─────────────┐
-│ Python SDK  │ ◄─────────────────── │ A2A Forge   │
-│   client    │     (client→server)  │   client    │
-└─────────────┘                      └─────────────┘
-       ▲                                   ▲
-       │                                   │
-┌─────────────┐                     ┌─────────────┐
-│ A2A Forge   │                     │ Python SDK  │
-│   server    │                     │   server    │
-└─────────────┘                     └─────────────┘
-```
+| Part 3 | Python SDK → Forge | A2A Forge (PHP) | Python SDK | `python/tests/test_forge_as_server.py` |
+| Part 4 | Forge → Python SDK | Python SDK | A2A Forge (PHP) | `php/tests/PythonSdkAsServerTest.php` |
 
 Both agents run as independent OS processes on loopback HTTP. No shared
 memory, no in-process delegation, no mocks — every scenario crosses a real
@@ -33,9 +17,10 @@ socket.
 ```
 integration/python-sdk/
 ├── README.md                      (this file)
-├── composer.json                  PHP: Forge client deps (Part 4)
-├── phpunit.xml.dist               PHPUnit config (Part 4)
 ├── php/
+│   ├── composer.json              PHP: Forge client deps (Part 4)
+│   ├── composer.lock              Locked dependencies (committed)
+│   ├── phpunit.xml.dist           PHPUnit config (Part 4)
 │   └── tests/
 │       └── PythonSdkAsServerTest.php   Part 4 tests
 ├── python/
@@ -45,13 +30,20 @@ integration/python-sdk/
 │   ├── client/
 │   │   └── forge_as_server.py     Python SDK client wrapper (Part 3)
 │   └── tests/
-│       ├── conftest.py            Process management (Part 3)
+│       ├── conftest.py            Process management + fixtures (Part 3)
 │       └── test_forge_as_server.py Part 3 tests
 └── scripts/
     ├── start-forge-server.sh      Start PHP Forge server (Part 3)
     ├── start-python-server.sh     Start Python SDK server (Part 4)
     └── stop-all.sh                Stop all test servers
 ```
+
+Generated directories (not committed):
+
+- `php/vendor/` — Composer dependencies
+- `php/.phpunit.cache/` — PHPUnit cache
+- `python/.pytest_cache/` — Pytest cache
+- `python/**/__pycache__/` — Python bytecode
 
 ## Test scenarios (both directions)
 
@@ -79,11 +71,11 @@ integration/python-sdk/
 ### Part 3: Python SDK client → A2A Forge server
 
 ```bash
-# Terminal 1: start the Forge server
-./scripts/start-forge-server.sh 8098
+# Terminal 1: start the Forge server (from repository root)
+bash integration/python-sdk/scripts/start-forge-server.sh 8098 /tmp/a2a-forge-researcher.sqlite
 
 # Terminal 2: install Python deps and run tests
-cd python
+cd integration/python-sdk/python
 pip install -r requirements.txt
 python -m pytest tests/test_forge_as_server.py -v
 ```
@@ -91,19 +83,19 @@ python -m pytest tests/test_forge_as_server.py -v
 ### Part 4: A2A Forge client → Python SDK server
 
 ```bash
-# Terminal 1: start the Python SDK server
-./scripts/start-python-server.sh 8099
+# Terminal 1: start the Python SDK server (from repository root)
+bash integration/python-sdk/scripts/start-python-server.sh 8099
 
 # Terminal 2: install PHP deps and run tests
-cd php
-composer install
+cd integration/python-sdk/php
+composer install --no-interaction --no-plugins
 php vendor/bin/phpunit --no-coverage
 ```
 
 ### Cleanup
 
 ```bash
-./scripts/stop-all.sh
+bash integration/python-sdk/scripts/stop-all.sh
 ```
 
 ## Deterministic executor keywords (Python SDK server)

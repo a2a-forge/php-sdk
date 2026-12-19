@@ -242,7 +242,7 @@ final readonly class JsonRpcHandler implements RequestHandlerInterface
 
         $record = $this->tasks->get($taskId);
 
-        return $this->result(['task' => $this->objects->taskFromRecord($record)], $id);
+        return $this->result($this->objects->taskFromRecord($record), $id);
     }
 
     private function listTasks(string|int|null $id): ResponseInterface
@@ -280,7 +280,7 @@ final readonly class JsonRpcHandler implements RequestHandlerInterface
 
         $record = $this->service->requestCancel($taskId);
 
-        return $this->result(['task' => $this->objects->taskFromRecord($record)], $id);
+        return $this->result($this->objects->taskFromRecord($record), $id);
     }
 
     private function extendedCard(string|int|null $id): ResponseInterface

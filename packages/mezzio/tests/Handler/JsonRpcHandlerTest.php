@@ -282,7 +282,7 @@ final class JsonRpcHandlerTest extends TestCase
 
         $body = Requests::body($this->call('GetTask', ['id' => $id]));
 
-        self::assertSame($id, $body['result']['task']['id']);
+        self::assertSame($id, $body['result']['id']);
     }
 
     #[Test]
@@ -592,7 +592,7 @@ final class JsonRpcHandlerTest extends TestCase
 
         $body = Requests::body($this->call('CancelTask', ['id' => $id]));
 
-        self::assertSame('TASK_STATE_CANCELED', $body['result']['task']['status']['state']);
+        self::assertSame('TASK_STATE_CANCELED', $body['result']['status']['state']);
     }
 
     #[Test]
@@ -610,7 +610,7 @@ final class JsonRpcHandlerTest extends TestCase
 
         // Cancellation is best effort: the worker is mid-execution and stops at
         // its next checkpoint.
-        self::assertSame('TASK_STATE_WORKING', $body['result']['task']['status']['state']);
+        self::assertSame('TASK_STATE_WORKING', $body['result']['status']['state']);
         self::assertTrue($this->tasks->isCancelRequested($id));
     }
 

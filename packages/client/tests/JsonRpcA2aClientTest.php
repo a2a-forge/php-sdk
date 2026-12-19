@@ -321,6 +321,112 @@ final class JsonRpcA2aClientTest extends TestCase
     }
 
     #[Test]
+    public function pythonSdkErrorDataListFormatPreservesReason(): void
+    {
+        // Python SDK serializes error.data as a list of ErrorInfo objects
+        // directly, not wrapped in a google.rpc.Status object with a
+        // `details` key.
+        $http = new FakeBoundedClient([
+            Responses::rpcError(-32002, 'Task cannot be canceled: nope', [
+                [
+                    '@type' => 'type.googleapis.com/google.rpc.ErrorInfo',
+                    'reason' => 'TASK_NOT_CANCELABLE',
+                    'domain' => 'a2a-protocol.org',
+                    'metadata' => ['taskId' => 'nope'],
+                ],
+            ], 400),
+        ]);
+
+        $result = self::client($http)->cancelTask('nope', 'ctx-1');
+
+        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(-32002, $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE]);
+        self::assertSame('TASK_NOT_CANCELABLE', $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_REASON]);
+        self::assertSame(400, $result->metadata[JsonRpcA2aClient::META_HTTP_STATUS]);
+    }
+
+    #[Test]
+    public function errorDataUnknownDetailTypeStillExtractsReason(): void
+    {
+        // Any detail object with a `reason` key yields that reason,
+        // regardless of its @type.
+        $http = new FakeBoundedClient([
+            Responses::rpcError(500, 'Internal error', [
+                [
+                    '@type' => 'type.googleapis.com/something.Else',
+                    'reason' => 'UNKNOWN_REASON',
+                ],
+            ], 500),
+        ]);
+
+        $result = self::client($http)->getTask('task-1', 'ctx-1');
+
+        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(500, $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE]);
+        self::assertSame('UNKNOWN_REASON', $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_REASON]);
+    }
+
+    #[Test]
+    public function errorDataEmptyListReturnsNoReason(): void
+    {
+        $http = new FakeBoundedClient([
+            Responses::rpcError(500, 'Internal error', [], 500),
+        ]);
+
+        $result = self::client($http)->getTask('task-1', 'ctx-1');
+
+        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(500, $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE]);
+        self::assertFalse(array_key_exists(JsonRpcA2aClient::META_REMOTE_ERROR_REASON, $result->metadata));
+    }
+
+    #[Test]
+    public function errorDataMultipleDetailEntriesUsesFirstReason(): void
+    {
+        $http = new FakeBoundedClient([
+            Responses::rpcError(400, 'Multiple errors', [
+                [
+                    '@type' => 'type.googleapis.com/google.rpc.ErrorInfo',
+                    'reason' => 'FIRST_REASON',
+                ],
+                [
+                    '@type' => 'type.googleapis.com/google.rpc.ErrorInfo',
+                    'reason' => 'SECOND_REASON',
+                ],
+            ], 400),
+        ]);
+
+        $result = self::client($http)->getTask('task-1', 'ctx-1');
+
+        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame('FIRST_REASON', $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_REASON]);
+    }
+
+    #[Test]
+    public function forgeErrorDataDetailsFormatStillWorks(): void
+    {
+        // Forge server format: error.data is a google.rpc.Status object
+        // with a `details` array containing ErrorInfo objects.
+        $http = new FakeBoundedClient([
+            Responses::rpcError(404, 'Task not found', [
+                'code' => 404,
+                'status' => 'NOT_FOUND',
+                'message' => 'Task not found',
+                'details' => [[
+                    '@type' => 'type.googleapis.com/google.rpc.ErrorInfo',
+                    'reason' => 'TASK_NOT_FOUND',
+                    'domain' => 'a2a-protocol.org',
+                ]],
+            ], 404),
+        ]);
+
+        $result = self::client($http)->getTask('ghost', 'ctx-1');
+
+        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame('TASK_NOT_FOUND', $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_REASON]);
+    }
+
+    #[Test]
     public function cancelTaskParsesCanceledState(): void
     {
         $http = new FakeBoundedClient([
