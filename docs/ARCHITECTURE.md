@@ -9,7 +9,7 @@ the public package contains no host-specific code.
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│ Host application (e.g. Mona, or any third-party app)          │
+│ Host application (e.g. any third-party app)          │
 │  - agent registry / orchestration, MCP, LLM tools             │
 │  - configuration arrays, env vars, bins, process hosting      │
 │  - adapters between host types and A2aForge\Core types        │
@@ -82,10 +82,10 @@ CORE sources refer only to PHP-native types. Consequences, all deliberate:
   default storage driver and no default agent id. Missing persistence fails
   at composition time, loudly, in host code — never silently in core.
 
-## What stays in the host (Mona today; any adopter tomorrow)
+## What stays in the host (any adopter)
 
 - Agent registries, coordinator/orchestration models, delegation tools.
-- Adapters between host types (e.g. Mona's DomainKernel/AgentModel) and core
+- Adapters between host types (e.g. a host's DomainKernel/AgentModel) and core
   types, MCP/LLM integration, capability resolution/population.
 - Durable-process hosting: bins, workers' SAPI settings, signal handling.
 - Configuration formats: config arrays, environment variables, driver-name
@@ -110,20 +110,20 @@ automation is **not** part of the initial extraction.
 
 ## Compatibility shims & migration status
 
-During extraction, the originating host application (Mona) keeps its own
-`DevFlow\A2a\` copies of these classes; the public package contains **no**
-compatibility code. Mona's cutover to the published packages (with temporary
-deprecated alias shims owned by Mona, removed after one transition release)
-is a separate, later phase — the public API is designed so that cutover is a
-namespace/import migration, not a redesign: lifecycle semantics, history
-append-only rules, diagnostic bypass, and the nine-state model are identical
-in both trees (verified by the ported test suite).
+During extraction, the originating host application keeps its own copies
+of these classes; the public package contains **no** compatibility code.
+Host cutover to the published packages (with temporary deprecated alias
+shims, removed after one transition release) is a separate, later phase
+— the public API is designed so that cutover is a namespace/import
+migration, not a redesign: lifecycle semantics, history append-only
+rules, diagnostic bypass, and the nine-state model are identical in both
+trees (verified by the ported test suite).
 
 Known intentional differences at extraction time:
 
 - `InMemoryTaskStore` in core implements `TaskStoreInterface` plus the
   optional `TaskEventCursorReaderInterface` (S0/G3); the
-  host-specific dual-interface (`AgentRunStateStore` in Mona) stays in Mona
+  host-specific dual-interface store stays in the host
   via its own decorator/copy during transition. The extra `history()`
   convenience accessor is retained in core.
 - `TaskWorker` logging is injectable (`callable $log`, default STDERR) and it
@@ -132,8 +132,8 @@ Known intentional differences at extraction time:
 
 ## Boundary enforcement
 
-`tests/CoreDependencyBoundaryTest.php` tokenizes every file under
-`src/` (auto-discovered, not a hand-maintained list) and fails on any
+`packages/core/tests/CoreDependencyBoundaryTest.php` tokenizes every file under
+`packages/core/src/` (auto-discovered, not a hand-maintained list) and fails on any
 reference to forbidden prefixes (`DevFlow\`, `Psr\`, `Mezzio\`, `Laminas\`,
 `Symfony\`, `Doctrine\`, `GuzzleHttp\`, `Ramsey\`, …) in imports (including
 grouped/aliased), qualified names, class-name strings, or names built by
@@ -142,7 +142,7 @@ concatenating string literals; it also bans dynamic class-loading symbols
 dev requirements limited to test tooling). Names assembled at runtime from
 non-literal parts remain a documented limit of the guard. Documentation/
 comments are not code references and do not false-positive. The SQLite
-package carries the equivalent guard for its own `src/` in
+package carries the equivalent guard for its own `packages/core/src/` in
 `packages/storage-sqlite/tests/PackageBoundaryTest.php`. The Mezzio
 package carries the equivalent host-freedom guard for its `src/` in
 `packages/mezzio/tests/PackageBoundaryTest.php` (forbidden host/upstream
@@ -177,13 +177,13 @@ which store backs them. The ported contract suites (CORE lifecycle tests;
 the SQLite package's store, legacy-state, cancellation-concurrency, and
 multi-connection suites) pin that equivalence.
 
-Why Mona's `AgentRunStateStore` is not in the public package: it is a
-host-specific port (Mona's AutonomousRunner checkpoint reads) whose types
-and semantics belong to the host. The extracted store implements
-`TaskStoreInterface` plus the optional `TaskEventCursorReaderInterface`
-(S0/G3 database-sequence cursor reads) — notably, `has()`/`isCancelRequested()` are already
-CORE interface methods, and `history()` remains as a convenience accessor
-beyond the interface, mirroring `InMemoryTaskStore`.
+Why a host-specific run-state store is not in the public package: it is a
+host-specific port whose types and semantics belong to the host. The
+extracted store implements `TaskStoreInterface` plus the optional
+`TaskEventCursorReaderInterface` (S0/G3 database-sequence cursor reads) —
+notably, `has()`/`isCancelRequested()` are already CORE interface
+methods, and `history()` remains as a convenience accessor beyond the
+interface, mirroring `InMemoryTaskStore`.
 
 Publishing: `packages/storage-sqlite/` subtree-splits into its own
 repository (`github.com/a2a-forge/storage-sqlite`) on the shared monorepo
@@ -192,27 +192,23 @@ constraint (`^1.0`) plus `ext-pdo`/`ext-pdo_sqlite`. The in-monorepo path
 repository (with a local `1.0.0` version override for the untagged root
 package) is development scaffolding and is removed/hygiened at split time.
 
-### Host cutover requirements (Mona, phase E6.6)
+### Host cutover requirements
 
-Mona's dual-interface `SqliteTaskStore` stays operational until E6.6; no
-rewiring happens during extraction. At cutover Mona must:
+The originating host's existing store stays operational until cutover;
+no rewiring happens during extraction. At cutover the host must:
 
 1. Depend on `a2a-forge/core` + `a2a-forge/storage-sqlite` (path repos
    during transition, Packagist after release) and delete its local
-   `DevFlow\A2a\` CORE copies behind deprecated alias shims for one
-   transition release.
-2. Replace its dual-interface SQLite store with a Mona-side decorator that
-   composes the public `SqliteTaskStore` and additionally satisfies
-   `AgentRunStateStore` (`has`, `isCancelRequested`, `history` — all
-   delegable to the composed store).
+   CORE copies behind deprecated alias shims for one transition release.
+2. Replace its existing SQLite store with a host-side decorator that
+   composes the public `SqliteTaskStore` and additionally satisfies any
+   host-specific run-state interface.
 3. Point its existing database files at the new store unchanged: schema,
-   table names, column meanings, and dual-read state vocabulary are
-   identical by design; verify with the legacy-state suite against a
-   production-shaped database copy before switching.
-4. Re-run Mona's A2A, AutonomousRunner/Swoole, and chat-delegation suites
-   against the composed store and compare with the E6.1.1 baseline
-   (573 / 24 / 7 tests).
-5. Remove the shims and the Mona-local store copies after one transition
+   table names, column meanings are identical by design; verify against
+   a production-shaped database copy before switching.
+4. Re-run the host's A2A and runner suites against the composed store
+   and compare with the pre-cutover baseline.
+5. Remove the shims and the host-local store copies after one transition
    release.
 
 ## Mezzio package (`a2a-forge/mezzio`)
@@ -250,35 +246,35 @@ a local `1.0.0` version override for the untagged root package) is
 development scaffolding and is removed/hygiened at split time, exactly
 like `storage-sqlite`.
 
-### Host cutover requirements (Mona, phase E6.6)
+### Host cutover requirements
 
-Mona's `DevFlow\A2a` Mezzio integration stays untouched until E6.6. At
-cutover Mona must:
+The host's existing Mezzio integration stays untouched until cutover.
+At cutover the host must:
 
 1. Depend on `a2a-forge/mezzio` (path repo during transition, Packagist
    after release) and delete its local handler/registrar/factory copies
    behind deprecated alias shims for one transition release.
-2. Rewire composition onto `AgentServer`/`ServerConfig`: Mona's
-   host-specific provider layer (executor/card providers, capability
-   population) stays Mona-side and registers the CORE interfaces;
-   `A2aConfig`'s environment/legacy mapping collapses into the host's
-   own `config` array construction.
+2. Rewire composition onto `AgentServer`/`ServerConfig`: the host's
+   provider layer (executor/card providers, capability population) stays
+   host-side and registers the CORE interfaces; the host's own
+   configuration mapping collapses into its own `config` array
+   construction.
 3. Re-point route registration at `AgentServer::registerRoutes()` (or
-   `A2aRouteRegistrar` with Mona's mount/discovery paths) and verify the
-   nine route names/paths against the E6.3 suite expectations.
-4. Re-run Mona's A2A, AutonomousRunner/Swoole, and chat-delegation
-   suites and compare with the E6.3 baseline (573 / 24 / 7 tests).
+   `A2aRouteRegistrar` with the host's mount/discovery paths) and verify
+   the route names/paths against the package test expectations.
+4. Re-run the host's A2A and runner suites and compare with the
+   pre-cutover baseline.
 5. Remove the shims after one transition release.
 
 ## Client transport package (`a2a-forge/client-http`)
 
-Extraction mapping (Mona → package): `BoundedHttpClientInterface`
+Extraction mapping (host → package): `BoundedHttpClientInterface`
 (contract; approved to live outside CORE because CORE is zero-PSR) and
 `GuzzleBoundedHttpClient` moved to `A2aForge\Client\Http\`. Everything
-else client-shaped in Mona stays Mona-side for now: `HttpA2aClient`
+Everything else client-shaped in the host stays host-side for now: `HttpA2aClient`
 (the protocol client) is host-coupled (DomainKernel `AgentTask`/
 `AgentResult`/`TaskState`, `KernelResultConverter`, Ramsey IDs,
-polling orchestration, public transport getters consumed by Mona's
+polling orchestration, public transport getters consumed by the host's
 remote-agent provider), and `HttpA2aClientFactory` is host
 configuration (typed `A2aConfig`, container PSR-17 factories). The
 E6.0.1-planned `ClientConfig` and card discovery are therefore **not**
@@ -310,13 +306,13 @@ transport timeout is neither the server-side
 protocol client's operation-level wait/poll budgets; no inequality
 between them is imposed here.
 
-Intentional differences from Mona's original implementation:
+Intentional differences from the original host implementation:
 `sendBounded()` now forces `http_errors=false` and an explicit
 redirect policy instead of inheriting Guzzle client defaults
 (redirects-followed/throw-on-4xx), validates timeouts and schemes,
 and enforces the new size limit on both send paths. `wrap()` and the
 constructor accept optional limit/redirect parameters (backward
-compatible additions). Mona's `HttpA2aClient` does not yet consume
+compatible additions). The host's `HttpA2aClient` does not yet consume
 `sendBounded()` (it duplicates the Guzzle options inline) — rewiring
 it is E6.6-era work.
 
@@ -328,20 +324,21 @@ in-monorepo path repository (with a local `1.0.0` version override
 for the untagged root package) is development scaffolding and is
 removed/hygiened at split time, exactly like the sibling packages.
 
-### Host cutover requirements (Mona, phase E6.6)
+### Host cutover requirements
+
+The host's existing transport integration stays untouched until cutover.
+At cutover the host must:
 
 1. Depend on `a2a-forge/client-http` (path repo during transition,
-   Packagist after release); delete Mona's local
+   Packagist after release); delete the host's local
    `BoundedHttpClientInterface`/`GuzzleBoundedHttpClient` copies
    behind deprecated alias shims for one transition release.
-2. Rewire `HttpA2aClient::post()` onto `sendBounded()` (dropping its
+2. Rewire the host's protocol client onto `sendBounded()` (dropping its
    inline Guzzle options and its unbounded non-Guzzle fallback, or
-   feature-detecting honestly), and decide the fate of the
-   kernel-coupled protocol client (native rewrite vs. Mona-side
-   adapter) before E6.6 completes.
-3. Re-run Mona's A2A, AutonomousRunner/Swoole, chat-delegation, and
-   agent-runtime Unit suites against the E6.4 baselines
-   (573 / 24 / 7 / 262 tests).
+   feature-detecting honestly), and decide the fate of any
+   kernel-coupled protocol client (native rewrite vs. host-side
+   adapter) before cutover completes.
+3. Re-run the host's A2A and runner suites against the package baselines.
 4. Remove the shims after one transition release.
 
 ## Protocol client package (`a2a-forge/client`)
@@ -394,7 +391,7 @@ delegation between two independent PHP processes over loopback HTTP
 restart-persistence, cancellation, idempotency, budget, unknown-state,
 oversize and transport-failure scenarios (15 tests). This closes the
 class of claim behind E3 finding F-E3-1 (live delegation unverified)
-for the extracted packages; Mona's own live path stays E6.6 scope.
+for the extracted packages; the host's own live path stays E6.6 scope.
 
 Publishing: `packages/client/` subtree-splits into its own repository on
 the shared monorepo tag; its `composer.json` requires `a2a-forge/core`
@@ -403,19 +400,20 @@ in-monorepo path repositories (with local `1.0.0` version overrides) are
 development scaffolding and are removed/hygiened at split time, exactly
 like the sibling packages.
 
-### Host cutover requirements (Mona, phase E6.6)
+### Host cutover requirements
+
+The host's existing protocol client stays untouched until cutover.
+At cutover the host must:
 
 1. Depend on `a2a-forge/client` (+ `client-http`) via path repo during
-   transition; decide the fate of Mona's kernel-coupled `HttpA2aClient`
-   (replace with `JsonRpcA2aClient` behind a Mona-side adapter to
-   `AgentTask`/`AgentResult`/`TaskState`, or keep the kernel client
-   consuming `sendBounded()`) before E6.6 completes.
+   transition; decide the fate of the host's kernel-coupled protocol
+   client (replace with `JsonRpcA2aClient` behind a host-side adapter,
+   or keep the kernel client consuming `sendBounded()`) before cutover
+   completes.
 2. Thread the F-A9 metadata (`a2a.state_unmapped`, `a2a.remote_state_raw`)
-   through Mona's result conversion (E6.0.1 WS4 steps 2–4) so lossy
-   mappings stay visible end-to-end; the client side is done (E6.5).
+   through the host's result conversion so lossy mappings stay visible
+   end-to-end; the client side is done.
 3. Replace hardcoded delegate budgets in host bins with the typed
-   `blockingBudgetSeconds` method parameter (WS3).
-4. Re-run Mona's A2A, AutonomousRunner/Swoole, chat-delegation, and
-   agent-runtime Unit suites against the E6.5 baselines
-   (573 / 24 / 7 / 262 tests).
+   `blockingBudgetSeconds` method parameter.
+4. Re-run the host's A2A and runner suites against the package baselines.
 5. Remove transition shims after one release.
