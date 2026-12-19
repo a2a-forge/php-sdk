@@ -28,7 +28,7 @@ final class ForwardingEventSink implements ExecutionEventSink
     ) {
     }
 
-    #[Override]
+    #[\Override]
     public function onEvent(ExecutionEvent $event): void
     {
         if ($event->sequence === 0) {
@@ -108,7 +108,7 @@ final class ForwardingEventSink implements ExecutionEventSink
         }
     }
 
-    #[Override]
+    #[\Override]
     public function isCancelRequested(): bool
     {
         return $this->tasks->isCancelRequested($this->record->taskId);

@@ -17,6 +17,7 @@ final readonly class StaticAgentCardProvider implements AgentCardProviderInterfa
     ) {
     }
 
+    #[\Override]
     public function cardFor(string $agentId): AgentCardData
     {
         if ($this->agentId !== '' && $this->agentId !== $agentId) {
