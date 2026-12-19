@@ -365,8 +365,13 @@ abstract class AbstractStreamingA2aClient implements StreamingA2aClientInterface
      *
      * @param iterable<string> $chunks
      */
-    private function errorBodyResult(iterable $chunks, int $status, bool $isSse, string $fallbackTaskId, string $fallbackContextId): ExecutionResult
-    {
+    private function errorBodyResult(
+        iterable $chunks,
+        int $status,
+        bool $isSse,
+        string $fallbackTaskId,
+        string $fallbackContextId,
+    ): ExecutionResult {
         $body = '';
 
         try {
@@ -493,11 +498,13 @@ abstract class AbstractStreamingA2aClient implements StreamingA2aClientInterface
     private function transportFailureResult(string $taskId, string $contextId, string $category, ?int $httpStatus): ExecutionResult
     {
         $message = match ($category) {
-            JsonRpcA2aClient::TRANSPORT_TIMEOUT => 'Transport timeout while contacting the remote agent; the remote task, if any, was not cancelled.',
+            JsonRpcA2aClient::TRANSPORT_TIMEOUT =>
+                'Transport timeout while contacting the remote agent; the remote task, if any, was not cancelled.',
             JsonRpcA2aClient::TRANSPORT_RESPONSE_TOO_LARGE => 'The remote agent response exceeded the transport size limit.',
             JsonRpcA2aClient::TRANSPORT_INVALID_RESPONSE => 'The remote agent returned an invalid response.',
             JsonRpcA2aClient::TRANSPORT_HTTP_ERROR => 'The remote agent answered with an HTTP error without a protocol error body.',
-            JsonRpcA2aClient::TRANSPORT_SINK_FAILURE => 'The event sink failed to consume a streamed event; the remote task state is unchanged.',
+            JsonRpcA2aClient::TRANSPORT_SINK_FAILURE =>
+                'The event sink failed to consume a streamed event; the remote task state is unchanged.',
             default => 'Transport failure while contacting the remote agent.',
         };
 

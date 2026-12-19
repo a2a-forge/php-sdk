@@ -531,7 +531,7 @@ final class StreamingClientsTest extends TestCase
      */
     private static function throwingSink(int $throwOnEventNumber): ExecutionEventSink
     {
-        return new class($throwOnEventNumber) implements ExecutionEventSink {
+        return new class ($throwOnEventNumber) implements ExecutionEventSink {
             public int $delivered = 0;
 
             public function __construct(
