@@ -1,0 +1,53 @@
+{
+    "name": "a2a-forge/python-sdk-interop",
+    "description": "Part 4: A2A Forge client interoperability tests against the official A2A Python SDK server. Development/test scaffolding only.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.3",
+        "a2a-forge/client": "^1.0",
+        "a2a-forge/client-http": "^1.0",
+        "a2a-forge/core": "^1.0",
+        "guzzlehttp/guzzle": "^7.10",
+        "laminas/laminas-diactoros": "^3.8"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^12.5 || ^13.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "A2aForge\\Interop\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../../../packages/core",
+            "options": {
+                "symlink": true,
+                "versions": {"a2a-forge/core": "1.0.0"}
+            }
+        },
+        {
+            "type": "path",
+            "url": "../../../packages/client",
+            "options": {
+                "symlink": true,
+                "versions": {"a2a-forge/client": "1.0.0"}
+            }
+        },
+        {
+            "type": "path",
+            "url": "../../../packages/client-http",
+            "options": {
+                "symlink": true,
+                "versions": {"a2a-forge/client-http": "1.0.0"}
+            }
+        }
+    ]
+}
