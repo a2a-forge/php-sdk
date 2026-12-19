@@ -1,0 +1,91 @@
+name: Validate A2A Forge Distribution
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-distribution:
+    name: Validate package distribution
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout monorepo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Validate package composer manifests
+        run: |
+          for pkg in core client-http client storage-sqlite mezzio; do
+            echo "Validating packages/${pkg}/composer.json"
+            php -r "
+              \$data = json_decode(file_get_contents('packages/${pkg}/composer.json'), true);
+              if (json_last_error() !== JSON_ERROR_NONE) {
+                fwrite(STDERR, 'Invalid JSON: ' . json_last_error_msg() . PHP_EOL);
+                exit(1);
+              }
+              if (\$data['name'] !== 'a2a-forge/${pkg}') {
+                fwrite(STDERR, 'Name mismatch: ' . \$data['name'] . PHP_EOL);
+                exit(1);
+              }
+              if (!isset(\$data['require']['php'])) {
+                fwrite(STDERR, 'Missing php constraint' . PHP_EOL);
+                exit(1);
+              }
+              if (isset(\$data['repositories'])) {
+                fwrite(STDERR, 'Local path repositories must not be in distributed manifest' . PHP_EOL);
+                exit(1);
+              }
+              echo '  OK: ' . \$data['name'] . PHP_EOL;
+            "
+          done
+
+      - name: Run distribution dry-run (all packages)
+        run: |
+          ./scripts/distribution/split-packages.sh --all --dry-run
+
+      - name: Verify split branches are deterministic
+        run: |
+          # Re-split and compare commit hashes to confirm determinism.
+          for pkg in core client-http client storage-sqlite mezzio; do
+            case "${pkg}" in
+              core) prefix="packages/core" ;;
+              client-http) prefix="packages/client-http" ;;
+              client) prefix="packages/client" ;;
+              storage-sqlite) prefix="packages/storage-sqlite" ;;
+              mezzio) prefix="packages/mezzio" ;;
+            esac
+            hash1=$(git subtree split --prefix="${prefix}" --annotate="${pkg}" 2>&1 | grep -oE '[0-9a-f]{40}' | tail -1)
+            hash2=$(git subtree split --prefix="${prefix}" --annotate="${pkg}" 2>&1 | grep -oE '[0-9a-f]{40}' | tail -1)
+            if [ "${hash1}" != "${hash2}" ]; then
+              echo "Non-deterministic split for ${pkg}: ${hash1} vs ${hash2}"
+              exit 1
+            fi
+            echo "  ${pkg}: ${hash1} (deterministic)"
+          done
+
+      - name: Verify no distribution branches leaked
+        run: |
+          if git branch --list 'dist/*' | grep -q .; then
+            echo "ERROR: dist/* branches found in monorepo — should not persist"
+            git branch --list 'dist/*'
+            exit 1
+          fi
+          echo "No dist/* branches present (dry-run does not create them)"
