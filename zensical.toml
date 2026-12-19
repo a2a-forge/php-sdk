@@ -12,6 +12,7 @@ extra_css = ["assets/stylesheets/extra.css"]
 [project.theme]
 name = "material"
 variant = "modern"
+custom_dir = "theme"
 features = [
   "navigation.tabs",
   "navigation.tabs.sticky",
