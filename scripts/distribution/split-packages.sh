@@ -378,7 +378,7 @@ push_to_github() {
     local package_name="$1"
     local package_dir="$2"
     local github_url="$3"
-    local split_commit="$4"
+    local pkg_root="$4"
     local branch="${SPLIT_BRANCH_PREFIX}${package_name}"
 
     if [ -z "${github_url}" ]; then
@@ -388,7 +388,7 @@ push_to_github() {
     log "pushing ${package_name} to ${github_url}"
 
     if is_dry_run; then
-        log "  [dry-run] would push branch ${branch} to ${github_url}"
+        log "  [dry-run] would push cleaned tree to ${github_url}"
         return 0
     fi
 
@@ -404,13 +404,23 @@ push_to_github() {
         log "  destination ${DEFAULT_BRANCH} not reachable; will push as new branch"
     fi
 
-    # Push the split branch to the destination's default branch.
-    # We push the split branch as the destination's default branch so the
-    # package repository contains the split history rooted at /.
-    git push "${remote_name}" "${split_commit}:refs/heads/${DEFAULT_BRANCH}" \
-        || die "failed to push ${package_name} to ${github_url}"
+    # Create a git repo from the cleaned package tree, commit, and push.
+    # The cleaned tree (assembled by assemble_package_tree) has local path
+    # repositories removed from composer.json and all required files present.
+    (
+        cd "${pkg_root}" || die "cannot cd to package tree ${pkg_root}"
+        git init
+        git add -A
+        git -c user.email="distribution@a2a-forge.local" \
+             -c user.name="A2A Forge Distribution" \
+             commit -m "Initial distribution of a2a-forge/${package_name}" \
+            || die "failed to commit cleaned package tree for ${package_name}"
+        git remote add "dist-push" "${github_url}"
+        git push "dist-push" HEAD:refs/heads/${DEFAULT_BRANCH} \
+            || die "failed to push ${package_name} to ${github_url}"
+    ) || die "failed to push ${package_name} to ${github_url}"
 
-    log "  pushed ${package_name} split to ${github_url}:${DEFAULT_BRANCH}"
+    log "  pushed ${package_name} cleaned tree to ${github_url}:${DEFAULT_BRANCH}"
 }
 
 ###############################################################################
@@ -527,7 +537,7 @@ main() {
 
         # Step 4: Push (only if --push and URLs configured).
         if [ "${DO_PUSH}" -eq 1 ]; then
-            push_to_github "${package_name}" "${package_dir}" "${github_url}" "${split_commit}" \
+            push_to_github "${package_name}" "${package_dir}" "${github_url}" "${pkg_root}" \
                 || { failures=$((failures + 1)); continue; }
         else
             log "  --push not given; skipping remote synchronization"
