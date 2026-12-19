@@ -163,13 +163,19 @@ final class AgentServerTest extends TestCase
         $config    = $container->get('config');
         unset($config['a2a-forge']['agent_id']);
 
-        $this->expectException(InvalidServerConfigException::class);
-        $this->expectExceptionMessage('agent_id is required');
-
-        AgentServer::fromContainer(new TestContainer($config, [
-            TaskStoreInterface::class     => new InMemoryTaskStore(),
-            AgentExecutorInterface::class => ScriptedExecutor::ok(),
-        ]));
+        try {
+            AgentServer::fromContainer(new TestContainer($config, [
+                TaskStoreInterface::class     => new InMemoryTaskStore(),
+                AgentExecutorInterface::class => ScriptedExecutor::ok(),
+            ]));
+            self::fail('Expected InvalidServerConfigException.');
+        } catch (InvalidServerConfigException $e) {
+            self::assertSame(
+                'a2a-forge.agent_id',
+                $e->problems[0]->field,
+            );
+            self::assertSame('missing_field', $e->problems[0]->code);
+        }
     }
 
     #[Test]

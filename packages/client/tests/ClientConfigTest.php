@@ -12,7 +12,6 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 use function array_filter;
-use function implode;
 use function var_export;
 
 final class ClientConfigTest extends TestCase
@@ -108,14 +107,17 @@ final class ClientConfigTest extends TestCase
             ]);
             self::fail('Expected InvalidClientConfigException.');
         } catch (InvalidClientConfigException $e) {
-            self::assertCount(5, $e->problems, implode("\n", $e->problems));
+            self::assertCount(5, $e->problems);
 
-            $joined = implode("\n", $e->problems);
-            self::assertStringContainsString('.endpoint ', $joined);
-            self::assertStringContainsString('.protocol_version ', $joined);
-            self::assertStringContainsString('.transport_timeout_seconds ', $joined);
-            self::assertStringContainsString('.discovery_path ', $joined);
-            self::assertStringContainsString('.poll_interval_ms ', $joined);
+            $fields = array_map(
+                static fn (\A2aForge\Core\ValidationProblem $p): string => $p->field,
+                $e->problems,
+            );
+            self::assertContains('a2a-forge.client.endpoint', $fields);
+            self::assertContains('a2a-forge.client.protocol_version', $fields);
+            self::assertContains('a2a-forge.client.transport_timeout_seconds', $fields);
+            self::assertContains('a2a-forge.client.discovery_path', $fields);
+            self::assertContains('a2a-forge.client.poll_interval_ms', $fields);
         }
     }
 
@@ -180,7 +182,14 @@ final class ClientConfigTest extends TestCase
                 ]);
                 self::fail('Expected InvalidClientConfigException for timeout ' . var_export($timeout, true));
             } catch (InvalidClientConfigException $e) {
-                self::assertStringContainsString('.transport_timeout_seconds ', implode("\n", $e->problems));
+                self::assertSame(
+                    'a2a-forge.client.transport_timeout_seconds',
+                    $e->problems[0]->field,
+                );
+                self::assertSame(
+                    'invalid_value',
+                    $e->problems[0]->code,
+                );
             }
         }
     }
@@ -223,7 +232,11 @@ final class ClientConfigTest extends TestCase
             ]);
             self::fail('Expected InvalidClientConfigException for overall_timeout_seconds ' . var_export($timeout, true));
         } catch (InvalidClientConfigException $e) {
-            self::assertStringContainsString('.overall_timeout_seconds ', implode("\n", $e->problems));
+            self::assertSame(
+                'a2a-forge.client.overall_timeout_seconds',
+                $e->problems[0]->field,
+            );
+            self::assertSame('invalid_value', $e->problems[0]->code);
         }
     }
 

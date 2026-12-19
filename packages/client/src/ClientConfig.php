@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace A2aForge\Client\Protocol;
 
 use A2aForge\Core\A2aProtocol;
+use A2aForge\Core\ValidationProblem;
 use InvalidArgumentException;
 
 use function array_key_exists;
@@ -95,13 +96,20 @@ final readonly class ClientConfig
      */
     public static function fromArray(array $config): self
     {
+        /** @var list<ValidationProblem> $problems */
         $problems = [];
         $client   = self::section($config);
 
         $endpoint = self::requiredString($client, 'endpoint', $problems);
 
         if ($endpoint !== '' && ! self::isValidHttpUrl($endpoint)) {
-            $problems[] = self::SECTION_PATH . '.endpoint must be a valid http(s) URL.';
+            $problems[] = new ValidationProblem(
+                self::SECTION_PATH . '.endpoint',
+                'invalid_url',
+                'must be a valid http(s) URL without credentials, query string, or fragment.',
+                'valid http(s) URL',
+                $endpoint,
+            );
         }
 
         $protocolVersion = self::protocolVersion($client, $problems);
@@ -177,7 +185,7 @@ final readonly class ClientConfig
 
     /**
      * @param array<array-key, mixed> $values
-     * @param list<string>            $problems
+     * @param list<ValidationProblem> $problems
      */
     private static function requiredString(array $values, string $key, array &$problems): string
     {
@@ -187,14 +195,20 @@ final readonly class ClientConfig
             return trim($value);
         }
 
-        $problems[] = sprintf('%s.%s is required and must be a non-empty string.', self::SECTION_PATH, $key);
+        $problems[] = new ValidationProblem(
+            self::SECTION_PATH . '.' . $key,
+            'missing_field',
+            sprintf('is required and must be a non-empty string.'),
+            'non-empty string',
+            $value,
+        );
 
         return '';
     }
 
     /**
      * @param array<array-key, mixed> $values
-     * @param list<string>            $problems
+     * @param list<ValidationProblem> $problems
      */
     private static function protocolVersion(array $values, array &$problems): string
     {
@@ -205,7 +219,13 @@ final readonly class ClientConfig
         }
 
         if (! is_string($value) || trim($value) === '') {
-            $problems[] = self::SECTION_PATH . '.protocol_version must be a non-empty string.';
+            $problems[] = new ValidationProblem(
+                self::SECTION_PATH . '.protocol_version',
+                'invalid_type',
+                'must be a non-empty string.',
+                'non-empty string',
+                $value,
+            );
 
             return A2aProtocol::VERSION;
         }
@@ -213,11 +233,12 @@ final readonly class ClientConfig
         $normalized = self::majorMinor(trim($value));
 
         if ($normalized !== A2aProtocol::VERSION) {
-            $problems[] = sprintf(
-                '%s.protocol_version "%s" is not supported; this client speaks A2A %s.',
-                self::SECTION_PATH,
-                trim($value),
+            $problems[] = new ValidationProblem(
+                self::SECTION_PATH . '.protocol_version',
+                'invalid_value',
+                sprintf('is not supported; this client speaks A2A %s.', A2aProtocol::VERSION),
                 A2aProtocol::VERSION,
+                trim($value),
             );
 
             return A2aProtocol::VERSION;
@@ -239,7 +260,7 @@ final readonly class ClientConfig
 
     /**
      * @param array<array-key, mixed> $values
-     * @param list<string>            $problems
+     * @param list<ValidationProblem> $problems
      */
     private static function transportTimeout(array $values, array &$problems): float
     {
@@ -253,14 +274,20 @@ final readonly class ClientConfig
             return (float) $value;
         }
 
-        $problems[] = self::SECTION_PATH . '.transport_timeout_seconds must be a finite number greater than zero.';
+        $problems[] = new ValidationProblem(
+            self::SECTION_PATH . '.transport_timeout_seconds',
+            'invalid_value',
+            'must be a finite number greater than zero.',
+            'finite number > 0',
+            $value,
+        );
 
         return self::DEFAULT_TRANSPORT_TIMEOUT_SECONDS;
     }
 
     /**
      * @param array<array-key, mixed> $values
-     * @param list<string>            $problems
+     * @param list<ValidationProblem> $problems
      */
     private static function overallTimeout(array $values, array &$problems): ?float
     {
@@ -274,14 +301,20 @@ final readonly class ClientConfig
             return (float) $value;
         }
 
-        $problems[] = self::SECTION_PATH . '.overall_timeout_seconds must be a finite number greater than zero.';
+        $problems[] = new ValidationProblem(
+            self::SECTION_PATH . '.overall_timeout_seconds',
+            'invalid_value',
+            'must be a finite number greater than zero.',
+            'finite number > 0',
+            $value,
+        );
 
         return self::DEFAULT_OVERALL_TIMEOUT_SECONDS;
     }
 
     /**
      * @param array<array-key, mixed> $values
-     * @param list<string>            $problems
+     * @param list<ValidationProblem> $problems
      */
     private static function normalizeDiscoveryPath(array $values, array &$problems): string
     {
@@ -292,7 +325,13 @@ final readonly class ClientConfig
         }
 
         if (! is_string($value)) {
-            $problems[] = self::SECTION_PATH . '.discovery_path must be a string path.';
+            $problems[] = new ValidationProblem(
+                self::SECTION_PATH . '.discovery_path',
+                'invalid_type',
+                'must be a string path.',
+                'string path',
+                $value,
+            );
 
             return A2aProtocol::AGENT_CARD_PATH;
         }
@@ -300,13 +339,25 @@ final readonly class ClientConfig
         $normalized = (string) preg_replace('#/+#', '/', trim($value));
 
         if ($normalized === '/' || $normalized === '') {
-            $problems[] = self::SECTION_PATH . '.discovery_path must name a concrete path, not the root.';
+            $problems[] = new ValidationProblem(
+                self::SECTION_PATH . '.discovery_path',
+                'invalid_path',
+                'must name a concrete path, not the root.',
+                'non-root absolute path',
+                $normalized,
+            );
 
             return A2aProtocol::AGENT_CARD_PATH;
         }
 
         if (! str_starts_with($normalized, '/')) {
-            $problems[] = self::SECTION_PATH . '.discovery_path must be an absolute path starting with "/".';
+            $problems[] = new ValidationProblem(
+                self::SECTION_PATH . '.discovery_path',
+                'invalid_path',
+                'must be an absolute path starting with "/".',
+                'absolute path starting with "/"',
+                $normalized,
+            );
 
             return A2aProtocol::AGENT_CARD_PATH;
         }
@@ -316,7 +367,7 @@ final readonly class ClientConfig
 
     /**
      * @param array<array-key, mixed> $values
-     * @param list<string>            $problems
+     * @param list<ValidationProblem> $problems
      */
     private static function optionalCardUrl(array $values, array &$problems): ?string
     {
@@ -327,7 +378,13 @@ final readonly class ClientConfig
         }
 
         if (! is_string($value) || ! self::isValidHttpUrl(trim($value))) {
-            $problems[] = self::SECTION_PATH . '.agent_card_url must be a valid http(s) URL.';
+            $problems[] = new ValidationProblem(
+                self::SECTION_PATH . '.agent_card_url',
+                'invalid_url',
+                'must be a valid http(s) URL.',
+                'valid http(s) URL',
+                $value,
+            );
 
             return null;
         }
@@ -337,7 +394,9 @@ final readonly class ClientConfig
 
     /**
      * @param array<array-key, mixed> $values
-     * @param list<string>            $problems
+     * @param string                  $key
+     * @param int                     $default
+     * @param list<ValidationProblem> $problems
      */
     private static function optionalPositiveInt(array $values, string $key, int $default, array &$problems): int
     {
@@ -348,7 +407,13 @@ final readonly class ClientConfig
         $parsed = self::positiveInt($values[$key]);
 
         if ($parsed === null) {
-            $problems[] = sprintf('%s.%s must be a positive integer.', self::SECTION_PATH, $key);
+            $problems[] = new ValidationProblem(
+                self::SECTION_PATH . '.' . $key,
+                'invalid_type',
+                'must be a positive integer.',
+                'positive integer',
+                $values[$key],
+            );
 
             return $default;
         }

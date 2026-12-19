@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace A2aForge\Mezzio;
 
-use RuntimeException;
-
-use function implode;
+use A2aForge\Core\ValidationException;
 
 /**
  * Raised when the A2A server configuration is missing required values or
@@ -15,16 +13,14 @@ use function implode;
  * so an operator can fix the whole configuration in one pass instead of
  * one error at a time.
  */
-final class InvalidServerConfigException extends RuntimeException
+final class InvalidServerConfigException extends ValidationException
 {
     /**
-     * @param list<string> $problems
+     * @param list<\A2aForge\Core\ValidationProblem> $problems
      */
     public function __construct(
-        public readonly array $problems,
+        array $problems,
     ) {
-        parent::__construct(
-            'Invalid A2A server configuration: ' . implode('; ', $problems) . '.',
-        );
+        parent::__construct($problems);
     }
 }

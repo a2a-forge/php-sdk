@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace A2aForge\Mezzio;
 
 use A2aForge\Core\A2aProtocol;
+use A2aForge\Core\ValidationProblem;
 use InvalidArgumentException;
 use Psr\Container\ContainerInterface;
 
@@ -122,6 +123,7 @@ final readonly class ServerConfig
      */
     public static function fromArray(array $config): self
     {
+        /** @var list<ValidationProblem> $problems */
         $problems = [];
         $a2a      = array_key_exists(self::SECTION_KEY, $config) ? self::section($config) : $config;
 
@@ -129,7 +131,13 @@ final readonly class ServerConfig
         $baseUrl = self::requiredString($a2a, 'base_url', self::SECTION_PATH, $problems);
 
         if ($baseUrl !== '' && ! self::isValidHttpUrl($baseUrl)) {
-            $problems[] = self::SECTION_PATH . '.base_url must be a valid http(s) URL.';
+            $problems[] = new ValidationProblem(
+                self::SECTION_PATH . '.base_url',
+                'invalid_url',
+                'must be a valid http(s) URL without credentials, query string, or fragment.',
+                'valid http(s) URL',
+                $baseUrl,
+            );
         }
 
         $basePath = self::normalizePath(
@@ -207,12 +215,15 @@ final readonly class ServerConfig
         // worker mid-run (duplicate execution); expiry must only signal
         // death.
         if ($workerLeaseSeconds <= $executionTimeout) {
-            $problems[] = sprintf(
-                '%s.worker_lease_seconds (%d) must exceed the execution timeout (%ds); '
-                . 'a shorter lease lets another worker claim a task that is still running.',
-                self::SECTION_PATH,
+            $problems[] = new ValidationProblem(
+                self::SECTION_PATH . '.worker_lease_seconds',
+                'cross_field_constraint',
+                sprintf(
+                    'must exceed the execution timeout (%ds); a shorter lease lets another worker claim a task that is still running.',
+                    $executionTimeout,
+                ),
+                'integer > ' . $executionTimeout,
                 $workerLeaseSeconds,
-                $executionTimeout,
             );
         }
 
@@ -298,7 +309,7 @@ final readonly class ServerConfig
 
     /**
      * @param array<array-key, mixed> $values
-     * @param list<string>            $problems
+     * @param list<ValidationProblem> $problems
      */
     private static function requiredString(array $values, string $key, string $path, array &$problems): string
     {
@@ -308,14 +319,20 @@ final readonly class ServerConfig
             return trim($value);
         }
 
-        $problems[] = sprintf('%s.%s is required and must be a non-empty string.', $path, $key);
+        $problems[] = new ValidationProblem(
+            $path . '.' . $key,
+            'missing_field',
+            'is required and must be a non-empty string.',
+            'non-empty string',
+            $value,
+        );
 
         return '';
     }
 
     /**
      * @param array<array-key, mixed> $values
-     * @param list<string>            $problems
+     * @param list<ValidationProblem> $problems
      */
     private static function optionalPositiveInt(
         array $values,
@@ -331,7 +348,13 @@ final readonly class ServerConfig
         $parsed = self::positiveInt($values[$key]);
 
         if ($parsed === null) {
-            $problems[] = sprintf('%s.%s must be a positive integer.', $path, $key);
+            $problems[] = new ValidationProblem(
+                $path . '.' . $key,
+                'invalid_type',
+                'must be a positive integer.',
+                'positive integer',
+                $values[$key],
+            );
 
             return $default;
         }
@@ -356,7 +379,7 @@ final readonly class ServerConfig
 
     /**
      * @param array<array-key, mixed> $values
-     * @param list<string>            $problems
+     * @param list<ValidationProblem> $problems
      */
     private static function optionalNonNegativeInt(
         array $values,
@@ -372,7 +395,13 @@ final readonly class ServerConfig
         $parsed = self::nonNegativeInt($values[$key]);
 
         if ($parsed === null) {
-            $problems[] = sprintf('%s.%s must be a non-negative integer.', $path, $key);
+            $problems[] = new ValidationProblem(
+                $path . '.' . $key,
+                'invalid_type',
+                'must be a non-negative integer.',
+                'non-negative integer',
+                $values[$key],
+            );
 
             return $default;
         }
@@ -401,7 +430,7 @@ final readonly class ServerConfig
      * name a concrete path.
      *
      * @param array<array-key, mixed> $values
-     * @param list<string>            $problems
+     * @param list<ValidationProblem> $problems
      */
     private static function normalizePath(
         array $values,
@@ -418,7 +447,13 @@ final readonly class ServerConfig
         }
 
         if (! is_string($value)) {
-            $problems[] = sprintf('%s.%s must be a string path.', $path, $key);
+            $problems[] = new ValidationProblem(
+                $path . '.' . $key,
+                'invalid_type',
+                'must be a string path.',
+                'string path',
+                $value,
+            );
 
             return $default;
         }
@@ -430,13 +465,25 @@ final readonly class ServerConfig
                 return '';
             }
 
-            $problems[] = sprintf('%s.%s must name a concrete path, not the root.', $path, $key);
+            $problems[] = new ValidationProblem(
+                $path . '.' . $key,
+                'invalid_path',
+                'must name a concrete path, not the root.',
+                'non-root absolute path',
+                $normalized,
+            );
 
             return $default;
         }
 
         if (! str_starts_with($normalized, '/')) {
-            $problems[] = sprintf('%s.%s must be an absolute path starting with "/".', $path, $key);
+            $problems[] = new ValidationProblem(
+                $path . '.' . $key,
+                'invalid_path',
+                'must be an absolute path starting with "/".',
+                'absolute path starting with "/"',
+                $normalized,
+            );
 
             return $default;
         }
@@ -484,6 +531,7 @@ final readonly class ServerConfig
         }
 
         return preg_match('/^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$/', $host) === 1
-            && ! str_contains($host, '..');
+            && ! str_contains($host, '..')
+            && ! str_ends_with($host, '.');
     }
 }

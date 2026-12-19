@@ -39,7 +39,7 @@
     "repositories": [
         {
             "type": "path",
-            "url": "../..",
+            "url": "../../packages/core",
             "options": {
                 "symlink": true,
                 "versions": {"a2a-forge/core": "1.0.0"}

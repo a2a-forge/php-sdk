@@ -68,8 +68,19 @@ final class ServerConfigTest extends TestCase
             self::fail('Expected InvalidServerConfigException.');
         } catch (InvalidServerConfigException $e) {
             self::assertSame(2, count($e->problems));
-            self::assertStringContainsString('agent_id is required', $e->getMessage());
-            self::assertStringContainsString('base_url is required', $e->getMessage());
+
+            $fields = array_map(
+                static fn (\A2aForge\Core\ValidationProblem $p): string => $p->field,
+                $e->problems,
+            );
+            self::assertContains('a2a-forge.agent_id', $fields);
+            self::assertContains('a2a-forge.base_url', $fields);
+
+            $codes = array_map(
+                static fn (\A2aForge\Core\ValidationProblem $p): string => $p->code,
+                $e->problems,
+            );
+            self::assertContains('missing_field', $codes);
         }
     }
 
@@ -92,10 +103,13 @@ final class ServerConfigTest extends TestCase
     #[DataProvider('invalidBaseUrlProvider')]
     public function invalidBaseUrlsAreRejected(string $baseUrl): void
     {
-        $this->expectException(InvalidServerConfigException::class);
-        $this->expectExceptionMessage('base_url must be a valid http(s) URL');
-
-        ServerConfig::fromArray(self::section(['base_url' => $baseUrl]));
+        try {
+            ServerConfig::fromArray(self::section(['base_url' => $baseUrl]));
+            self::fail('Expected InvalidServerConfigException.');
+        } catch (InvalidServerConfigException $e) {
+            self::assertSame('a2a-forge.base_url', $e->problems[0]->field);
+            self::assertSame('invalid_url', $e->problems[0]->code);
+        }
     }
 
     /**
@@ -122,13 +136,22 @@ final class ServerConfigTest extends TestCase
     #[Test]
     public function workerLeaseAtOrBelowExecutionTimeoutIsLoud(): void
     {
-        $this->expectException(InvalidServerConfigException::class);
-        $this->expectExceptionMessage('must exceed the execution timeout');
-
-        ServerConfig::fromArray(self::section([
-            'execution_timeout_seconds' => 300,
-            'worker_lease_seconds'      => 300,
-        ]));
+        try {
+            ServerConfig::fromArray(self::section([
+                'execution_timeout_seconds' => 300,
+                'worker_lease_seconds'      => 300,
+            ]));
+            self::fail('Expected InvalidServerConfigException.');
+        } catch (InvalidServerConfigException $e) {
+            self::assertSame(
+                'a2a-forge.worker_lease_seconds',
+                $e->problems[0]->field,
+            );
+            self::assertSame(
+                'cross_field_constraint',
+                $e->problems[0]->code,
+            );
+        }
     }
 
     #[Test]
@@ -142,10 +165,16 @@ final class ServerConfigTest extends TestCase
     #[Test]
     public function nonPositiveIntegersAreRejected(): void
     {
-        $this->expectException(InvalidServerConfigException::class);
-        $this->expectExceptionMessage('lease_seconds must be a positive integer');
-
-        ServerConfig::fromArray(self::section(['lease_seconds' => 0]));
+        try {
+            ServerConfig::fromArray(self::section(['lease_seconds' => 0]));
+            self::fail('Expected InvalidServerConfigException.');
+        } catch (InvalidServerConfigException $e) {
+            self::assertSame(
+                'a2a-forge.lease_seconds',
+                $e->problems[0]->field,
+            );
+            self::assertSame('invalid_type', $e->problems[0]->code);
+        }
     }
 
     #[Test]
@@ -180,19 +209,31 @@ final class ServerConfigTest extends TestCase
     #[Test]
     public function rootDiscoveryPathIsRejected(): void
     {
-        $this->expectException(InvalidServerConfigException::class);
-        $this->expectExceptionMessage('discovery_path must name a concrete path');
-
-        ServerConfig::fromArray(self::section(['discovery_path' => '/']));
+        try {
+            ServerConfig::fromArray(self::section(['discovery_path' => '/']));
+            self::fail('Expected InvalidServerConfigException.');
+        } catch (InvalidServerConfigException $e) {
+            self::assertSame(
+                'a2a-forge.discovery_path',
+                $e->problems[0]->field,
+            );
+            self::assertSame('invalid_path', $e->problems[0]->code);
+        }
     }
 
     #[Test]
     public function relativePathsAreRejected(): void
     {
-        $this->expectException(InvalidServerConfigException::class);
-        $this->expectExceptionMessage('base_path must be an absolute path');
-
-        ServerConfig::fromArray(self::section(['base_path' => 'a2a']));
+        try {
+            ServerConfig::fromArray(self::section(['base_path' => 'a2a']));
+            self::fail('Expected InvalidServerConfigException.');
+        } catch (InvalidServerConfigException $e) {
+            self::assertSame(
+                'a2a-forge.base_path',
+                $e->problems[0]->field,
+            );
+            self::assertSame('invalid_path', $e->problems[0]->code);
+        }
     }
 
     #[Test]
