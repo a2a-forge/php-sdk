@@ -23,11 +23,11 @@ use function sprintf;
  * The durable state of one unit of delegated work (E2 §3 grouped native record).
  *
  * Protocol view: taskId/contextId/input/state/text/error/artifacts/messageId.
- * Lease/work group (Mona persistence mechanics, never protocol-serialized):
+ * Lease/work group (persistence mechanics, never protocol-serialized):
  * agentId/workerId/leaseExpiresAt/attempts/cancelRequestedAt/completedAt/model.
  * `history`/`metadata` are retained passthroughs. State is the native
  * {@see A2aTaskState}; transitions are enforced against the §2 matrix.
- * Kernel conversions (AgentResult/AgentTask) live in the Mona adapter layer.
+ * Kernel conversions live in host adapter layers.
  *
  * Timestamps are ISO 8601 strings rather than DateTimeImmutable so a record can
  * round-trip through JSON and a database row without a serialisation format.

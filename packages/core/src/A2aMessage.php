@@ -99,7 +99,7 @@ final readonly class A2aMessage
 
     /**
      * Text of the first text part, or '' when the message carries none.
-     * Convenience for Mona adapters; never the canonical representation.
+     * Convenience method; never the canonical representation.
      */
     public function plainText(): string
     {

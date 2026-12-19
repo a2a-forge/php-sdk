@@ -11,7 +11,7 @@ namespace A2aForge\Core;
  * cancel/purge, transactional claiming, at-least-once worker semantics) but
  * speaks native types on the way in: {@see ExecutionResult} and
  * {@see A2aTaskState}, and returns the grouped native {@see TaskRecord}.
- * It does not extend any Mona kernel store contract.
+ * It does not extend any host-specific store contract.
  */
 interface TaskStoreInterface
 {

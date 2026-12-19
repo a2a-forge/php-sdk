@@ -79,7 +79,7 @@ final class CoreDependencyBoundaryTest extends TestCase
     {
         $files = self::srcFiles();
 
-        self::assertNotEmpty($files, 'src/ must contain the extracted CORE files');
+        self::assertNotEmpty($files, 'packages/core/src/ must contain the extracted CORE files');
 
         foreach ($files as $file) {
             $violations = [];
@@ -138,12 +138,13 @@ final class CoreDependencyBoundaryTest extends TestCase
         $devRequire = array_keys($composer['require-dev'] ?? []);
         sort($devRequire);
 
-        // Dev tooling only: test runner + coding-standard checker. Any new
-        // dev dependency must be allowlisted here deliberately.
+        // Dev tooling only: test runner + coding-standard checker +
+        // static analyzer. Any new dev dependency must be allowlisted here
+        // deliberately.
         foreach ($devRequire as $package) {
             self::assertContains(
                 $package,
-                ['phpunit/phpunit', 'squizlabs/php_codesniffer'],
+                ['phpunit/phpunit', 'squizlabs/php_codesniffer', 'vimeo/psalm'],
                 'CORE dev requirements must stay test tooling only',
             );
         }

@@ -11,7 +11,7 @@ use function sprintf;
 /**
  * CORE domain exception for a state transition the §2 matrix forbids.
  * Thrown by {@see A2aTaskState::assertCanTransitionTo()} and the retyped
- * {@see TaskRecord}; never a Mona kernel exception (closes audit F-12).
+ * {@see TaskRecord}; never a host kernel exception.
  */
 final class InvalidStateTransitionException extends DomainException
 {

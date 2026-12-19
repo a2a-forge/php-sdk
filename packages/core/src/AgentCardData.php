@@ -9,7 +9,7 @@ use function array_map;
 /**
  * Protocol-native Agent Card data (E1, D9).
  *
- * Spec fields only. Host-specific enrichment (e.g. Mona capability data)
+ * Spec fields only. Host-specific enrichment (e.g. capability data)
  * stays in adapters and must not leak into this model through undocumented
  * extension shapes.
  */

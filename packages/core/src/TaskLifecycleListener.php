@@ -9,7 +9,7 @@ use A2aForge\Core\TaskRecord;
 /**
  * Host lifecycle observer for the native execution service (E1, D7).
  *
- * The Mona internal-task mirror subscribes here; CORE itself knows nothing
+ * A host internal-task mirror subscribes here; CORE itself knows nothing
  * about internal task aggregates.
  */
 interface TaskLifecycleListener

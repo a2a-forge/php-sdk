@@ -11,9 +11,9 @@ use function in_array;
 use function sprintf;
 
 /**
- * A2A task states (spec 4.1.3). Pure protocol vocabulary — no Mona kernel
- * types. The native->kernel mapping lives in the Mona adapter layer
- * (KernelStateMapper); REJECTED and AUTH_REQUIRED exist only here.
+ * A2A task states (spec 4.1.3). Pure protocol vocabulary — no host kernel
+ * types. The native->host mapping lives in host adapter layers;
+ * REJECTED and AUTH_REQUIRED exist only here.
  */
 enum A2aTaskState: string
 {
@@ -29,7 +29,7 @@ enum A2aTaskState: string
 
     /**
      * Terminal states per spec 4.1.3. A2A additionally defines REJECTED as
-     * terminal, which the Mona runtime never produces.
+     * terminal, which some host runtimes never produce.
      *
      * @return list<string>
      */
