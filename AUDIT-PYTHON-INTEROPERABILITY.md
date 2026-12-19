@@ -3,14 +3,14 @@
 **Phase 18 Part 5.3** — Canonical A2A v1.0 JSON-RPC error serialization
 **Status:** Complete — Forge emits canonical A2A v1.0 JSON-RPC errors on the wire
 **Python SDK:** `github.com/a2aproject/a2a-python`, v1.4.1 (`a2a-sdk` on PyPI, Apache-2.0, Google LLC)
-**A2A Forge:** `/Users/angelobono/Projekte/mona/a2a-forge/` (branch `main`, commit `ef2e518`)
+**A2A Forge:** `/Users/angelobono/Projekte/mona/a2a-forge/` (branch `main`, commit `547b8b5`)
 **Test location:** `integration/python-sdk/`
 
 ---
 
 ## 1. Confirmed Root Causes
 
-Three confirmed protocol compatibility defects were identified and fixed:
+Four confirmed protocol compatibility defects were identified and fixed:
 
 ### Defect 1: Forge wraps GetTask/CancelTask results incorrectly
 
@@ -36,11 +36,11 @@ The Python SDK serializes `error.data` as a direct list of `ErrorInfo` objects:
 error.data = [ { '@type': ..., 'reason': 'TASK_NOT_CANCELABLE', ... } ]
 ```
 
-**Protocol requirement (A2A v1.0):** `error.data` may contain structured detail objects. Clients must handle the format gracefully regardless of whether details are wrapped or a direct list.
+**Protocol requirement (A2A v1.0, spec 9.5):** JSON-RPC `error.data` is a canonical array of ProtoJSON Any detail objects. A `google.rpc.ErrorInfo` detail carries `@type`, `reason`, `domain`, and optional `metadata`. The nested `details`-wrapped form is a Forge-specific legacy representation retained solely for backward compatibility; it is not the canonical JSON-RPC format.
 
-**Fix:** `packages/client/src/JsonRpcA2aClient.php` — rewrote `remoteErrorReason()` to handle both formats:
-- Format A (Forge): `error.data.details[0].reason`
-- Format B (Python SDK): `error.data[0].reason`
+**Fix:** `packages/client/src/JsonRpcA2aClient.php` — rewrote `remoteErrorReason()` so that:
+- Canonical format: `error.data` is a list of detail objects; only entries whose `@type` matches `ERROR_INFO_TYPE` are accepted as `google.rpc.ErrorInfo`.
+- Legacy Forge format: `error.data.details[0].reason` is still parsed, but documented as backward compatibility only.
 
 ### Defect 3: Python tests used raw HTTP instead of SDK calls
 
@@ -48,7 +48,7 @@ error.data = [ { '@type': ..., 'reason': 'TASK_NOT_CANCELABLE', ... } ]
 
 **Fix:** After fixing Defect 1, replaced raw `httpx` JSON-RPC calls in `forge_as_server.py` with genuine SDK calls: `client.get_task(ParseDict(...))` and `client.cancel_task(ParseDict(...))`.
 
-### Defect 5: Forge server embeds REST google.rpc.Status in JSON-RPC error.data
+### Defect 4: Forge server embeds REST google.rpc.Status in JSON-RPC error.data
 
 **Root cause:** `ErrorResponseFactory::toJsonRpcError()` assigned `$this->toStatusBody($error)['error']` (the full REST `google.rpc.Status` object with `code`, `status`, `message`, `details`) as JSON-RPC `error.data`. Per A2A v1.0 spec 9.5, JSON-RPC `error.data` must be an array of ProtoJSON Any detail objects — not a REST status wrapper.
 
