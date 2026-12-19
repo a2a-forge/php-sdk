@@ -139,6 +139,10 @@ final readonly class TaskRecord
     private const UNSET = "\0a2a/unset\0";
 
     /**
+     * @psalm-suppress ArgumentTypeCoercion $this->artifacts is array, but the
+     * promoted constructor parameter documents it as list<array<string, mixed>>.
+     * Psalm does not always pick up @var on promoted parameters for property
+     * access. Runtime types are consistent.
      * @param array<string, mixed>|null $metadata
      * @param list<array{type: string, data: array<string, mixed>|object, at: string}>|null $history
      */
