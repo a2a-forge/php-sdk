@@ -1,0 +1,43 @@
+{#-
+  Zensical main template override — adds Open Graph and JSON-LD structured data.
+  Extends the theme's base template and injects head metadata via the extrahead block.
+-#}
+{% extends "base.html" %}
+
+{% block extrahead %}
+    {{ super() }}
+    <meta property="og:title" content="{{ page.title | default(config.site_name) | striptags }}">
+    <meta property="og:description" content="{{ config.site_description }}">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="{{ page.canonical_url | default(config.site_url) }}">
+    <meta property="og:site_name" content="{{ config.site_name }}">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="{{ page.title | default(config.site_name) | striptags }}">
+    <meta name="twitter:description" content="{{ config.site_description }}">
+    <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "SoftwareApplication",
+            "name": "A2A Forge Documentation",
+            "description": "Framework-independent PHP SDK for Google's Agent2Agent (A2A) protocol — modular Composer packages for A2A client, bounded HTTP transport, SQLite task storage, and Mezzio server integration.",
+            "url": "{{ config.site_url }}",
+            "applicationCategory": "DeveloperApplication",
+            "operatingSystem": "Cross-platform (PHP)",
+            "programmingLanguage": "PHP",
+            "license": "https://github.com/a2a-forge/php-sdk/blob/main/LICENSE",
+            "offers": {
+                "@type": "Offer",
+                "price": "0"
+            },
+            "author": {
+                "@type": "Organization",
+                "name": "A2A Forge"
+            },
+            "sameAs": [
+                "https://github.com/a2a-forge/php-sdk",
+                "https://a2a-forge.github.io/",
+                "https://packagist.org/packages/a2a-forge/core"
+            ]
+        }
+    </script>
+{% endblock %}

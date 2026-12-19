@@ -1,0 +1,37 @@
+# A2A Forge Documentation
+
+A modular, framework-independent PHP SDK for Google's Agent2Agent (A2A) protocol.
+
+## Purpose
+
+A2A Forge enables PHP applications to participate in interoperable agent ecosystems by implementing A2A communication and execution infrastructure. It is a protocol SDK, not a complete agent framework.
+
+## Important distinction
+
+A2A Forge provides protocol communication and execution infrastructure — message framing, task lifecycle management, execution contracts, pluggable persistence, bounded HTTP transport, a JSON-RPC protocol client, and Mezzio server integration. It does not provide model intelligence and does not require a specific LLM provider. An application can implement agent execution using deterministic business logic, external services, LLM integrations, existing agent frameworks, or any other execution system.
+
+## Packages
+
+| Package | Description | Packagist |
+|---------|-------------|-----------|
+| a2a-forge/core | Protocol types, task lifecycle, execution contracts | https://packagist.org/packages/a2a-forge/core |
+| a2a-forge/client-http | Bounded PSR-18 HTTP transport | https://packagist.org/packages/a2a-forge/client-http |
+| a2a-forge/client | Native JSON-RPC A2A protocol client | https://packagist.org/packages/a2a-forge/client |
+| a2a-forge/storage-sqlite | Durable PDO-SQLite task store | https://packagist.org/packages/a2a-forge/storage-sqlite |
+| a2a-forge/mezzio | Mezzio/PSR-15 server integration | https://packagist.org/packages/a2a-forge/mezzio |
+
+## Installation
+
+```bash
+composer require a2a-forge/client:^1.0
+```
+
+Installing `a2a-forge/client` automatically brings in `a2a-forge/client-http` and `a2a-forge/core`. All five packages are registered on Packagist under the `a2a-forge/*` vendor namespace.
+
+## Resources
+
+- Organization homepage: https://a2a-forge.github.io/
+- SDK documentation: https://a2a-forge.github.io/php-sdk/
+- Canonical repository: https://github.com/a2a-forge/php-sdk
+- Issues: https://github.com/a2a-forge/php-sdk/issues
+- License: MIT
