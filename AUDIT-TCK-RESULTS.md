@@ -120,7 +120,24 @@ Machine-readable summary (`reports/compatibility.json`):
 - `may_compatibility`: **0.0%**
 - `per_transport`: jsonrpc passed=1, http_json passed=3 (errors field null — errors surfaced as pytest ERROR, not collector records)
 
-### 5.1 Tests that passed (4) — NOT conformance evidence
+**Reconciliation of the apparent transport-table vs. aggregate discrepancy:**
+
+The transport table's `per_transport` shows `passed=4` total (jsonrpc=1, http_json=3) with `failed=0`/`errors=null`/`skipped=null`, while the aggregate/pytest reports 4 failed and 252 errors. These are not contradictory — they reflect **what the collector recorded versus what pytest executed**:
+
+- `per_transport`/`per_requirement` in `compatibility.json` only record results when a test calls `record()`/`assert_and_record()`. The 252 tests that ERRORed at the `agent_card` fixture setup never reached `record()`, so they appear as `null` (not recorded) — **not** as zero. Likewise the 4 failed caching tests and 3 skipped tests were not recorded per-requirement.
+- The 4 passed tests (client-side constant validations) appear in `per_transport` but not in `per_requirement` (they are not requirement-mapped).
+
+So `null` in `per_transport` means "not recorded by the collector," not "zero failures." The authoritative counts are from `junitreport.xml` / pytest:
+
+| Metric | Count |
+|---|---:|
+| Collected tests | 263 |
+| Passed | 4 |
+| Failed | 4 |
+| Errors | 252 |
+| Skipped | 3 |
+
+All 252 errors and all 4 failures trace to the agent-card discovery `400`; **zero server-interacting protocol tests reached an A2A operation.**
 
 | Test | Transport | Why it passed |
 |---|---|---|
