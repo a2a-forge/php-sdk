@@ -267,52 +267,49 @@ If the specification remains ambiguous (it does — §3.6.2 literal vs. §8.2 ex
 
 ## 9. Minimal implementation or upstream correction plan
 
-### Forge production change (future phase)
+## 9. Implementation (Phase 20 — complete)
+
+### Forge production change
 
 **File:** `packages/mezzio/src/Handler/AgentCardHandler.php`
 
-**Smallest change:** In `handle()`, skip `VersionNegotiator::assertSupported()` for the discovery endpoint:
+**Change:** `handle()` now skips `VersionNegotiator::assertSupported()` when no `A2A-Version` is supplied (header or request parameter), serving discovery without negotiation. When a version IS explicitly supplied, it is still negotiated: `1.0` is served, anything else is rejected with `versionNotSupported()` (HTTP 400 / RPC -32009). Actual A2A protocol operations (`JsonRpcHandler`, `RestHandler`) keep enforcing negotiation unconditionally and are untouched.
 
-```php
-public function handle(ServerRequestInterface $request): ResponseInterface
-{
-    if (strtolower($request->getMethod()) !== 'get') {
-        return $this->error(405, 'Method not allowed.');
-    }
+`VersionNegotiator.php` itself was **not** modified — no Core version semantics changed.
 
-    try {
-        $this->versions->assertSupported($request);
-    } catch (A2aError $e) {
-        return $this->errorResponse($e);
-    }
-    ...
-```
+**Key behavior table (verified by regression tests + live server + TCK):**
 
-becomes (conceptually):
+| Request | Result |
+|---|---|
+| Agent Card discovery, no `A2A-Version` | HTTP 200 + card |
+| Agent Card discovery, `A2A-Version: 1.0` | HTTP 200 + card |
+| Agent Card discovery, `A2A-Version: 0.3` (unsupported) | HTTP 400 `VERSION_NOT_SUPPORTED` |
+| Protocol operation (message:send), no header | HTTP 400 / RPC -32009 (negotiation still enforced) |
+| Protocol operation, `A2A-Version: 1.0` | Existing behavior preserved |
+| Protocol operation, unsupported version | Existing rejection preserved |
 
-```php
-    // Discovery endpoint: exempt from version negotiation per spec §8.2
-    // (client fetches card before knowing which version to use).
-    $this->versions->assertSupported($request);
-```
+### Regression tests added
 
-replaced by a conditional that only negotiates when the request is **not** the well-known discovery GET. Exact implementation TBD in implementation phase.
-
-**Tests needed to protect the behavior:**
-- `GET /.well-known/agent-card.json` without `A2A-Version` → 200 + valid AgentCard (regression test for discovery).
-- `GET /.well-known/agent-card.json` with `A2A-Version: 0.3` → 200 (discovery accepts any version / none).
-- `POST /.well-known/agent-card.json` → 405 (method not allowed, unchanged).
-- Actual protocol operations without `A2A-Version: 1.0` → 400 (version negotiation still enforced on message:send, tasks/get, etc. — regression test that negotiation isn't fully removed).
+- `packages/mezzio/tests/Handler/AgentCardHandlerTest.php`:
+  - `discoversCardWithoutVersionHeader` — GET without header → 200 + valid card
+  - `rejectsUnsupportedVersionOnDiscovery` — GET with `0.3` → 400 `VERSION_NOT_SUPPORTED`
+- `packages/mezzio/tests/Handler/JsonRpcHandlerTest.php`:
+  - `versionlessProtocolRequestIsRejectedBeforeDispatch` — versionless message:send → RPC -32009, executor not run
+- `packages/mezzio/tests/Handler/RestHandlerTest.php`:
+  - `versionlessProtocolRequestIsRejected` — versionless message:send → HTTP 400 `VERSION_NOT_SUPPORTED`
 
 ### TCK change
 
-**None.** The official TCK fixture (`conftest.py`) correctly encodes the spec's discovery behavior. Keep it unmodified. After the Forge change, re-run:
+**None.** The official TCK fixture (`conftest.py`) correctly encodes the spec's discovery behavior and was kept completely unmodified.
 
-```bash
-run_tck.py --sut-host http://127.0.0.1:8098 --transport jsonrpc,http_json --media-type-spec-version 1.0.0
-```
+**TCK re-run (Phase 20):** `run_tck.py --sut-host http://127.0.0.1:8098 --transport jsonrpc,http_json --media-type-spec-version 1.0.0`
 
-and expect server-interacting tests to execute (previously 252 errors → should become passes/failures on actual protocol behavior).
+Result: **57 passed, 52 failed, 154 skipped, 0 errors, 0 blocked; overall compatibility 27.4%** (was 4 passed / 252 errors / 3.2% in Phase 19). All 252 discovery errors resolved — server-interacting protocol tests now execute. Remaining failures are documented in `AUDIT-TCK-RESULTS.md` §Part 6 and classified per the Phase 19 scheme (JSON-RPC error-code mapping, HTTP+JSON content type/data model, discovery caching headers, and a base-path mismatch where the TCK posts JSON-RPC to root while Forge serves it at `/a2a`). None of these remaining failures were fixed in this phase; they are recommended follow-up work.
+
+### TCK results preserved
+
+- `tck-results/` — Phase 20 machine-readable reports (`compatibility.json`, `junitreport.xml`, HTML reports)
+- `tck-results-phase19/` — Phase 19 results preserved as historical evidence
 
 ---
 
@@ -331,7 +328,10 @@ and expect server-interacting tests to execute (previously 252 errors → should
 |---|---|---|---|
 | 1 | Agent Card / Version Negotiation audit | `AUDIT-AGENT-CARD-VERSION-NEGOTIATION.md` | Complete (this document) |
 | 2 | Phase 19 results factual correction | `AUDIT-TCK-RESULTS.md` | Updated with reconciliation note (§6) |
-| 3 | Protocol matrix | `AUDIT-PROTOCOL-MATRIX.md` | Not updated (no conformance claimed) |
+| 3 | Phase 20 implementation + TCC results | `AUDIT-AGENT-CARD-VERSION-NEGOTIATION.md` (§9), `AUDIT-TCK-RESULTS.md` (Phase 20 section) | Complete |
+| 4 | Production change | `packages/mezzio/src/Handler/AgentCardHandler.php` | Implemented |
+| 5 | Regression tests | `packages/mezzio/tests/Handler/{AgentCardHandler,JsonRpcHandler,RestHandler}Test.php` | Implemented |
+| 6 | Protocol matrix | `AUDIT-PROTOCOL-MATRIX.md` | Updated with Phase 20 TCK verification note |
 
 ---
 

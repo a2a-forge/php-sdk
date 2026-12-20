@@ -57,6 +57,44 @@ final class AgentCardHandlerTest extends TestCase
     }
 
     #[Test]
+    public function discoversCardWithoutVersionHeader(): void
+    {
+        // Spec 8.2: discovery precedes protocol interaction; a client may not
+        // yet know which A2A-Version to send, so discovery without a version is
+        // served without version negotiation.
+        $request = Requests::rest('GET', A2aProtocol::AGENT_CARD_PATH)
+            ->withoutHeader(A2aProtocol::HEADER_VERSION);
+
+        self::assertFalse($request->hasHeader(A2aProtocol::HEADER_VERSION));
+
+        $response = $this->handler()->handle($request);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('application/a2a+json', $response->getHeaderLine('Content-Type'));
+        self::assertSame('1.0', $response->getHeaderLine(A2aProtocol::HEADER_VERSION));
+
+        $body = Requests::body($response);
+        self::assertSame('Test Agent', $body['name']);
+        self::assertArrayHasKey('supportedInterfaces', $body);
+    }
+
+    #[Test]
+    public function rejectsUnsupportedVersionOnDiscovery(): void
+    {
+        // Discovery does not require a version, but an explicitly supplied
+        // unsupported version is still rejected per spec 3.6.2.
+        $response = $this->handler()->handle(
+            Requests::rest('GET', A2aProtocol::AGENT_CARD_PATH, '', A2aProtocol::MEDIA_TYPE, '0.3'),
+        );
+
+        self::assertSame(400, $response->getStatusCode());
+        self::assertSame('application/a2a+json', $response->getHeaderLine('Content-Type'));
+
+        $body = Requests::body($response);
+        self::assertSame('VERSION_NOT_SUPPORTED', $body['error']['details'][0]['reason']);
+    }
+
+    #[Test]
     public function rejectsNonGetMethods(): void
     {
         $response = $this->handler()->handle(Requests::rest('POST', A2aProtocol::AGENT_CARD_PATH));

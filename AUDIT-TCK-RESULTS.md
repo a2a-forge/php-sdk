@@ -276,7 +276,113 @@ Every prediction in the investigation document is **unverified — blocked at ag
 
 ---
 
-## 11. Recommended next step
+## 11. Phase 20 — Agent card discovery fix and TCC re-run
+
+Phase 20 resolved the Phase 19 blocker by exempting Agent Card discovery from `A2A-Version` negotiation (see `AUDIT-AGENT-CARD-VERSION-NEGOTIATION.md` §9), then re-ran the **unmodified official TCK** (commit `5e6f37c`) against Forge.
+
+### 11.1 Revision pins
+
+| Artifact | Value |
+|---|---|
+| Forge commit | `b4ee0d4` (baseline) → Phase 20 commit (recorded in §Git) |
+| TCK commit | `5e6f37c2d38eb3d7684686243c34d365c83df49b` (v1.0.0), unmodified |
+| Forge working tree | Clean after commit |
+
+### 11.2 Production change (single file)
+
+`packages/mezzio/src/Handler/AgentCardHandler.php` — `handle()` now skips `VersionNegotiator::assertSupported()` when no `A2A-Version` header or request parameter is supplied, serving discovery without negotiation. When a version IS explicitly supplied, it is still negotiated (`1.0` served; anything else → HTTP 400 / RPC -32009 `VERSION_NOT_SUPPORTED`). `JsonRpcHandler` and `RestHandler` (actual protocol operations) keep enforcing negotiation unconditionally and were **not** modified. `VersionNegotiator.php` was **not** modified — no Core version semantics changed.
+
+### 11.3 Execution command
+
+```bash
+# Forge server (researcher agent) + worker already running on port 8098;
+# Python SDK server on port 8099.
+cd /tmp/kilo-a2a-tck
+PYTHONPATH=/tmp/kilo-a2a-tck /Users/angelobono/miniconda3/bin/python3 \
+  /tmp/kilo-a2a-tck/run_tck.py \
+  --sut-host http://127.0.0.1:8098 \
+  --transport jsonrpc,http_json \
+  --media-type-spec-version 1.0.0 \
+  -v
+```
+
+### 11.4 Phase 20 results (authoritative, from `junitreport.xml` / pytest)
+
+| Metric | Count |
+|---|---:|
+| Collected tests | 263 |
+| Passed | 57 |
+| Failed | 52 |
+| Errors | 0 |
+| Skipped | 154 |
+| Blocked | 0 |
+| Overall compatibility | 27.4% |
+| MUST compatibility | 28.0% |
+| SHOULD compatibility | 28.6% |
+| MAY compatibility | 0.0% |
+
+Per-transport (`compatibility.json`; `null` = not recorded by collector, not zero):
+
+| Transport | Passed | Failed | Skipped | Total |
+|---|---:|---:|---:|---:|
+| agent_card | 6 | 3 | 2 | 11 |
+| http_json | 40 | 24 | 14 | 78 |
+| jsonrpc | 11 | 34 | 16 | 61 |
+| grpc (out of scope) | 0 | 0 | 72 | 72 |
+
+### 11.5 Comparison with Phase 19
+
+| Metric | Phase 19 (blocked) | Phase 20 (after fix) |
+|---|---:|---:|
+| Collected | 263 | 263 |
+| Passed | 4 (client-side only) | 57 |
+| Failed | 4 | 52 |
+| Errors | 252 | 0 |
+| Skipped | 3 | 154 |
+| Blocked at discovery | 252 | 0 |
+| Overall compatibility | 3.2% | 27.4% |
+
+The discovery fix resolved all 252 Phase-19 errors. Server-interacting protocol tests now execute (57 pass, 52 fail on genuine protocol-behavior questions). The four Phase-19 "passed" client-side constant tests remain, but are not conformance evidence.
+
+### 11.6 Remaining failure classification (Part 6 scheme)
+
+The 52 failures fall into these root-cause categories:
+
+**PRODUCTION DEFECT** (Forge behavior differs from protocol/TCK):
+- JSON-RPC error-code mapping: Forge returns HTTP 400 plain errors instead of JSON-RPC codes in `-32001..-32099` (e.g. `TaskNotFoundError` → 400 instead of `-32001`; `JSONRPC-ERR-002`, `CORE-GET-002`, `CORE-CANCEL-003`, `CORE-MULTI-004`, `STREAM-SUB-004`, `CORE-CAP-001/003`, `CORE-SEND-003`).
+- JSON-RPC error response structure (`JSONRPC-ERR-001`, `JSONRPC-FMT-001`): error body carries extra `details`/`status` and lacks `jsonrpc`/`id`.
+- JSON-RPC content type (`JSONRPC-FMT-002`): Forge sends `application/a2a+json`; TCK expects `application/json`.
+- HTTP+JSON content type (`HTTP_JSON-SVC-001`, `HTTP_JSON-STATUS-001`): same content-type question.
+- HTTP+JSON data model (`DM-ART-001`, `DM-MSG-001`, `DM-TASK-001/002`, `DM-PART-001`, `DM-STATUS-001`, `DM-SERIAL-004`, `HTTP_JSON-FMT-001`): Forge REST responses include fields (`artifacts`, `contextId`, `id`, `status`) the TCK schema flags as additional properties; `message:send` over REST returns a Task where the TCK expects a Message.
+
+**VERSION/CONFIGURATION MISMATCH**:
+- "No A2A operation for POST /" (`CORE-SEND-001-jsonrpc`, `CORE-STREAM-*-jsonrpc`, `CORE-LIST-*-jsonrpc`, `CORE-EXECUTION-MODE-*-jsonrpc`, `CORE-MULTI-*-jsonrpc`): Forge serves JSON-RPC at `/a2a` (as advertised in its Agent Card, verified working by direct curl); the TCK's SDK client posts JSON-RPC to root `/`. A spec-compliant client reads the card's interface URL; the TCK client appears to use root. Configuration/base-path mismatch, not a Forge protocol violation.
+
+**TEST INFRASTRUCTURE / DOCUMENTATION GAP** (SHOULD-level discovery caching):
+- `CARD-CACHE-001` / `CARD-CACHE-002`: Agent Card response lacks `Cache-Control` / `ETag` headers (spec 8.6 SHOULD). Forge serves a valid card but without caching headers.
+
+**UNSUPPORTED FEATURE** (correctly skipped):
+- gRPC (72 tests skipped): Forge does not implement gRPC, excluded via `--transport`.
+- Push notifications / extended card / streaming: capability-gated skips where Forge declares the capability absent.
+
+None of these remaining failures were fixed in Phase 20 (scope was the discovery exception). They are recommended follow-up work.
+
+### 11.7 What is now TCK verified vs. unverified
+
+**TCK verified (actual server-interacting execution):**
+- Agent Card discovery succeeds without `A2A-Version` (6/11 agent_card tests pass; 3 fail only on caching SHOULD headers).
+- `version_not_supported_error` passes for both transports (version negotiation still enforced on operations).
+- 57 tests pass across JSON-RPC and HTTP+JSON, exercising real protocol operations against Forge.
+
+**NOT conformance evidence (explicitly excluded):**
+- The 4 client-side constant-validation tests (no server contact).
+- gRPC (out of scope, not implemented).
+
+**What remains unverified:** Full protocol conformance — 52 failures remain across error-code mapping, content type, data model, and base-path. Forge is **not** claimed A2A-conformant based on this phase.
+
+---
+
+## 12. Recommended next step
 
 Resolve the agent-card version-header blocker before attempting TCK execution again:
 
@@ -289,14 +395,16 @@ Only after step 3 can actual conformance evidence replace the current "blocked" 
 
 ---
 
-## 12. Deliverables
+## 13. Deliverables
 
 | # | Deliverable | Location |
 |---|---|---|
 | 1 | TCK conformance results (this document) | `AUDIT-TCK-RESULTS.md` |
 | 2 | Reproducible execution instructions | §4 of this document |
 | 3 | Machine-readable evidence | `tck-results/tck_run.log`, `tck-results/compatibility.json`, `tck-results/junitreport.xml` |
+| 4 | Phase 19 results (historical, preserved) | `tck-results-phase19/` |
 
 ---
 
 **End of report.**
+

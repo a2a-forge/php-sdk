@@ -97,6 +97,26 @@ final class RestHandlerTest extends TestCase
     }
 
     #[Test]
+    public function versionlessProtocolRequestIsRejected(): void
+    {
+        // Actual protocol operations keep enforcing strict version negotiation:
+        // a request without an A2A-Version is rejected.
+        $response = $this->handler()->handle(
+            Requests::rest(
+                'POST',
+                A2aProtocol::BASE_PATH . A2aProtocol::PATH_MESSAGE_SEND,
+                self::sendBody('hi'),
+            )->withoutHeader(A2aProtocol::HEADER_VERSION),
+        );
+
+        self::assertSame(400, $response->getStatusCode());
+        self::assertSame('application/a2a+json', $response->getHeaderLine('Content-Type'));
+
+        $body = Requests::body($response);
+        self::assertSame('VERSION_NOT_SUPPORTED', $body['error']['details'][0]['reason']);
+    }
+
+    #[Test]
     public function streamMessageEmitsProtocolOrderedSseFrames(): void
     {
         $response = $this->post(A2aProtocol::BASE_PATH . A2aProtocol::PATH_MESSAGE_STREAM, self::sendBody('hi'));

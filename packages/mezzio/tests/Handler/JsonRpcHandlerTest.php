@@ -401,6 +401,28 @@ final class JsonRpcHandlerTest extends TestCase
     }
 
     #[Test]
+    public function versionlessProtocolRequestIsRejectedBeforeDispatch(): void
+    {
+        // Actual protocol operations keep enforcing strict version negotiation:
+        // a request without an A2A-Version is rejected before the executor runs.
+        // JSON-RPC over HTTP carries the error in the body with HTTP 200
+        // (spec 9.5), consistent with unsupportedProtocolVersionIsRejectedBeforeDispatch.
+        $request = Requests::jsonRpc(Requests::json([
+            'jsonrpc' => '2.0',
+            'id'      => 1,
+            'method'  => 'SendMessage',
+        ]))->withoutHeader(A2aProtocol::HEADER_VERSION);
+
+        self::assertFalse($request->hasHeader(A2aProtocol::HEADER_VERSION));
+
+        $response = $this->handler()->handle($request);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(-32009, Requests::body($response)['error']['code']);
+        self::assertSame(0, $this->executor->runCount);
+    }
+
+    #[Test]
     public function missingMessageIsInvalidParams(): void
     {
         $response = $this->call('SendMessage', []);
