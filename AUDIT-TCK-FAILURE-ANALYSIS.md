@@ -540,3 +540,42 @@ No production code modified.
 
 **No TCK files modified. No production packages modified.**
 
+---
+
+## 15. Phase 23 — TCK Test Environment Stabilization
+
+**Status:** Complete — stable test environment established, two complete reproducible TCK runs achieved.
+
+**Root cause (verified):** The PHP built-in server (`php -S`) is single-process and handles requests synchronously. When an SSE streaming request arrives, `LazySseStream` (a generator-based PSR-7 stream) polls for task events using `usleep(100ms)` between iterations. When the streaming client disconnects (e.g., httpx read timeout), the subsequent `flush()` call in `router.php`'s body read loop causes the PHP process to terminate. Once the process dies, all subsequent TCK tests get `httpx.ConnectError: Connection refused`.
+
+**Correction (test infrastructure only, no production code):**
+
+1. `integration/two-agent/server/router.php`:
+   - Added `ignore_user_abort(true)` after `require` to prevent script termination when streaming clients disconnect
+   - Changed `flush()` to `@flush()` to suppress broken-pipe warnings
+   - Wrapped the body read loop in `try { ... } catch (\Throwable $e)` to gracefully handle streaming output errors
+
+2. `integration/two-agent/src/AgentFactory::serverConfig()`:
+   - Added `'stream_max_lifetime_seconds' => 10` to bound SSE stream lifetime, preventing indefinite polling when no worker processes the task
+
+**Standards compliance:** `stream_max_lifetime_seconds` is an existing `ServerConfig` option (defaults to 0 = unlimited). Setting it to 10 seconds is a test-harness configuration change, not a protocol change.
+
+**Results (two complete runs, identical):**
+
+| Metric | Run 1 | Run 2 |
+|---|---:|---:|
+| Collected | 263 | 263 |
+| Passed | 96 | 96 |
+| Failed | 30 | 30 |
+| Skipped | 137 | 137 |
+| Errors | 0 | 0 |
+| Duration | 101.11s | 101.63s |
+
+**All 30 remaining failures are Forge implementation defects** (Content-Type for HTTP+JSON, data model, caching headers, status mapping, artifact handling, error code mapping). Zero test-environment or TCK discrepancies remain. Zero server crashes.
+
+**Files changed (test infrastructure only):**
+- `integration/two-agent/server/router.php`
+- `integration/two-agent/src/AgentFactory.php`
+
+**No TCK files modified. No production packages modified.** Full analysis: `AUDIT-TCK-TEST-ENVIRONMENT.md`.
+

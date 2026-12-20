@@ -405,6 +405,7 @@ Only after step 3 can actual conformance evidence replace the current "blocked" 
 | 4 | Phase 19 results (historical, preserved) | `tck-results-phase19/` |
 | 5 | TCK failure analysis (Phase 21) | `AUDIT-TCK-FAILURE-ANALYSIS.md` |
 | 6 | TCK base-path revalidation (Phase 22) | `AUDIT-TCK-BASE-PATH-REVALIDATION.md` |
+| 7 | TCK test environment stabilization (Phase 23) | `AUDIT-TCK-TEST-ENVIRONMENT.md` |
 
 ---
 

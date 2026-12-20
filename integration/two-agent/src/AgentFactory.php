@@ -91,6 +91,7 @@ final class AgentFactory
             'lease_seconds' => 10,
             'worker_lease_seconds' => 40,
             'worker_idle_sleep_ms' => 100,
+            'stream_max_lifetime_seconds' => 10,
         ]);
     }
 

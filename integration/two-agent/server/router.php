@@ -21,6 +21,10 @@ use Laminas\Diactoros\StreamFactory;
 
 require __DIR__ . '/../vendor/autoload.php';
 
+// Prevent script termination when a streaming client disconnects early.
+// SSE streams are long-lived; clients may abort before the task completes.
+ignore_user_abort(true);
+
 $agent   = AgentFactory::env('A2A_HARNESS_AGENT');
 $baseUrl = 'http://127.0.0.1:' . ($_SERVER['SERVER_PORT'] ?? '0000');
 
@@ -69,15 +73,18 @@ foreach ($response->getHeaders() as $name => $values) {
     }
 }
 
-$body = $response->getBody();
-
-if ($body->isSeekable()) {
-    $body->rewind();
-}
-
-while (!$body->eof()) {
-    echo $body->read(8192);
-    flush();
+try {
+    $body = $response->getBody();
+    if ($body->isSeekable()) {
+        $body->rewind();
+    }
+    while (!$body->eof()) {
+        echo $body->read(8192);
+        @flush();
+    }
+} catch (\Throwable $e) {
+    // Client disconnected during streaming: end gracefully without
+    // killing the single-process built-in server.
 }
 
 return true;

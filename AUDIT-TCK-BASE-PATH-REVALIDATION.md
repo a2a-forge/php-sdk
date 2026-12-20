@@ -17,13 +17,13 @@
 
 ## 1. Baseline and Environment
 
-| Metric | Phase 20 | Phase 21 baseline | Phase 22 |
-|---|---:|---:|---:|
-| Passed | 57 | 57 | See §9 |
-| Failed | 52 | 52 | See §9 |
-| Skipped | 154 | 154 | See §9 |
-| Errors | 0 | 0 | See §9 |
-| Overall compatibility | 27.4% | 27.4% | See §9 |
+| Metric | Phase 20 | Phase 21 baseline | Phase 22 | Phase 23 |
+|---|---:|---:|---:|---:|
+| Passed | 57 | 57 | See §9 | 96 |
+| Failed | 52 | 52 | See §9 | 30 |
+| Skipped | 154 | 154 | See §9 | 137 |
+| Errors | 0 | 0 | 0 | 0 |
+| Overall compatibility | 27.4% | 27.4% | See §9 | 48.4% |
 
 **Forge base path:** `/a2a`
 **Forge agent card:** `supportedInterfaces` JSON-RPC + HTTP+JSON both at `http://127.0.0.1:8098/a2a`
