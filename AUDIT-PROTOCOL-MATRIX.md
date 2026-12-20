@@ -200,6 +200,7 @@ Handler coverage (referenced, not separately audited here): `JsonRpcHandler`, `R
 - **Conformant**: Patch versions ignored (only major.minor compared).
 - **Conformant**: Rejection of non-1.0 versions via `A2aError::versionNotSupported()` (-32009/400).
 - **Note**: `0.3` is the default when absent — immediately rejected since server implements 1.0 only.
+- **TCK verification**: Not verified. The official A2A v1.0 TCK (commit `5e6f37c`) was executed against Forge but **zero server-interacting protocol tests ran**: the TCK's `agent_card` fixture (`tests/compatibility/conftest.py:113`) fetches `/.well-known/agent-card.json` with no headers, while Forge's `AgentCardHandler` requires `A2A-Version: 1.0` per spec §3.6.1, returning `400`. All 252 server-interacting tests ERROR at this session-scoped fixture. See `AUDIT-TCK-RESULTS.md` for full results and evidence. Resolving this (exempt agent-card discovery from version negotiation, or accepting the TCK cannot run) is a deferred action.
 
 ---
 
