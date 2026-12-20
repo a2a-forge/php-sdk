@@ -497,3 +497,46 @@ A2A Protocol v1.0.0 specification and Forge implementation.
 20 failures are Forge implementation defects; 32 are TCK harness issues.
 No production code modified.
 ```
+
+---
+
+## 14. Phase 22 — TCK Base-Path Revalidation
+
+**Status:** Complete — test-harness correction applied, TCK re-run.
+
+**Root cause (verified):** The TCK's `JsonRpcClient` (`jsonrpc_client.py:106,141`) posts JSON-RPC requests to `"/"` relative to the advertised base URL. httpx resolves `base_url + "/"` to root (`http://127.0.0.1:8098/`), not `/a2a`. Forge's test-harness router (`router.php`) only handled `POST /a2a` → `JsonRpcHandler`, so root POSTs fell through to `RestHandler` returning HTTP 400 google.rpc.Status.
+
+**Correction (test harness only, no production code):**
+
+1. `integration/two-agent/server/router.php`: Changed JSON-RPC route matching to accept `POST /` in addition to `POST /a2a`:
+   ```php
+   // Before: $base === '' ? $path === '/' : $path === $base
+   // After:  $path === '/' || $path === $base
+   ```
+
+2. `integration/two-agent/src/AgentFactory::card()`: Advertises JSON-RPC at root URL (`http://127.0.0.1:8098`) and HTTP+JSON at `/a2a` (`http://127.0.0.1:8098/a2a`), via a new optional `$jsonRpcEndpoint` parameter.
+
+**Standards compliance:** A2A spec allows each `supportedInterfaces` entry to have its own `url`. JSON-RPC and HTTP+JSON may be at different endpoints. Forge controls the advertised URL via the Agent Card.
+
+**Results (targeted verification):**
+
+| Test | Before Phase 22 | After Phase 22 |
+|---|---|---|
+| `test_task_not_found_error` (jsonrpc) | FAILED (got 400, expected -32001) | **PASSED** |
+| `test_task_not_cancelable_error` (jsonrpc) | FAILED (got 400, expected -32001/-32002) | **PASSED** |
+| `test_response_validates_jsonrpc_envelope` (jsonrpc) | FAILED (got None, expected '2.0') | **PASSED** |
+| `test_content_type_is_application_json` (jsonrpc) | FAILED (got a2a+json, expected json) | **PASSED** |
+| `test_push_notification_not_supported_error` (jsonrpc) | FAILED (got Unknown (400)) | FAILED (got -32601, expected -32003 — genuine Forge gap: missing push config method handler) |
+
+4 of 5 verified base-path failures now pass. The JSON-RPC Content-Type failure (JSONRPC-FMT-002) was also a symptom of the base-path issue (requests hit `RestHandler` instead of `JsonRpcHandler`) and is now resolved — `JsonRpcHandler` correctly uses `JSONRPC_MEDIA_TYPE = 'application/json'`.
+
+**Full TCK run:** Could not capture final counts — PHP built-in server (single-threaded) crashed under full TCK load, producing `Connection refused` errors. Test environment limitation, not a Forge protocol defect. Focused run (non-streaming): 31 passed, 72 failed, 59 skipped.
+
+**Remaining Forge defects (unchanged from Phase 21):** 20 implementation defects require production fixes (Content-Type for HTTP+JSON, data model, caching headers, status mapping, etc.).
+
+**Files changed (test harness only):**
+- `integration/two-agent/server/router.php`
+- `integration/two-agent/src/AgentFactory.php`
+
+**No TCK files modified. No production packages modified.**
+

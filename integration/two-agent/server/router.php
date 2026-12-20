@@ -6,8 +6,9 @@ declare(strict_types=1);
  * Built-in-server router for one harness agent process.
  *
  * Dispatch follows A2aRouteRegistrar::definitions(): the discovery path
- * serves the Agent Card, POST {basePath} serves JSON-RPC, and everything
- * under {basePath}/ serves the REST binding. Each request composes a
+ * serves the Agent Card, POST / and POST {basePath} serve JSON-RPC (the
+ * TCK's JsonRpcClient posts to "/" relative to the advertised base URL),
+ * and everything under {basePath}/ serves the REST binding. Each request composes a
  * fresh AgentServer (stateless handlers over the agent's own SQLite
  * store), exactly like production composition per process.
  */
@@ -24,11 +25,14 @@ $agent   = AgentFactory::env('A2A_HARNESS_AGENT');
 $baseUrl = 'http://127.0.0.1:' . ($_SERVER['SERVER_PORT'] ?? '0000');
 
 $config = AgentFactory::serverConfig($agent, $baseUrl);
+$jsonRpcEndpoint = rtrim($config->baseUrl, '/');
+$restEndpoint    = $config->advertisedEndpoint();
+
 $server = AgentServer::create(
     $config,
     AgentFactory::executor($agent),
     new \A2aForge\Core\StaticAgentCardProvider(
-        AgentFactory::card($agent, $config->advertisedEndpoint()),
+        AgentFactory::card($agent, $restEndpoint, $jsonRpcEndpoint),
         $agent,
     ),
     AgentFactory::store(),
@@ -44,7 +48,7 @@ $base   = $config->basePath === '' ? '' : $config->basePath;
 
 $response = match (true) {
     $method === 'GET' && $path === $config->discoveryPath => $server->agentCardHandler()->handle($request),
-    $method === 'POST' && ($base === '' ? $path === '/' : $path === $base) => $server->jsonRpcHandler()->handle($request),
+    $method === 'POST' && ($path === '/' || $path === $base) => $server->jsonRpcHandler()->handle($request),
     $base !== '' && str_starts_with($path, $base . '/') => $server->restHandler()->handle($request),
     default => null,
 };

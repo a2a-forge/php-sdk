@@ -404,6 +404,7 @@ Only after step 3 can actual conformance evidence replace the current "blocked" 
 | 3 | Machine-readable evidence | `tck-results/tck_run.log`, `tck-results/compatibility.json`, `tck-results/junitreport.xml` |
 | 4 | Phase 19 results (historical, preserved) | `tck-results-phase19/` |
 | 5 | TCK failure analysis (Phase 21) | `AUDIT-TCK-FAILURE-ANALYSIS.md` |
+| 6 | TCK base-path revalidation (Phase 22) | `AUDIT-TCK-BASE-PATH-REVALIDATION.md` |
 
 ---
 

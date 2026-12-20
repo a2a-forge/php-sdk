@@ -57,7 +57,7 @@ final class AgentFactory
         return new CoordinatorExecutor($config, $bounded, new RequestFactory(), new StreamFactory());
     }
 
-    public static function card(string $agent, string $advertisedEndpoint): AgentCardData
+    public static function card(string $agent, string $advertisedEndpoint, ?string $jsonRpcEndpoint = null): AgentCardData
     {
         $isResearcher = $agent === self::AGENT_RESEARCHER;
 
@@ -66,7 +66,7 @@ final class AgentFactory
             description: $isResearcher ? 'Deterministic harness researcher' : 'Harness coordinator delegating to the researcher',
             version: '1.0.0',
             supportedInterfaces: [
-                ['url' => $advertisedEndpoint, 'protocolBinding' => 'JSONRPC', 'protocolVersion' => '1.0'],
+                ['url' => $jsonRpcEndpoint ?? $advertisedEndpoint, 'protocolBinding' => 'JSONRPC', 'protocolVersion' => '1.0'],
                 ['url' => $advertisedEndpoint, 'protocolBinding' => 'HTTP+JSON', 'protocolVersion' => '1.0'],
             ],
             capabilities: ['streaming' => true, 'pushNotifications' => false, 'extendedAgentCard' => false],
