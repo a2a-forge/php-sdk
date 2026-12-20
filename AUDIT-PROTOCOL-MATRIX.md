@@ -1,10 +1,10 @@
 # A2A Forge — Protocol Conformance Matrix
 
 **Phase 18, Part 2 — Protocol Audit**
-**Commit:** `39b87f3` (HEAD of `origin/main`)
+**Commit:** `6b2e064` (HEAD of `origin/main`, includes Phase 20 agent-card discovery fix)
 **Branch:** `main`
 **Working tree:** Clean
-**Date:** 2026-12-19
+**Date:** 2026-12-20
 
 ---
 
@@ -60,8 +60,8 @@ Handler coverage (referenced, not separately audited here): `JsonRpcHandler`, `R
 - **Conformant**: Custom RPC codes are in the server-defined range (-32000 to -32099 per JSON-RPC 2.0).
 - **Conformant**: HTTP status codes align with gRPC status semantics (404=NOT_FOUND, 400=INVALID_ARGUMENT/FAILED_PRECONDITION, 405=METHOD_NOT_ALLOWED→FAILED_PRECONDITION, 500=INTERNAL).
 - **Conformant**: ErrorInfo detail is embedded in both REST body and JSON-RPC `data`.
-- **Gap**: No error factory for `TASK_STATE_UNSPECIFIED` rejection on executor results (handled in `TaskExecutionService::finishWithResult()` instead).
-- **Gap**: `extendedAgentCardNotConfigured()` exists but `GetExtendedAgentCard` returns 404 — spec allows either 404 or "unsupported"; consistent with audit baseline observation.
+- **Gap (TCK-identified, Phase 21)**: Forge uses `application/a2a+json` (`MEDIA_TYPE` / `JSONRPC_MEDIA_TYPE`) for all JSON responses, but spec §9.1 (JSON-RPC) mandates `application/json` and spec §11.1 for v1.0.0 recommends `application/json` (`application/a2a+json` is the 1.0.1 media type). Forge declares `protocolVersion: "1.0"` / agent card `"version": "1.0.0"` but emits the 1.0.1 media type (failures JSONRPC-FMT-002, HTTP_JSON-SVC-001 x2).
+- **Gap (TCK-identified, Phase 21)**: `pushNotificationNotSupported()` uses HTTP 400; TCK expects AIP-193 status code matching PushNotificationNotSupportedError per spec §5.4 (failure CORE-CAP-001-http_json, HTTP_JSON-STATUS-001). `RestHandler::subscribeTask()` does not validate task existence before subscribing, returning 400 instead of 404 `TaskNotFoundError` (failure STREAM-SUB-004-http_json).
 
 ---
 
@@ -138,6 +138,7 @@ Handler coverage (referenced, not separately audited here): `JsonRpcHandler`, `R
 - **Conformant**: `final` flag set on terminal `statusUpdate` events per spec 4.2.1.
 - **Conformant**: Stream opens with initial `Task` object per spec 3.1.2.
 - **Gap**: Only `text` parts supported in `textFromMessage()` — file/data parts raise `contentTypeNotSupported`. This is an intentional agent capability limitation, not a spec gap.
+- **Gap (TCK-identified, Phase 21)**: `taskFromRecord()` / `taskFromExecutionResult()` emit `id`, `contextId`, `status`, and conditionally `artifacts` on REST Task responses. The TCK protobuf schema flags `artifacts`, `contextId`, `id`, `status` as additional properties for some response types (failures DM-TASK-001, HTTP_JSON-FMT-001, CORE-SEND-001-http_json, CORE-EXECUTION-MODE-001/002-http_json). Artifacts are omitted from non-`Completed` responses (failure DM-ART-001). `message:send` over REST returns a `Task` where the TCK expects a `Message` in some cases (failure DM-MSG-001 — pending spec verification). `resolveTaskId()` treats an unknown client-provided `taskId` as a new task instead of returning `TaskNotFoundError` (failure CORE-MULTI-004-http_json).
 
 ---
 
@@ -200,7 +201,7 @@ Handler coverage (referenced, not separately audited here): `JsonRpcHandler`, `R
 - **Conformant**: Patch versions ignored (only major.minor compared).
 - **Conformant**: Rejection of non-1.0 versions via `A2aError::versionNotSupported()` (-32009/400).
 - **Note**: `0.3` is the default when absent — immediately rejected since server implements 1.0 only.
-- **TCK verification (Phase 20)**: The official A2A v1.0 TCK (commit `5e6f37c`) was executed against Forge over JSON-RPC and HTTP+JSON after exempting Agent Card discovery from version negotiation. **57 passed, 52 failed, 154 skipped, 0 errors, 0 blocked; overall compatibility 27.4%.** All 252 Phase-19 discovery errors resolved — server-interacting protocol tests now execute. Remaining failures are documented in `AUDIT-TCK-RESULTS.md` (JSON-RPC error-code mapping, HTTP+JSON content type/data model, discovery caching headers, and a base-path mismatch where the TCK posts JSON-RPC to root while Forge serves it at `/a2a`). Discovery itself is now TCK-exercised: `GET /.well-known/agent-card.json` returns 200 without `A2A-Version`. See `AUDIT-TCK-RESULTS.md` for full results and per-failure classification.
+- **TCK verification (Phase 20/21)**: The official A2A v1.0 TCK (commit `5e6f37c`) was executed against Forge over JSON-RPC and HTTP+JSON after exempting Agent Card discovery from version negotiation. **57 passed, 52 failed, 154 skipped, 0 errors; overall compatibility 27.4%.** All 252 Phase-19 discovery errors resolved — server-interacting protocol tests now execute. Discovery itself is TCK-exercised: `GET /.well-known/agent-card.json` returns 200 without `A2A-Version`. Of the 52 remaining failures, **32 are TCK harness issues** (the `JsonRpcClient` posts JSON-RPC to the wrong URL — base-path mismatch, not a Forge defect) and **20 are Forge implementation defects** (Content-Type, data model, caching headers, status mapping). Full per-failure classification: `AUDIT-TCK-FAILURE-ANALYSIS.md`. See `AUDIT-TCK-RESULTS.md` for raw results.
 
 ---
 
