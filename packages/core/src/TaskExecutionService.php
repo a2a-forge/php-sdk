@@ -340,6 +340,14 @@ final readonly class TaskExecutionService
             return $this->transition($taskId, A2aTaskState::Canceled);
         }
 
+        $record = $this->tasks->get($taskId);
+        $this->tasks->appendEvent($taskId, new ExecutionEvent(
+            $taskId,
+            $record->contextId,
+            ExecutionEventType::StateChanged,
+            state: A2aTaskState::Failed,
+        ));
+
         return $this->transition($taskId, A2aTaskState::Failed, '', $message);
     }
 

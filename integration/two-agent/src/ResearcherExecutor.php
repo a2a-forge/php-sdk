@@ -52,6 +52,12 @@ final class ResearcherExecutor implements AgentExecutorInterface
         }
 
         if (str_contains($input, 'fail')) {
+            $events?->onEvent(new ExecutionEvent(
+                $taskId,
+                $contextId,
+                ExecutionEventType::StateChanged,
+                state: A2aTaskState::Failed,
+            ));
             return new ExecutionResult(
                 $taskId,
                 $contextId,
@@ -70,8 +76,22 @@ final class ResearcherExecutor implements AgentExecutorInterface
                     [A2aMessage::text('research held and was canceled', $contextId)],
                 );
             }
-        } elseif (str_contains($input, 'delay')) {
+        } else if (str_contains($input, 'delay')) {
             usleep(2_000_000);
+
+            $events?->onEvent(new ExecutionEvent(
+                $taskId,
+                $contextId,
+                ExecutionEventType::StateChanged,
+                state: A2aTaskState::Completed,
+            ));
+        } else {
+            $events?->onEvent(new ExecutionEvent(
+                $taskId,
+                $contextId,
+                ExecutionEventType::StateChanged,
+                state: A2aTaskState::Completed,
+            ));
         }
 
         return new ExecutionResult(

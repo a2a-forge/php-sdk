@@ -6,6 +6,10 @@
 # The server listens on http://127.0.0.1:<port> and serves:
 #   GET  /.well-known/agent-card.json   (Agent Card discovery)
 #   POST /a2a                          (JSON-RPC endpoint)
+#
+# output_buffering=0 is required: the PHP built-in server otherwise buffers
+# the entire response and delivers SSE frames only after the task completes,
+# which breaks incremental streaming delivery (Part 6).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,7 +27,8 @@ echo "Starting A2A Forge server (researcher) on port ${PORT}..."
 echo "  DB: ${DB}"
 echo "  Log: ${LOG}"
 
-php -S "127.0.0.1:${PORT}" "${REPO_ROOT}/integration/two-agent/server/router.php" >"$LOG" 2>&1 &
+nohup php -d output_buffering=0 -S "127.0.0.1:${PORT}" "${REPO_ROOT}/integration/two-agent/server/router.php" >"$LOG" 2>&1 &
+disown "${!}" 2>/dev/null || true
 
 SERVER_PID=$!
 echo "${SERVER_PID}" > "/tmp/a2a-forge-server-${PORT}.pid"

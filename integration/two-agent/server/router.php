@@ -71,6 +71,9 @@ if ($body->isSeekable()) {
     $body->rewind();
 }
 
-echo (string) $body;
+while (!$body->eof()) {
+    echo $body->read(8192);
+    flush();
+}
 
 return true;
