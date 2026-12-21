@@ -27,7 +27,7 @@
 | **P2** | RC-12: SendMessage with mismatching contextId/taskId not rejected | 25 | jsonrpc | 1 | CORE-MULTI-006 (§3.1.4) |
 | **P3** | RC-2: Agent Card missing `Cache-Control`, `max-age`, `ETag` | 1, 2, 3 | agent_card | 3 | §8.6.1 (SHOULD) |
 
-**Totals:** 11 production root causes + 1 test-harness root cause, 26 production failures + 4 test-harness failures, P0=2, P1=5, P2=5, P3=3
+**Totals:** 11 production root causes + 1 test-harness root cause, 26 production failures + 4 test-harness failures, P0=2, P1=3, P2=5, P3=1
 
 ---
 

@@ -35,8 +35,8 @@ All 137 skipped test IDs are identical across both runs. All skip reasons are id
 |---|---:|---|---|---|
 | Transport limitation (gRPC filtered) | 73 | gRPC transport not configured; excluded via `--transport jsonrpc,http_json` | No | None — gRPC out of scope |
 | Capability gated | 27 | Agent card does not declare the capability (push notifications, extended card, streaming error path, required extension) | No | Low — capabilities not declared in Agent Card |
-| Test fixture | 26 | Task completes immediately (ResearcherExecutor); expected `TASK_STATE_INPUT_REQUIRED` state | No | Low — ResearcherExecutor double; not a production defect |
-| Other | 6 | Task state mismatch variants; streaming capability cannot trigger error path | No | Low — fixture/behavioral, not production |
+| Test fixture | 25 | Task completes immediately (ResearcherExecutor); expected `TASK_STATE_INPUT_REQUIRED` state | No | Low — ResearcherExecutor double; not a production defect |
+| Other | 7 | Task state mismatch variants; streaming capability cannot trigger error path | No | Low — fixture/behavioral, not production |
 | Not applicable | 1 | Agent Card declares no custom binding identifiers | No | None |
 | Optional skipped | 1 | Optional Last-Modified header not provided (MAY-level CARD-CACHE-003) | No | None |
 | Configuration | 2 | No SHOULD requirements at this level | No | None |
@@ -166,7 +166,7 @@ All 137 skipped test IDs are identical across both runs. All skip reasons are id
 
 ---
 
-### 3.3 Test fixture — 26 tests
+### 3.3 Test fixture — 25 tests
 
 | # | Test ID | Transport | TCK File | Skip Reason |
 |---|---|---|---|---|
@@ -200,7 +200,7 @@ All 137 skipped test IDs are identical across both runs. All skip reasons are id
 
 ---
 
-### 3.4 Other — 6 tests
+### 3.4 Other — 7 tests
 
 | # | Test ID | Transport | TCK File | Skip Reason |
 |---|---|---|---|---|
@@ -212,26 +212,7 @@ All 137 skipped test IDs are identical across both runs. All skip reasons are id
 | 6 | `test_unsupported_operation_returns_400` | http_json | `http_json/test_http_status.py` | Agent supports streaming; cannot trigger UnsupportedOperationError |
 | 7 | `test_unsupported_operation_error` | jsonrpc | `jsonrpc/test_error_codes.py` | Agent supports streaming; cannot trigger -32004 |
 
-Wait, that's 7 not 6. Let me recount... Actually looking at my earlier categorization, "other" had 6 but the CSV shows 7 items in the "other" category that aren't test_fixture. Let me just note the actual count from the data.
-
-Looking at the data again, the "other" category items that are NOT test_fixture:
-- test_get_task_returns_current_state[http_json] — task state mismatch
-- test_cancel_terminal_task_returns_error[http_json] — task state mismatch
-- test_send_message_to_terminal_task[http_json] — task state mismatch
-- test_reject_mismatching_context[http_json] — task state mismatch
-- test_subscribe_rejects_terminal_task[http_json] — task state mismatch
-- test_unsupported_operation_returns_400 — streaming capability
-- test_unsupported_operation_error — streaming capability
-
-That's 7 items in the broader "other" bucket. Some are task state mismatches (similar to test_fixture), some are streaming capability gated. Let me consolidate the interpretation.
-
-Actually, let me just categorize them properly:
-
-**Other (7 tests):**
-- 5 are task state mismatch (same root cause as test_fixture — ResearcherExecutor completes immediately)
-- 2 are streaming capability gated (can't trigger error because streaming IS supported)
-
-These are not production defects.
+**Interpretation:** Entries 1–5 share the same root cause as the Test fixture category: the `ResearcherExecutor` completes tasks immediately, so no task is present in the response and state checks cannot proceed. Entries 6–7 are capability-gated: streaming is declared as supported, so the `UnsupportedOperationError` code path cannot be triggered. None are production defects.
 
 ---
 
@@ -282,7 +263,7 @@ These are not production defects.
 |---|---:|---:|---|
 | Transport limitation (gRPC filtered) | 73 | No | None |
 | Capability gated | 27 | No | Low |
-| Test fixture | 26 | No | Low |
+| Test fixture | 25 | No | Low |
 | Other | 7 | No | Low |
 | Not applicable | 1 | No | None |
 | Optional skipped | 1 | No | None |
@@ -297,7 +278,7 @@ These are not production defects.
 All 136 non-"potential-defect" skipped tests are explained by:
 - gRPC being out of scope (73)
 - Capabilities not declared in Agent Card (27)
-- ResearcherExecutor test fixture completing tasks immediately (26 + 5 from "other" = 31 total)
+- ResearcherExecutor test fixture completing tasks immediately (25 + 5 from "other" = 30 total)
 - Optional/MAY-level headers not provided (1)
 - No SHOULD requirements at this level (2)
 - No custom binding identifiers (1)

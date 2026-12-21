@@ -449,7 +449,9 @@ Full Phase 22 analysis: `AUDIT-TCK-BASE-PATH-REVALIDATION.md`.
 | Errors | 0 | 0 |
 | Overall compatibility | 48.4% | 48.4% |
 
-All 30 remaining failures are Forge implementation defects. Zero test-environment discrepancies. Server remained alive throughout both runs.
+> **Superseded by Phase 24.1:** The statement "All 30 remaining failures are Forge implementation defects" below is corrected by Phase 24.1, which reclassified RC-5 (tests 4, 6, 8, 10) as test-harness-only. Final classification: **26 production SDK defects + 4 test-harness-only failures**.
+
+Server remained alive throughout both runs.
 
 ---
 
@@ -467,7 +469,7 @@ All 30 remaining failures are Forge implementation defects. Zero test-environmen
 | P1 | RC-11: SendMessage to terminal task not rejected | 24 | jsonrpc |
 | P1 | RC-8: Push notification wrong error code/status | 15, 16, 28, 30 | jsonrpc, http_json |
 | P2 | RC-4: HTTP+JSON artifact responses omit `artifacts` | 5, 7, 9, 11 | http_json |
-| P2 | RC-5: JSON-RPC artifact responses return executor echo | 4, 6, 8, 10 | jsonrpc |
+| P2 | RC-5: JSON-RPC artifact responses return executor echo (test-harness only) | 4, 6, 8, 10 | jsonrpc |
 | P2 | RC-7: Unknown `taskId` treated as new task | 21, 22 | jsonrpc, http_json |
 | P2 | RC-9: Extended agent card returns -32007 instead of -32004 | 17 | jsonrpc |
 | P2 | RC-10: SubscribeToTask on nonexistent task returns 400 instead of 404 | 23 | http_json |
@@ -490,7 +492,7 @@ All 30 remaining failures are Forge implementation defects. Zero test-environmen
 |---|---:|---|---|
 | Transport limitation | 73 | http_json | JSON-RPC not enabled on client side; testing infrastructure cannot exercise JSON-RPC transport |
 | Capability gated | 27 | jsonrpc, http_json | Forge does not advertise required capabilities (authentication, push notifications, extended card, streaming) |
-| Test fixture | 26 | jsonrpc, http_json | Default agent/executor does not produce expected responses for these scenarios |
+| Test fixture | 25 | jsonrpc, http_json | Default agent/executor does not produce expected responses for these scenarios |
 | Other | 7 | jsonrpc, http_json | Undocumented or miscellaneous skip reasons in TCK source |
 | Not applicable | 1 | jsonrpc | Scenario outside Forge's supported domain |
 | Optional skipped | 1 | http_json | Client-side optional feature not exercised |
