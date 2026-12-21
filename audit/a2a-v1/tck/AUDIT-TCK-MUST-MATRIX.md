@@ -336,7 +336,7 @@ item for the next phase.
 - TCK: `a2aproject/a2a-tck` @ `5e6f37c2d38eb3d7684686243c34d365c83df49b`, unmodified.
 - TCK runs: `/tmp/kilo-a2a-tck/run_tck.py` with `--media-type-spec-version 1.0.0`;
   transports `jsonrpc` and `http_json`; each run twice.
-- Raw artifacts preserved in `tck-results-phase26/`: `*{run1,run2}_log`, `*_junit.xml`,
+- Raw artifacts preserved in `evidence/phase26/`: `*{run1,run2}_log`, `*_junit.xml`,
   `*_compatibility.json`, `*_compatibility.html`, `*_tck_report.html`, plus MUST-level runs.
 - Environment: PHP 8.5.13, Python 3.13.5, pytest 9.2.0, macOS 27.2.1 arm64.
 - Reproducibility: Run 1 and Run 2 produced identical pytest counts and identical requirement
@@ -355,7 +355,7 @@ result, and is discarded. This server-stability observation is recorded for the 
 ## 6. Streaming cross-reference
 
 `STREAM-ORDER-001` fails on both transports (`statusUpdate` event shape/ordering). It is
-investigated separately in `AUDIT-STREAMING-SEMANTICS.md` and is **not** folded into the RC-13
+investigated separately in `../streaming/AUDIT-STREAMING-SEMANTICS.md` and is **not** folded into the RC-13
 envelope root cause (it concerns streaming event frames, not the unary message:send envelope).
 
 ---

@@ -1,0 +1,1152 @@
+[
+ {
+  "id": "CORE-CAP-001",
+  "section": "3.3.4",
+  "title": "Push notification operations return error when not supported",
+  "status": "FAIL",
+  "http_json": "FAIL",
+  "jsonrpc": "FAIL",
+  "tests": 2,
+  "err": "AIP-193 status does not match PushNotificationNotSupportedError"
+ },
+ {
+  "id": "CORE-EXECUTION-MODE-001",
+  "section": "3.2.2",
+  "title": "Blocking mode waits for terminal or interrupted state",
+  "status": "FAIL",
+  "http_json": "FAIL",
+  "jsonrpc": "PASS",
+  "tests": 3,
+  "err": "$: Additional properties are not allowed ('contextId', 'messageId', 'parts', 'role', 'taskId' were unexpected)"
+ },
+ {
+  "id": "CORE-EXECUTION-MODE-002",
+  "section": "3.2.2",
+  "title": "Non-blocking mode returns immediately",
+  "status": "FAIL",
+  "http_json": "FAIL",
+  "jsonrpc": "PASS",
+  "tests": 3,
+  "err": "$: Additional properties are not allowed ('artifacts', 'contextId', 'id', 'status' were unexpected)"
+ },
+ {
+  "id": "CORE-MULTI-004",
+  "section": "3.4.2",
+  "title": "Agent returns TaskNotFoundError for invalid taskId in message",
+  "status": "FAIL",
+  "http_json": "FAIL",
+  "jsonrpc": "FAIL",
+  "tests": 3,
+  "err": "Expected TaskNotFoundError but operation succeeded"
+ },
+ {
+  "id": "CORE-SEND-001",
+  "section": "3.1.1",
+  "title": "SendMessage returns Task or Message",
+  "status": "FAIL",
+  "http_json": "FAIL",
+  "jsonrpc": "PASS",
+  "tests": 3,
+  "err": "$: Additional properties are not allowed ('contextId', 'messageId', 'parts', 'role', 'taskId' were unexpected)"
+ },
+ {
+  "id": "DM-ART-001",
+  "section": "4.1.7",
+  "title": "Artifact contains required fields",
+  "status": "FAIL",
+  "http_json": "FAIL",
+  "jsonrpc": "FAIL",
+  "tests": 13,
+  "err": "Response contains no artifacts"
+ },
+ {
+  "id": "DM-MSG-001",
+  "section": "4.1.4",
+  "title": "Message contains required fields",
+  "status": "FAIL",
+  "http_json": "FAIL",
+  "jsonrpc": "FAIL",
+  "tests": 4,
+  "err": "Expected a Message response, but got a Task or no payload"
+ },
+ {
+  "id": "DM-MSG-002",
+  "section": "4.1.5",
+  "title": "Role uses valid enumeration values",
+  "status": "FAIL",
+  "http_json": "FAIL",
+  "jsonrpc": "PASS",
+  "tests": 1,
+  "err": "$: Additional properties are not allowed ('contextId', 'messageId', 'parts', 'role', 'taskId' were unexpected)"
+ },
+ {
+  "id": "DM-PART-001",
+  "section": "4.1.6",
+  "title": "Part uses oneof semantics",
+  "status": "FAIL",
+  "http_json": "FAIL",
+  "jsonrpc": "PASS",
+  "tests": 1,
+  "err": "$: Additional properties are not allowed ('contextId', 'messageId', 'parts', 'role', 'taskId' were unexpected)"
+ },
+ {
+  "id": "DM-SERIAL-004",
+  "section": "5.7",
+  "title": "Required fields must be present in messages",
+  "status": "FAIL",
+  "http_json": "FAIL",
+  "jsonrpc": "PASS",
+  "tests": 1,
+  "err": "$: Additional properties are not allowed ('contextId', 'messageId', 'parts', 'role', 'taskId' were unexpected)"
+ },
+ {
+  "id": "DM-STATUS-001",
+  "section": "4.1.2",
+  "title": "TaskStatus contains required state field",
+  "status": "FAIL",
+  "http_json": "FAIL",
+  "jsonrpc": "PASS",
+  "tests": 1,
+  "err": "$: Additional properties are not allowed ('contextId', 'messageId', 'parts', 'role', 'taskId' were unexpected)"
+ },
+ {
+  "id": "DM-TASK-001",
+  "section": "4.1.1",
+  "title": "Task object contains required fields",
+  "status": "FAIL",
+  "http_json": "FAIL",
+  "jsonrpc": "PASS",
+  "tests": 1,
+  "err": "$: Additional properties are not allowed ('contextId', 'messageId', 'parts', 'role', 'taskId' were unexpected)"
+ },
+ {
+  "id": "DM-TASK-002",
+  "section": "4.1.3",
+  "title": "TaskState uses valid enumeration values",
+  "status": "FAIL",
+  "http_json": "FAIL",
+  "jsonrpc": "PASS",
+  "tests": 1,
+  "err": "$: Additional properties are not allowed ('contextId', 'messageId', 'parts', 'role', 'taskId' were unexpected)"
+ },
+ {
+  "id": "HTTP_JSON-FMT-001",
+  "section": "11.4",
+  "title": "Request and response JSON follows the protobuf schema",
+  "status": "FAIL",
+  "http_json": "FAIL",
+  "jsonrpc": "?",
+  "tests": 1,
+  "err": "$: Additional properties are not allowed ('contextId', 'messageId', 'parts', 'role', 'taskId' were unexpected)"
+ },
+ {
+  "id": "HTTP_JSON-STATUS-001",
+  "section": "5.4",
+  "title": "A2A errors map to correct HTTP status codes",
+  "status": "FAIL",
+  "http_json": "FAIL",
+  "jsonrpc": "?",
+  "tests": 7,
+  "err": "AIP-193 status does not match PushNotificationNotSupportedError"
+ },
+ {
+  "id": "STREAM-ORDER-001",
+  "section": "3.5.2",
+  "title": "Events delivered in generation order",
+  "status": "FAIL",
+  "http_json": "FAIL",
+  "jsonrpc": "FAIL",
+  "tests": 3,
+  "err": "Event 1: $.statusUpdate: 'final' does not match any of the regexes: '^(context_id)$', '^(task_id)$'"
+ },
+ {
+  "id": "STREAM-SUB-004",
+  "section": "3.1.6",
+  "title": "SubscribeToTask returns TaskNotFoundError for invalid task",
+  "status": "FAIL",
+  "http_json": "FAIL",
+  "jsonrpc": "PASS",
+  "tests": 5,
+  "err": "Status code mismatch: expected TaskNotFoundError (404), got 400 (could be: TaskNotCancelableError, PushNotificationNotSu"
+ },
+ {
+  "id": "CARD-EXT-001",
+  "section": "3.1.11",
+  "title": "Extended Agent Card requires authentication",
+  "status": "SKIPPED",
+  "http_json": "SKIPPED",
+  "jsonrpc": "SKIPPED",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "CARD-EXT-002",
+  "section": "3.1.11",
+  "title": "Extended card not configured returns specific error",
+  "status": "SKIPPED",
+  "http_json": "SKIPPED",
+  "jsonrpc": "SKIPPED",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "CORE-CANCEL-001",
+  "section": "3.1.5",
+  "title": "CancelTask returns updated task with cancellation status",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 2,
+  "err": ""
+ },
+ {
+  "id": "CORE-CANCEL-002",
+  "section": "3.1.5",
+  "title": "CancelTask returns TaskNotCancelableError for terminal tasks",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 2,
+  "err": ""
+ },
+ {
+  "id": "CORE-CAP-002",
+  "section": "3.3.4",
+  "title": "Streaming operations return error when not supported",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "SKIPPED",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "CORE-CAP-003",
+  "section": "3.3.4",
+  "title": "Extended agent card operations return error when not supported",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "FAIL",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "CORE-CAP-004",
+  "section": "3.3.4",
+  "title": "Required extension missing returns ExtensionSupportRequiredError",
+  "status": "SKIPPED",
+  "http_json": "SKIPPED",
+  "jsonrpc": "SKIPPED",
+  "tests": 2,
+  "err": ""
+ },
+ {
+  "id": "CORE-GET-001",
+  "section": "3.1.3",
+  "title": "GetTask returns current task state",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 2,
+  "err": ""
+ },
+ {
+  "id": "CORE-HIST-002",
+  "section": "3.2.4",
+  "title": "History length does not exceed requested historyLength",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 2,
+  "err": ""
+ },
+ {
+  "id": "CORE-MULTI-005",
+  "section": "3.4.3",
+  "title": "Agent infers contextId from task when only taskId provided",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 2,
+  "err": ""
+ },
+ {
+  "id": "CORE-MULTI-006",
+  "section": "3.4.3",
+  "title": "Agent rejects mismatching contextId and taskId",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 2,
+  "err": ""
+ },
+ {
+  "id": "CORE-SEND-002",
+  "section": "3.1.1",
+  "title": "SendMessage rejects messages to terminal tasks",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 2,
+  "err": ""
+ },
+ {
+  "id": "GRPC-ERR-001",
+  "section": "10.6",
+  "title": "A2A errors include ErrorInfo in status details",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 2,
+  "err": ""
+ },
+ {
+  "id": "GRPC-ERR-002",
+  "section": "5.4",
+  "title": "A2A error types mapped to correct gRPC status codes",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 5,
+  "err": ""
+ },
+ {
+  "id": "GRPC-ERR-003",
+  "section": "10.7",
+  "title": "gRPC streaming uses server streaming RPCs",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 4,
+  "err": ""
+ },
+ {
+  "id": "GRPC-META-001",
+  "section": "10.2",
+  "title": "Service parameters transmitted as gRPC metadata",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "GRPC-SVC-001",
+  "section": "10.1",
+  "title": "Implement A2AService gRPC service",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "GRPC-SVC-002",
+  "section": "10.1",
+  "title": "Use Protocol Buffers version 3 serialization",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "JSONRPC-ERR-001",
+  "section": "9.5",
+  "title": "Error responses use JSON-RPC 2.0 error object structure",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "PASS",
+  "tests": 2,
+  "err": ""
+ },
+ {
+  "id": "JSONRPC-ERR-002",
+  "section": "9.5",
+  "title": "A2A-specific errors use codes -32001 to -32099",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "PASS",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "JSONRPC-SSE-001",
+  "section": "9.4.2",
+  "title": "Streaming uses Server-Sent Events with text/event-stream",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "PASS",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "JSONRPC-SSE-002",
+  "section": "5.4",
+  "title": "A2A error types mapped to correct JSON-RPC error codes",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "FAIL",
+  "tests": 10,
+  "err": ""
+ },
+ {
+  "id": "JSONRPC-SVC-002",
+  "section": "9.2",
+  "title": "Service parameters transmitted as HTTP headers",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "PASS",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "PUSH-CREATE-001",
+  "section": "3.1.7",
+  "title": "CreatePushNotificationConfig establishes webhook endpoint",
+  "status": "SKIPPED",
+  "http_json": "SKIPPED",
+  "jsonrpc": "SKIPPED",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "PUSH-CREATE-002",
+  "section": "3.1.7",
+  "title": "Push config persists until task completion or deletion",
+  "status": "SKIPPED",
+  "http_json": "SKIPPED",
+  "jsonrpc": "SKIPPED",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "PUSH-DEL-001",
+  "section": "3.1.10",
+  "title": "DeletePushNotificationConfig permanently removes config",
+  "status": "SKIPPED",
+  "http_json": "SKIPPED",
+  "jsonrpc": "SKIPPED",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "PUSH-DEL-002",
+  "section": "3.1.10",
+  "title": "DeletePushNotificationConfig is idempotent",
+  "status": "SKIPPED",
+  "http_json": "SKIPPED",
+  "jsonrpc": "SKIPPED",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "PUSH-DELIVER-001",
+  "section": "4.3.3",
+  "title": "Agent includes authentication in webhook requests",
+  "status": "SKIPPED",
+  "http_json": "SKIPPED",
+  "jsonrpc": "SKIPPED",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "PUSH-DELIVER-002",
+  "section": "4.3.3",
+  "title": "Agent attempts delivery at least once per webhook",
+  "status": "SKIPPED",
+  "http_json": "SKIPPED",
+  "jsonrpc": "SKIPPED",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "PUSH-DELIVER-003",
+  "section": "4.3.3",
+  "title": "Webhook payload uses StreamResponse format",
+  "status": "SKIPPED",
+  "http_json": "SKIPPED",
+  "jsonrpc": "SKIPPED",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "PUSH-GET-001",
+  "section": "3.1.8",
+  "title": "GetPushNotificationConfig returns configuration details",
+  "status": "SKIPPED",
+  "http_json": "SKIPPED",
+  "jsonrpc": "SKIPPED",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "PUSH-GET-002",
+  "section": "3.1.8",
+  "title": "GetPushNotificationConfig fails for nonexistent config",
+  "status": "SKIPPED",
+  "http_json": "SKIPPED",
+  "jsonrpc": "SKIPPED",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "PUSH-LIST-001",
+  "section": "3.1.9",
+  "title": "ListPushNotificationConfigs returns all active configs",
+  "status": "SKIPPED",
+  "http_json": "SKIPPED",
+  "jsonrpc": "SKIPPED",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "STREAM-ORDER-002",
+  "section": "3.5.2",
+  "title": "Events broadcast to all active streams",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 2,
+  "err": ""
+ },
+ {
+  "id": "STREAM-ORDER-003",
+  "section": "3.5.2",
+  "title": "Each stream receives same events in same order",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 2,
+  "err": ""
+ },
+ {
+  "id": "STREAM-ORDER-004",
+  "section": "3.5.2",
+  "title": "Closing one stream does not affect others",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 2,
+  "err": ""
+ },
+ {
+  "id": "STREAM-SUB-001",
+  "section": "3.1.6",
+  "title": "SubscribeToTask returns Task as first event",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 2,
+  "err": ""
+ },
+ {
+  "id": "STREAM-SUB-002",
+  "section": "3.1.6",
+  "title": "SubscribeToTask stream terminates at terminal state",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 2,
+  "err": ""
+ },
+ {
+  "id": "STREAM-SUB-003",
+  "section": "3.1.6",
+  "title": "SubscribeToTask rejects terminal tasks",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 2,
+  "err": ""
+ },
+ {
+  "id": "VER-SERVER-003",
+  "section": "3.6.2",
+  "title": "Agent interprets empty version header as 0.3",
+  "status": "SKIPPED",
+  "http_json": "?",
+  "jsonrpc": "PASS",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "AUTH-TLS-001",
+  "section": "7.1",
+  "title": "Production deployments must use encrypted communication",
+  "status": "MANUAL",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "BIND-CUSTOM-002",
+  "section": "5.8",
+  "title": "Breaking custom binding changes use a new URI",
+  "status": "MANUAL",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "CARD-CLIENT-001",
+  "section": "8.3.2",
+  "title": "Clients use the selected interface tenant in every request",
+  "status": "MANUAL",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "CARD-SIGN-001",
+  "section": "8.4.1",
+  "title": "Agent Card canonicalized with JCS before signing",
+  "status": "MANUAL",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "CARD-SIGN-002",
+  "section": "8.4.1",
+  "title": "Signatures field excluded from signed content",
+  "status": "MANUAL",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "CARD-SIGN-003",
+  "section": "8.4.2",
+  "title": "Signature protected header includes required parameters",
+  "status": "MANUAL",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "CARD-SIGN-004",
+  "section": "8.4.3",
+  "title": "Expired or revoked keys must not be used for verification",
+  "status": "MANUAL",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "AUTH-INTASK-001",
+  "section": "7.6.1",
+  "title": "Agent MUST use a Task to track operation requiring authorization",
+  "status": "NOT TESTED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "AUTH-INTASK-002",
+  "section": "7.6.1",
+  "title": "Agent MUST transition to auth_required state",
+  "status": "NOT TESTED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "AUTH-INTASK-003",
+  "section": "7.6.1",
+  "title": "Agent MUST include status message explaining authorization",
+  "status": "NOT TESTED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "AUTH-INTASK-004",
+  "section": "7.6.1",
+  "title": "Agent MUST arrange to receive credentials out-of-band",
+  "status": "NOT TESTED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "AUTH-SCOPE-001",
+  "section": "13.1",
+  "title": "Authorization checks on every operation request",
+  "status": "NOT TESTED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "AUTH-SCOPE-002",
+  "section": "13.1",
+  "title": "Results scoped to caller's authorization boundaries",
+  "status": "NOT TESTED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "AUTH-SCOPE-003",
+  "section": "3.3.2",
+  "title": "Server must not reveal existence of unauthorized resources",
+  "status": "NOT TESTED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "AUTH-SERVER-002",
+  "section": "7.4",
+  "title": "Server must authenticate every incoming request",
+  "status": "NOT TESTED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "BIND-EQUIV-001",
+  "section": "5.1",
+  "title": "All supported protocols provide identical functionality",
+  "status": "NOT TESTED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "BIND-EQUIV-002",
+  "section": "5.1",
+  "title": "All bindings return semantically equivalent results",
+  "status": "NOT TESTED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "BIND-EQUIV-003",
+  "section": "5.1",
+  "title": "All bindings map errors consistently",
+  "status": "NOT TESTED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "BIND-EQUIV-004",
+  "section": "5.1",
+  "title": "All bindings support same authentication schemes",
+  "status": "NOT TESTED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "GRPC-SVC-003",
+  "section": "10.1",
+  "title": "gRPC over HTTP/2 with TLS",
+  "status": "NOT TESTED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "JSONRPC-FMT-001",
+  "section": "9.1",
+  "title": "Requests use JSON-RPC 2.0 format",
+  "status": "NOT TESTED",
+  "http_json": "?",
+  "jsonrpc": "PASS",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "JSONRPC-FMT-002",
+  "section": "9.1",
+  "title": "Content-Type is application/json",
+  "status": "NOT TESTED",
+  "http_json": "?",
+  "jsonrpc": "PASS",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "VER-CLIENT-001",
+  "section": "3.6.1",
+  "title": "Clients must send A2A-Version header with each request",
+  "status": "NOT TESTED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "VER-CLIENT-002",
+  "section": "3.6",
+  "title": "Patch version numbers must not affect negotiation",
+  "status": "NOT TESTED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "VER-SERVER-001",
+  "section": "3.6.2",
+  "title": "Agent processes requests using requested version semantics",
+  "status": "NOT TESTED",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 0,
+  "err": ""
+ },
+ {
+  "id": "BIND-FIELD-001",
+  "section": "5.2",
+  "title": "Agents must declare all supported protocols in AgentCard",
+  "status": "PASS",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "CARD-DISC-001",
+  "section": "8.1",
+  "title": "Agent Card must be available",
+  "status": "PASS",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "CARD-PROTO-001",
+  "section": "8.3",
+  "title": "AgentCard must properly declare supported protocols",
+  "status": "PASS",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "CARD-PROTO-002",
+  "section": "8.3.1",
+  "title": "Each interface must declare transport and URL",
+  "status": "PASS",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "CARD-STRUCT-001",
+  "section": "4.4.1",
+  "title": "AgentCard contains required fields",
+  "status": "PASS",
+  "http_json": "?",
+  "jsonrpc": "?",
+  "tests": 2,
+  "err": ""
+ },
+ {
+  "id": "CORE-CANCEL-003",
+  "section": "3.1.5",
+  "title": "CancelTask returns TaskNotFoundError for invalid task ID",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "PASS",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "CORE-ERR-001",
+  "section": "3.3.2",
+  "title": "Server returns appropriate errors with actionable information",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "PASS",
+  "tests": 2,
+  "err": ""
+ },
+ {
+  "id": "CORE-ERR-002",
+  "section": "3.3.2",
+  "title": "Server validates all input parameters before processing",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "PASS",
+  "tests": 2,
+  "err": ""
+ },
+ {
+  "id": "CORE-GET-002",
+  "section": "3.1.3",
+  "title": "GetTask returns TaskNotFoundError for invalid task ID",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "PASS",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "CORE-LIST-001",
+  "section": "3.1.4",
+  "title": "ListTasks returns only authorized tasks",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "PASS",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "CORE-LIST-002",
+  "section": "3.1.4",
+  "title": "ListTasks uses cursor-based pagination",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "PASS",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "CORE-LIST-003",
+  "section": "3.1.4",
+  "title": "ListTasks sorts by status timestamp descending",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "PASS",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "CORE-LIST-004",
+  "section": "3.1.4",
+  "title": "ListTasks nextPageToken empty string on final page",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "PASS",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "CORE-LIST-005",
+  "section": "3.1.4",
+  "title": "ListTasks omits artifacts when includeArtifacts is false",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "PASS",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "CORE-MULTI-001a",
+  "section": "3.4.1",
+  "title": "Generated contextId must be included in response",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "PASS",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "CORE-MULTI-002a",
+  "section": "3.4.1",
+  "title": "Agent rejects unacceptable client-provided contextId",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "PASS",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "CORE-MULTI-003",
+  "section": "3.4.2",
+  "title": "Agent generates unique taskId for new tasks",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "PASS",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "CORE-SEND-003",
+  "section": "3.1.1",
+  "title": "SendMessage returns ContentTypeNotSupportedError for unsupported media",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "PASS",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "CORE-STREAM-001",
+  "section": "3.1.2",
+  "title": "SendStreamingMessage establishes streaming connection",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "PASS",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "CORE-STREAM-002",
+  "section": "3.1.2",
+  "title": "Message-only stream contains exactly one Message then closes",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "PASS",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "CORE-STREAM-003",
+  "section": "3.1.2",
+  "title": "Task lifecycle stream begins with Task and closes at terminal state",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "PASS",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "DM-SERIAL-001",
+  "section": "5.5",
+  "title": "JSON serialization uses camelCase field names",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "PASS",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "DM-SERIAL-002",
+  "section": "5.5",
+  "title": "Enum values use ProtoJSON string representation",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "PASS",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "DM-SERIAL-003",
+  "section": "5.6.1",
+  "title": "Timestamps use ISO 8601 format in UTC",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "PASS",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "HTTP_JSON-ERR-001",
+  "section": "11.6",
+  "title": "Error responses use google.rpc.Status JSON representation",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "?",
+  "tests": 3,
+  "err": ""
+ },
+ {
+  "id": "HTTP_JSON-ERR-002",
+  "section": "11.6",
+  "title": "A2A errors include ErrorInfo in details array",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "?",
+  "tests": 4,
+  "err": ""
+ },
+ {
+  "id": "HTTP_JSON-QP-001",
+  "section": "11.5",
+  "title": "Query parameter names use camelCase",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "?",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "HTTP_JSON-SSE-001",
+  "section": "11.7",
+  "title": "REST streaming uses Server-Sent Events",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "?",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "HTTP_JSON-SVC-002",
+  "section": "11.2",
+  "title": "Service parameters transmitted as HTTP headers",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "?",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "HTTP_JSON-URL-001",
+  "section": "11.3",
+  "title": "RESTful resource-based URL patterns",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "?",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "HTTP_JSON-URL-002",
+  "section": "11.3",
+  "title": "Standard HTTP methods for each operation",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "?",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "JSONRPC-SVC-001",
+  "section": "9.1",
+  "title": "Method names use PascalCase matching gRPC conventions",
+  "status": "PASS",
+  "http_json": "?",
+  "jsonrpc": "PASS",
+  "tests": 1,
+  "err": ""
+ },
+ {
+  "id": "VER-SERVER-002",
+  "section": "3.6.2",
+  "title": "Agent returns VersionNotSupportedError for unsupported version",
+  "status": "PASS",
+  "http_json": "PASS",
+  "jsonrpc": "PASS",
+  "tests": 2,
+  "err": ""
+ }
+]

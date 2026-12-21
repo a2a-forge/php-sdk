@@ -22,7 +22,7 @@
 | **P1** | RC-8: Push-notification error mapping wrong (-32601/405 vs -32003/400) | CORE-CAP-001, JSONRPC-SSE-002, HTTP_JSON-STATUS-001 (3 MUST) | both | Forge defect (confirmed) | Open |
 | **P1** | RC-9: Extended agent card returns -32007 instead of -32004 | CORE-CAP-003 (1 MUST) | jsonrpc only | Forge defect (confirmed) | Open |
 | **P1** | RC-10: SubscribeToTask on nonexistent task returns 400 instead of 404 | STREAM-SUB-004 (1 MUST) | httpjson only | Forge defect (confirmed) | Open |
-| **P2** | STREAM-ORDER-001: streaming event ordering / `statusUpdate` shape | STREAM-ORDER-001 (1 MUST) | both | Streaming investigation | Open (see AUDIT-STREAMING-SEMANTICS.md) |
+| **P2** | STREAM-ORDER-001: streaming event ordering / `statusUpdate` shape | STREAM-ORDER-001 (1 MUST) | both | Streaming investigation | Open (see ../streaming/AUDIT-STREAMING-SEMANTICS.md) |
 | **Re-test** | RC-11: SendMessage to terminal task not rejected | CORE-SEND-002 (1 MUST) | jsonrpc | Unverified — SKIPPED (RC-6 Message blocks taskId extract) | Not exercised; needs harness/TCK adjustment to re-test |
 | **Re-test** | RC-12: SendMessage with mismatching contextId/taskId not rejected | CORE-MULTI-006 (1 MUST) | jsonrpc | Unverified — SKIPPED (taskId extract) | Not exercised; needs re-test setup |
 | **Superseded** | RC-3: Task extra properties | (httpjson failures now RC-13) | httpjson | Superseded by RC-13 envelope | Not independently confirmed in fresh run |
@@ -262,7 +262,7 @@ The production SDK's `A2aObjectFactory::taskFromExecutionResult()` (`packages/me
 | 4 | RC-8 (Push notification) | — | Open | P1, 3 MUST |
 | 5 | RC-9 (Extended card) | — | Open | P1, CORE-CAP-003 (jsonrpc) |
 | 6 | RC-10 (Subscribe task) | — | Open | P1, STREAM-SUB-004 (httpjson) |
-| 7 | STREAM-ORDER-001 (streaming) | — | Open (see AUDIT-STREAMING-SEMANTICS.md) | P2, both transports |
+| 7 | STREAM-ORDER-001 (streaming) | — | Open (see ../streaming/AUDIT-STREAMING-SEMANTICS.md) | P2, both transports |
 | 8 | RC-11 (Terminal task) | — | Unverified / SKIPPED — re-test setup needed | P1, not exercised |
 | 9 | RC-12 (Mismatched contextId) | — | Unverified / SKIPPED — re-test setup needed | P2, not exercised |
 | 10 | RC-3 (Extra properties) | RC-13 | Superseded — re-assess after RC-13 | No separate evidence |
@@ -284,7 +284,7 @@ For each fix, the following regression tests should be added or verified:
 | RC-8 | Unit test for push notification error codes | `test_push_not_supported_*` (x4) | Open |
 | RC-9 | Unit test for extended card error code | `test_extended_card_not_supported_jsonrpc` | Open |
 | RC-10 | Unit test for subscribe task existence check | `test_must_requirement[STREAM-SUB-004-http_json]` | Open |
-| STREAM-ORDER-001 | Streaming event ordering/`statusUpdate` unit tests | `test_stream_order_*` (see AUDIT-STREAMING-SEMANTICS.md) | Open |
+| STREAM-ORDER-001 | Streaming event ordering/`statusUpdate` unit tests | `test_stream_order_*` (see ../streaming/AUDIT-STREAMING-SEMANTICS.md) | Open |
 | RC-11 | Unit test for terminal task rejection | `test_send_message_to_terminal_task[jsonrpc]` — needs re-test setup (taskId independent of immediate-completion Message) | Unverified / SKIPPED |
 | RC-12 | Unit test for contextId/taskId mismatch | `test_reject_mismatching_context[jsonrpc]` — needs re-test setup | Unverified / SKIPPED |
 | RC-2 | Unit test for Agent Card caching headers | `test_cache_control_*` (x3) | Open (SHOULD) |
@@ -355,7 +355,7 @@ For each fix, the following regression tests should be added or verified:
 |---|---|---|---|---|
 | P0 | 1 (RC-13 / RC-6-remainder HTTP+JSON envelope) | 10 | 1-2 days | **NEW Phase 26** — top priority |
 | P1 | 4 (RC-7, RC-8, RC-9, RC-10) | 6 | 2-3 days | Open |
-| P1 | 1 (STREAM-ORDER-001) | 1 | Investigation + fix, 1-2 days | Open (AUDIT-STREAMING-SEMANTICS.md) |
+| P1 | 1 (STREAM-ORDER-001) | 1 | Investigation + fix, 1-2 days | Open (../streaming/AUDIT-STREAMING-SEMANTICS.md) |
 | Re-test | 2 (RC-11, RC-12) | 2 | Re-test setup, small | Unverified / SKIPPED |
 | Deferred | 1 (RC-2, SHOULD) | 2 (SHOULD) | 0.5 day | Deferred |
 | Superseded | 2 (RC-3, RC-4) | absorbed by RC-13/RC-5 | Re-assess after RC-13 | No separate fix |

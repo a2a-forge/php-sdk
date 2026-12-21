@@ -1,7 +1,7 @@
 # AUDIT — Streaming Semantics (STREAM-ORDER-001)
 
 **Scope:** Streaming (`SubscribeToTask` / SSE) semantics on the Forge Mezzio server.
-**Related:** `AUDIT-STREAMING-INTEROPERABILITY.md` (transport/interoperability notes), `AUDIT-TCK-FAILURE-ANALYSIS.md` §17, `AUDIT-TCK-MUST-MATRIX.md`.
+**Related:** `../tck/history/AUDIT-STREAMING-INTEROPERABILITY.md` (transport/interoperability notes), `../tck/AUDIT-TCK-FAILURE-ANALYSIS.md` §17, `../tck/AUDIT-TCK-MUST-MATRIX.md`.
 **Phase:** 26 (fresh baseline). **Status:** Classification complete; deep diagnostics IN PROGRESS — underlying server-stall limitation identified and retained, per-stream event semantics not yet fully characterized. Investigative only; no production code modified.
 
 ---

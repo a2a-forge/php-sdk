@@ -35,7 +35,7 @@ This phase analyzes all 52 failures individually. Every failure has been traced 
 | Python | 3.13.5 (TCK `pyproject.toml` requires >=3.15; bypassed via direct pytest) |
 | PHP | 8.5.13 |
 
-Production code was **not** modified during this phase. Evidence artifacts are preserved in `tck-results/`.
+Production code was **not** modified during this phase. Phase 20 evidence artifacts from `tck-results/` are incorporated into this analysis document (§3–§11). Phase 19 evidence is preserved in `history/evidence/phase19/`.
 
 ---
 
@@ -461,9 +461,9 @@ Forge's `A2aProtocol::VERSION = '1.0'` and agent card `"version": "1.0.0"` decla
 |---|---|
 | `AUDIT-TCK-FAILURE-ANALYSIS.md` | **Created** — this document |
 | `AUDIT-TCK-RESULTS.md` | Not modified (original Phase 19 and Phase 20 results preserved) |
-| `AUDIT-PROTOCOL-MATRIX.md` | Not modified (no corrections justified by this analysis) |
-| `tck-results/` | Not modified (Phase 20 evidence preserved) |
-| `tck-results-phase19/` | Not modified (Phase 19 evidence preserved) |
+| `AUDIT-PROTOCOL-MATRIX.md` | Not modified → `../protocol/AUDIT-PROTOCOL-MATRIX.md` |
+| `tck-results/` | Removed (stale Phase 20 compatibility.json; findings incorporated into this document §3–§11) |
+| `tck-results-phase19/` | Not modified → `history/evidence/phase19/` |
 
 **No production source code was modified.** The only change is this new audit document.
 
@@ -577,7 +577,7 @@ No production code modified.
 - `integration/two-agent/server/router.php`
 - `integration/two-agent/src/AgentFactory.php`
 
-**No TCK files modified. No production packages modified.** Full analysis: `AUDIT-TCK-TEST-ENVIRONMENT.md`.
+**No TCK files modified. No production packages modified.** Full analysis: `history/AUDIT-TCK-TEST-ENVIRONMENT.md`.
 
 
 ---
@@ -649,7 +649,7 @@ Per the phase rules, SKIPPED is never converted to PASS. RC-11/RC-12 remain open
 
 ## 17.5 Streaming (separate)
 
-STREAM-ORDER-001 (both transports) concerns streaming event ordering/`statusUpdate` shape and is investigated in `AUDIT-STREAMING-SEMANTICS.md`, kept separate from the unary envelope defects.
+STREAM-ORDER-001 (both transports) concerns streaming event ordering/`statusUpdate` shape and is investigated in `../streaming/AUDIT-STREAMING-SEMANTICS.md`, kept separate from the unary envelope defects.
 
 ## 17.6 Infrastructure
 
