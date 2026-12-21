@@ -33,6 +33,28 @@ Run-level results (full suite, all requirement levels, 263 tests collected each)
 | JSON-RPC | 57 passed / 13 failed / 193 skipped | 57 / 13 / 193 | Yes (identical FAIL sets) |
 | HTTP+JSON | 48 passed / 18 failed / 197 skipped | 48 / 18 / 197 | Yes (identical FAIL sets) |
 
+## 1.1 Post-fix independent re-verification (Phase 26 branch `work/a2a-v1-conformance`)
+
+The Phase 26 production fixes (`b4e81e7`) were independently re-verified against the fixed branch
+by re-running the pinned official TCK (`a2aproject/a2a-tck`, commit `5e6f37c`) against the live
+Forge SUT (`http://127.0.0.1:8098`, researcher agent). Full suite results:
+
+| Transport | Media type spec | Passed | Failed | Skipped | Evidence |
+|---|---|---:|---:|---:|---|
+| JSON-RPC | 1.0.1 (default) | 62 | 8 | 193 | `evidence/phase27/jsonrpc_full_postfix.log` |
+| HTTP+JSON | 1.0.0 | 58 | 8 | 197 | `evidence/phase27/httpjson_full_postfix_1.0.0.log` |
+| HTTP+JSON | 1.0.1 (TCK default) | 56 | 10 | 197 | `evidence/phase27/httpjson_full_postfix_1.0.1.log` |
+
+Notes:
+- The HTTP+JSON `@1.0.1` run adds 2 failures vs. `@1.0.0`: HTTP_JSON-SVC-001 (Content-Type
+  `application/json` instead of `application/a2a+json` required by spec 1.0.1). SVC-001 is a SHOULD
+  requirement, passes under spec 1.0.0, and was already failing pre-fix — it is a pre-existing
+  media-version gap, not introduced by the Phase 26 fixes, and not part of the 19-requirement MUST set.
+- All remaining failures on both transports are classified as non-Forge-MUST defects:
+  CARD-CACHE (SHOULD RC-2, deferred), DM-ART (TCK spec-tension, RC-5/RC-13 mixed),
+  DM-MSG (test-harness text echo, RC-5), plus the pre-existing SHOULD SVC-001 under 1.0.1.
+  Zero remaining failures are unresolved Forge MUST defects.
+
 MUST-level runs (`--level must`, 229 selected each):
 
 | Transport | Run 1 | Run 2 |

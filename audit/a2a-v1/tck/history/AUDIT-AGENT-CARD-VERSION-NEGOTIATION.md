@@ -331,7 +331,7 @@ Result: **57 passed, 52 failed, 154 skipped, 0 errors, 0 blocked; overall compat
 | 3 | Phase 20 implementation + TCC results | `AUDIT-AGENT-CARD-VERSION-NEGOTIATION.md` (§9), `../AUDIT-TCK-RESULTS.md` (Phase 20 section) | Complete |
 | 4 | Production change | `packages/mezzio/src/Handler/AgentCardHandler.php` | Implemented |
 | 5 | Regression tests | `packages/mezzio/tests/Handler/{AgentCardHandler,JsonRpcHandler,RestHandler}Test.php` | Implemented |
-| 6 | Protocol matrix | `../protocol/AUDIT-PROTOCOL-MATRIX.md` | Updated with Phase 20 TCK verification note |
+| 6 | Protocol matrix | `../../protocol/AUDIT-PROTOCOL-MATRIX.md` | Updated with Phase 20 TCK verification note |
 
 ---
 
