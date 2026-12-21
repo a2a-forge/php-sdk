@@ -395,7 +395,90 @@ Only after step 3 can actual conformance evidence replace the current "blocked" 
 
 ---
 
-## 13. Deliverables
+## 12. Phase 21 — Failure Analysis (classification of Phase 20's 52 failures)
+
+**Source:** `AUDIT-TCK-FAILURE-ANALYSIS.md`
+
+Classified all 52 remaining failures into 5 root causes:
+- **TCK JsonRpcClient base-path mismatch** (32 failures): TCK posts JSON-RPC to root `/` while Forge serves at `/a2a`. Not a Forge defect.
+- **HTTP+JSON data model** (12 failures): extra fields, missing artifacts, wrong response type
+- **Content-Type mismatch** (3 failures): `application/a2a+json` instead of `application/json`
+- **Agent card caching headers** (3 failures): missing `Cache-Control`/`ETag`
+- **HTTP status mapping** (3 failures): push notification status, SubscribeToTask 400 vs 404
+
+---
+
+## 12. Phase 22 — Base-Path Revalidation
+
+**Source:** `AUDIT-TCK-BASE-PATH-REVALIDATION.md`
+
+Corrected test-harness routing (no production code):
+- `router.php`: JSON-RPC now accepted at `POST /` in addition to `POST /a2a`
+- `AgentFactory::card()`: advertises JSON-RPC at root, HTTP+JSON at `/a2a`
+
+4 previously blocked JSON-RPC tests now pass:
+- `test_task_not_found_error`
+- `test_task_not_cancelable_error`
+- `test_response_validates_jsonrpc_envelope`
+- `test_content_type_is_application_json`
+
+JSON-RPC Content-Type (JSONRPC-FMT-002) also resolved — requests now hit `JsonRpcHandler` which uses `JSONRPC_MEDIA_TYPE = 'application/json'`.
+
+Full Phase 22 analysis: `AUDIT-TCK-BASE-PATH-REVALIDATION.md`.
+
+---
+
+## 13. Phase 23 — Test Environment Stabilization
+
+**Source:** `AUDIT-TCK-TEST-ENVIRONMENT.md`
+
+**Problem:** PHP built-in server (`php -S`) crashed when SSE streaming clients disconnected. `LazySseStream` generator polls with `usleep()`; client disconnect during `flush()` terminates the single-process server.
+
+**Fix (test infrastructure only):**
+- `router.php`: Added `ignore_user_abort(true)`, `@flush()`, try-catch around body read loop
+- `AgentFactory::serverConfig()`: Added `stream_max_lifetime_seconds => 10` to bound SSE stream lifetime
+
+**Results (two complete runs, identical):**
+
+| Metric | Run 1 | Run 2 |
+|---|---:|---:|
+| Collected | 263 | 263 |
+| Passed | 96 | 96 |
+| Failed | 30 | 30 |
+| Skipped | 137 | 137 |
+| Errors | 0 | 0 |
+| Overall compatibility | 48.4% | 48.4% |
+
+All 30 remaining failures are Forge implementation defects. Zero test-environment discrepancies. Server remained alive throughout both runs.
+
+---
+
+## 14. Phase 24 — Failure Inventory and Remediation Plan
+
+**Source:** `AUDIT-TCK-FAILURE-INVENTORY.md`, `AUDIT-TCK-REMEDIATION-PLAN.md`
+
+**All 30 Phase 23 failures inventoried**, grouped into 12 distinct root causes:
+
+| Priority | Root Cause | Tests | Transports |
+|---|---|---|---|
+| P0 | RC-6: `message:send` returns Task instead of Message | 12, 13 | jsonrpc, http_json |
+| P0 | RC-1: HTTP+JSON Content-Type `application/a2a+json` instead of `application/json` | 26, 29 | http_json |
+| P1 | RC-3: Task serialization includes extra/additional properties | 14, 18, 19, 20, 27 | http_json |
+| P1 | RC-11: SendMessage to terminal task not rejected | 24 | jsonrpc |
+| P1 | RC-8: Push notification wrong error code/status | 15, 16, 28, 30 | jsonrpc, http_json |
+| P2 | RC-4: HTTP+JSON artifact responses omit `artifacts` | 5, 7, 9, 11 | http_json |
+| P2 | RC-5: JSON-RPC artifact responses return executor echo | 4, 6, 8, 10 | jsonrpc |
+| P2 | RC-7: Unknown `taskId` treated as new task | 21, 22 | jsonrpc, http_json |
+| P2 | RC-9: Extended agent card returns -32007 instead of -32004 | 17 | jsonrpc |
+| P2 | RC-10: SubscribeToTask on nonexistent task returns 400 instead of 404 | 23 | http_json |
+| P2 | RC-12: Mismatched contextId/taskId not rejected | 25 | jsonrpc |
+| P3 | RC-2: Agent Card missing caching headers | 1, 2, 3 | agent_card |
+
+**Total:** 12 root causes, 30 failures, all genuine Forge defects. Zero TCK issues. Full remediation plan with proposed fixes in `AUDIT-TCK-REMEDIATION-PLAN.md`.
+
+---
+
+## 15. Deliverables
 
 | # | Deliverable | Location |
 |---|---|---|
@@ -406,6 +489,8 @@ Only after step 3 can actual conformance evidence replace the current "blocked" 
 | 5 | TCK failure analysis (Phase 21) | `AUDIT-TCK-FAILURE-ANALYSIS.md` |
 | 6 | TCK base-path revalidation (Phase 22) | `AUDIT-TCK-BASE-PATH-REVALIDATION.md` |
 | 7 | TCK test environment stabilization (Phase 23) | `AUDIT-TCK-TEST-ENVIRONMENT.md` |
+| 8 | TCK failure inventory (Phase 24) | `AUDIT-TCK-FAILURE-INVENTORY.md` |
+| 9 | TCK remediation plan (Phase 24) | `AUDIT-TCK-REMEDIATION-PLAN.md` |
 
 ---
 

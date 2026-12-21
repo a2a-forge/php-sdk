@@ -60,7 +60,7 @@ Handler coverage (referenced, not separately audited here): `JsonRpcHandler`, `R
 - **Conformant**: Custom RPC codes are in the server-defined range (-32000 to -32099 per JSON-RPC 2.0).
 - **Conformant**: HTTP status codes align with gRPC status semantics (404=NOT_FOUND, 400=INVALID_ARGUMENT/FAILED_PRECONDITION, 405=METHOD_NOT_ALLOWED→FAILED_PRECONDITION, 500=INTERNAL).
 - **Conformant**: ErrorInfo detail is embedded in both REST body and JSON-RPC `data`.
-- **Gap (TCK-identified, Phase 21; partially resolved Phase 22)**: Forge uses `application/a2a+json` (`MEDIA_TYPE`) for HTTP+JSON responses, but spec §11.1 for v1.0.0 recommends `application/json` (`application/a2a+json` is the 1.0.1 media type). Forge declares `protocolVersion: "1.0"` / agent card `"version": "1.0.0"` but emits the 1.0.1 media type for HTTP+JSON (failure HTTP_JSON-SVC-001). JSON-RPC Content-Type failure (JSONRPC-FMT-002) was a symptom of the base-path issue (requests hit `RestHandler` instead of `JsonRpcHandler`, which correctly uses `JSONRPC_MEDIA_TYPE = 'application/json'`) and is resolved by Phase 22.
+- **Gap (TCK-identified, Phase 21; unresolved Phase 24)**: Forge uses `application/a2a+json` (`MEDIA_TYPE`) for HTTP+JSON responses, but spec §11.1 for v1.0.0 recommends `application/json` (`application/a2a+json` is the 1.0.1 media type). Forge declares `protocolVersion: "1.0"` / agent card `"version": "1.0.0"` but emits the 1.0.1 media type for HTTP+JSON (failures RC-1: `test_response_content_type`, `test_error_content_type`). JSON-RPC Content-Type failure (JSONRPC-FMT-002) was a symptom of the base-path issue (requests hit `RestHandler` instead of `JsonRpcHandler`, which correctly uses `JSONRPC_MEDIA_TYPE = 'application/json'`) and is resolved by Phase 22.
 - **Gap (TCK-identified, Phase 21)**: `pushNotificationNotSupported()` uses HTTP 400; TCK expects AIP-193 status code matching PushNotificationNotSupportedError per spec §5.4 (failure CORE-CAP-001-http_json, HTTP_JSON-STATUS-001). `RestHandler::subscribeTask()` does not validate task existence before subscribing, returning 400 instead of 404 `TaskNotFoundError` (failure STREAM-SUB-004-http_json).
 
 ---
@@ -201,7 +201,7 @@ Handler coverage (referenced, not separately audited here): `JsonRpcHandler`, `R
 - **Conformant**: Patch versions ignored (only major.minor compared).
 - **Conformant**: Rejection of non-1.0 versions via `A2aError::versionNotSupported()` (-32009/400).
 - **Note**: `0.3` is the default when absent — immediately rejected since server implements 1.0 only.
-- **TCK verification (Phase 20/21/22/23)**: The official A2A v1.0 TCK (commit `5e6f37c`) was executed against Forge over JSON-RPC and HTTP+JSON after exempting Agent Card discovery from version negotiation. **Phase 20/21: 57 passed, 52 failed, 154 skipped, 0 errors; overall compatibility 27.4%.** Phase 22 resolved the JSON-RPC base-path mismatch (TCK `JsonRpcClient` posts to `"/"` → root; Forge's test-harness router now accepts `POST /` → `JsonRpcHandler` and advertises JSON-RPC at root in the Agent Card). Phase 23 stabilized the test environment: the PHP built-in server crashed when SSE streaming clients disconnected — fixed by adding `ignore_user_abort(true)`, `@flush()`, and try-catch in `router.php`, plus `stream_max_lifetime_seconds=10` in `AgentFactory::serverConfig()` (test infrastructure only, no production code). **Phase 23: 96 passed, 30 failed, 137 skipped, 0 errors; overall compatibility 48.4%, identical across two consecutive runs.** **30 Forge implementation defects remain** (Content-Type for HTTP+JSON, data model, caching headers, status mapping, artifact handling). Full Phase 23 analysis: `AUDIT-TCK-TEST-ENVIRONMENT.md`. See `AUDIT-TCK-RESULTS.md` for raw results.
+- **TCK verification (Phase 20/21/22/23/24)**: The official A2A v1.0 TCK (commit `5e6f37c`) was executed against Forge over JSON-RPC and HTTP+JSON after exempting Agent Card discovery from version negotiation. **Phase 20/21: 57 passed, 52 failed, 154 skipped, 0 errors; overall compatibility 27.4%.** Phase 22 resolved the JSON-RPC base-path mismatch (TCK `JsonRpcClient` posts to `"/"` → root; Forge's test-harness router now accepts `POST /` → `JsonRpcHandler` and advertises JSON-RPC at root in the Agent Card). Phase 23 stabilized the test environment: the PHP built-in server crashed when SSE streaming clients disconnected — fixed by adding `ignore_user_abort(true)`, `@flush()`, and try-catch in `router.php`, plus `stream_max_lifetime_seconds=10` in `AgentFactory::serverConfig()` (test infrastructure only, no production code). **Phase 23: 96 passed, 30 failed, 137 skipped, 0 errors; overall compatibility 48.4%, identical across two consecutive runs.** Phase 24 inventoried all 30 failures into 12 distinct root causes, all genuine Forge implementation defects (zero TCK issues). Full remediation plan: `AUDIT-TCK-REMEDIATION-PLAN.md`. Full inventory: `AUDIT-TCK-FAILURE-INVENTORY.md`.
 
 ---
 
@@ -241,12 +241,14 @@ Handler coverage (referenced, not separately audited here): `JsonRpcHandler`, `R
 
 | Component | Spec coverage | Gaps | Notes |
 |---|---|---|---|
-| Error handling | 9.5, 11.6 | None significant | Custom codes in server-defined range; ErrorInfo embedded in both bindings |
+| Error handling | 9.5, 11.6 | Push notification error codes, extended card error code | -32003/-32004 expected; Forge returns -32601/-32007 |
 | Task store | 4.1.1, 4.2, 4.3, E2 | Single-process only | InMemory is reference impl; Sqlite must reproduce semantics |
-| Object factory | 3.1.2, 4.1.x, 4.2.1 | File/data parts rejected | Intentional text-only agent capability |
-| Agent server | 9.4, 11.3, 14.3 | No default executor | Host provides executor; extended card explicitly unsupported |
+| Object factory | 3.1.2, 4.1.x, 4.2.1 | File/data parts rejected; extra Task properties; Task instead of Message on send | RC-3, RC-4, RC-5, RC-6 in `AUDIT-TCK-FAILURE-INVENTORY.md` |
+| Agent server | 9.4, 11.3, 14.3 | No default executor; unknown taskId treated as new; terminal task not rejected; mismatched contextId not rejected; SubscribeToTask missing existence check | RC-7, RC-11, RC-12, RC-10 in `AUDIT-TCK-FAILURE-INVENTORY.md` |
 | Version negotiator | 3.6 | None | Header + param; 1.0 only; patch ignored |
 | Error response factory | 9.5, 11.6 | None | Dual binding from single A2aError value |
+| Agent Card | 8.2, 8.6 | Missing Cache-Control/max-age/ETag headers | RC-2 in `AUDIT-TCK-FAILURE-INVENTORY.md` |
+| Media type | 11.1 | HTTP+JSON uses `application/a2a+json` instead of `application/json` | RC-1 in `AUDIT-TCK-FAILURE-INVENTORY.md` |
 
 **Overall**: All six components are conformant with A2A Protocol v1.0 for the subsets they implement. No spec violations identified. The audit baseline (Part 1) remains the authoritative record of repository state; this matrix adds component-level spec mapping.
 
