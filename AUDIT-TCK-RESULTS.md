@@ -474,7 +474,42 @@ All 30 remaining failures are Forge implementation defects. Zero test-environmen
 | P2 | RC-12: Mismatched contextId/taskId not rejected | 25 | jsonrpc |
 | P3 | RC-2: Agent Card missing caching headers | 1, 2, 3 | agent_card |
 
-**Total:** 12 root causes, 30 failures, all genuine Forge defects. Zero TCK issues. Full remediation plan with proposed fixes in `AUDIT-TCK-REMEDIATION-PLAN.md`.
+**Total:** 12 root causes, 30 failures — **26 genuine Forge defects + 4 test-harness-only (RC-5)**. Zero TCK issues. Full remediation plan with production/test-harness separation in `AUDIT-TCK-REMEDIATION-PLAN.md`.
+
+---
+
+## 15. Phase 24.1 — Skipped-Test Inventory and Failure Classification Correction
+
+**Source:** `AUDIT-TCK-SKIPPED-TESTS.md`, `AUDIT-TCK-FAILURE-INVENTORY.md`, `AUDIT-TCK-REMEDIATION-PLAN.md`
+
+**Baseline verification:** Git tree at commit `8e88411` confirmed clean; no production code or TCK files were modified in Phase 24.1.
+
+### Skipped-test inventory (137 total)
+
+| Category | Count | Primary transport(s) | Forge position |
+|---|---:|---|---|
+| Transport limitation | 73 | http_json | JSON-RPC not enabled on client side; testing infrastructure cannot exercise JSON-RPC transport |
+| Capability gated | 27 | jsonrpc, http_json | Forge does not advertise required capabilities (authentication, push notifications, extended card, streaming) |
+| Test fixture | 26 | jsonrpc, http_json | Default agent/executor does not produce expected responses for these scenarios |
+| Other | 7 | jsonrpc, http_json | Undocumented or miscellaneous skip reasons in TCK source |
+| Not applicable | 1 | jsonrpc | Scenario outside Forge's supported domain |
+| Optional skipped | 1 | http_json | Client-side optional feature not exercised |
+| Configuration | 2 | jsonrpc | TCK-runner configuration-related skips |
+| Potential defect | 1 | http_json | Suspected Forge or TCK issue requiring investigation |
+
+**Total:** 137 skipped tests across both runs (identical results).
+
+### RC-5 classification correction
+
+RC-5 (JSON-RPC wrong artifact part/content — tests 4, 6, 8, 10) was previously categorized as a production SDK defect. Phase 24.1 confirms it is **test-harness-only**: the `ResearcherExecutor` test fixture always returns `text` parts regardless of the artifact type requested. The production SDK (`A2aObjectFactory`) correctly serializes file and data parts. No production fix is required.
+
+**Updated failure classification:**
+- Total TCK failures: 30
+- Confirmed production SDK defects: 26
+- Test-harness-only failures: 4 (RC-5 tests 4, 6, 8, 10)
+- Inconclusive findings: 0
+
+**Remediation plan** now separates production fixes (11 root causes, 26 failures) from test-harness-only items (RC-5).
 
 ---
 
@@ -491,6 +526,7 @@ All 30 remaining failures are Forge implementation defects. Zero test-environmen
 | 7 | TCK test environment stabilization (Phase 23) | `AUDIT-TCK-TEST-ENVIRONMENT.md` |
 | 8 | TCK failure inventory (Phase 24) | `AUDIT-TCK-FAILURE-INVENTORY.md` |
 | 9 | TCK remediation plan (Phase 24) | `AUDIT-TCK-REMEDIATION-PLAN.md` |
+| 10 | TCK skipped-test inventory (Phase 24.1) | `AUDIT-TCK-SKIPPED-TESTS.md` |
 
 ---
 

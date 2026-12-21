@@ -33,13 +33,13 @@ All 30 failed test IDs are identical across both runs. No test is counted twice 
 | 1 | `test_cache_control_present` | agent_card | `test_agent_card_caching.py` | CARD-CACHE-001 (§8.6.1) | Cache-Control header present on Agent Card | Header missing | RC-2 | Forge defect | 2, 3 | Clients cannot cache agent card; re-fetched on every request | P3 |
 | 2 | `test_cache_control_has_max_age` | agent_card | `test_agent_card_caching.py` | CARD-CACHE-001 (§8.6.1) | Cache-Control includes max-age | Header missing / no max-age | RC-2 | Forge defect | 1, 3 | Clients cannot determine cache freshness | P3 |
 | 3 | `test_etag_present` | agent_card | `test_agent_card_caching.py` | CARD-CACHE-002 (§8.6.1) | ETag header present on Agent Card | Header missing | RC-2 | Forge defect | 1, 2 | Conditional requests not supported; bandwidth wasted | P3 |
-| 4 | `test_task_has_text_artifact[jsonrpc]` | jsonrpc | `test_artifacts.py` | DM-ART-001 (§4.1.3) | Artifact with TextPart containing "Generated text content" | Got 'research: TCK artifact test' (executor echo, not spec content) | RC-5 | Forge defect | 6, 8, 10 | Clients receive incorrect artifact content | P2 |
+| 4 | `test_task_has_text_artifact[jsonrpc]` | jsonrpc | `test_artifacts.py` | DM-ART-001 (§4.1.3) | Artifact with TextPart containing "Generated text content" | Got 'research: TCK artifact test' (executor echo, not spec content) | RC-5 | Test harness only | 6, 8, 10 | Clients receive incorrect artifact content from test executor | P2 |
 | 5 | `test_task_has_text_artifact[http_json]` | http_json | `test_artifacts.py` | DM-ART-001 (§4.1.3) | Artifact with TextPart present | Response contains no artifacts | RC-4 | Forge defect | 7, 9, 11 | Clients cannot retrieve artifacts over HTTP+JSON | P2 |
-| 6 | `test_task_has_file_artifact[jsonrpc]` | jsonrpc | `test_artifacts.py` | DM-ART-001 / DM-PART-001 (§4.1.3) | FilePart (raw or url) with filename "output.txt" | Got 'text' part instead | RC-5 | Forge defect | 4, 8, 10 | File artifacts not interoperable over JSON-RPC | P2 |
+| 6 | `test_task_has_file_artifact[jsonrpc]` | jsonrpc | `test_artifacts.py` | DM-ART-001 / DM-PART-001 (§4.1.3) | FilePart (raw or url) with filename "output.txt" | Got 'text' part instead | RC-5 | Test harness only | 4, 8, 10 | File artifacts not interoperable over JSON-RPC | P2 |
 | 7 | `test_task_has_file_artifact[http_json]` | http_json | `test_artifacts.py` | DM-ART-001 (§4.1.3) | Artifact with FilePart present | Response contains no artifacts | RC-4 | Forge defect | 5, 9, 11 | File artifacts not interoperable over HTTP+JSON | P2 |
-| 8 | `test_task_has_file_url_artifact[jsonrpc]` | jsonrpc | `test_artifacts.py` | DM-ART-001 / DM-PART-001 (§4.1.3) | FilePart with url variant, filename "output.txt" | Got 'text' part instead | RC-5 | Forge defect | 4, 6, 10 | File URL artifacts not interoperable over JSON-RPC | P2 |
+| 8 | `test_task_has_file_url_artifact[jsonrpc]` | jsonrpc | `test_artifacts.py` | DM-ART-001 / DM-PART-001 (§4.1.3) | FilePart with url variant, filename "output.txt" | Got 'text' part instead | RC-5 | Test harness only | 4, 6, 10 | File URL artifacts not interoperable over JSON-RPC | P2 |
 | 9 | `test_task_has_file_url_artifact[http_json]` | http_json | `test_artifacts.py` | DM-ART-001 (§4.1.3) | Artifact with FilePart (url) present | Response contains no artifacts | RC-4 | Forge defect | 5, 7, 11 | File URL artifacts not interoperable over HTTP+JSON | P2 |
-| 10 | `test_task_has_data_artifact[jsonrpc]` | jsonrpc | `test_artifacts.py` | DM-ART-001 / DM-PART-001 (§4.1.3) | DataPart with {"key":"value","count":42} | Got 'text' part instead | RC-5 | Forge defect | 4, 6, 8 | Data artifacts not interoperable over JSON-RPC | P2 |
+| 10 | `test_task_has_data_artifact[jsonrpc]` | jsonrpc | `test_artifacts.py` | DM-ART-001 / DM-PART-001 (§4.1.3) | DataPart with {"key":"value","count":42} | Got 'text' part instead | RC-5 | Test harness only | 4, 6, 8 | Data artifacts not interoperable over JSON-RPC | P2 |
 | 11 | `test_task_has_data_artifact[http_json]` | http_json | `test_artifacts.py` | DM-ART-001 (§4.1.3) | Artifact with DataPart present | Response contains no artifacts | RC-4 | Forge defect | 5, 7, 9 | Data artifacts not interoperable over HTTP+JSON | P2 |
 | 12 | `test_returns_message_with_text_part[jsonrpc]` | jsonrpc | `test_artifacts.py` | DM-MSG-001 (§4.1.6) | Message response with TextPart ("Direct message response") | Got Task object instead of Message | RC-6 | Forge defect | 13 | SendMessage response shape is wrong; clients expecting Message get Task | P1 |
 | 13 | `test_returns_message_with_text_part[http_json]` | http_json | `test_artifacts.py` | DM-MSG-001 (§4.1.6) | Message response with TextPart ("Direct message response") | Got Task object instead of Message | RC-6 | Forge defect | 12 | SendMessage response shape is wrong; clients expecting Message get Task | P1 |
@@ -71,7 +71,7 @@ All 30 failed test IDs are identical across both runs. No test is counted twice 
 | RC-2 | Agent Card missing `Cache-Control`, `max-age`, `ETag` headers | 1, 2, 3 | agent_card | §8.6.1 (SHOULD) | Yes |
 | RC-3 | Task serialization includes extra/additional properties (`id`, `contextId`, `status`, `artifacts`) | 14, 18, 19, 20, 27 | http_json | DM-TASK-001 (§4.1.1), HTTP_JSON-FMT-001 (§11.1) | Yes |
 | RC-4 | HTTP+JSON artifact responses omit `artifacts` field entirely | 5, 7, 9, 11 | http_json | DM-ART-001 (§4.1.3) | Yes |
-| RC-5 | JSON-RPC artifact responses return executor echo instead of spec-shaped parts | 4, 6, 8, 10 | jsonrpc | DM-ART-001 (§4.1.3), DM-PART-001 (§4.1.3) | Yes |
+| RC-5 | JSON-RPC artifact responses return executor echo instead of spec-shaped parts | 4, 6, 8, 10 | jsonrpc | DM-ART-001 (§4.1.3), DM-PART-001 (§4.1.3) | No |
 | RC-6 | `message:send` returns Task instead of Message | 12, 13 | jsonrpc, http_json | DM-MSG-001 (§4.1.6) | Yes |
 | RC-7 | Unknown `taskId` treated as new task instead of `TaskNotFoundError` | 21, 22 | jsonrpc, http_json | CORE-MULTI-004 (§3.1.1) | Yes |
 | RC-8 | Push notification returns wrong error code/status (-32601/405 instead of -32003/400) | 15, 16, 28, 30 | jsonrpc, http_json | CORE-CAP-001 (§3.4), HTTP_JSON-STATUS-001 (§5.4) | Yes |
@@ -80,7 +80,7 @@ All 30 failed test IDs are identical across both runs. No test is counted twice 
 | RC-11 | SendMessage to terminal task not rejected | 24 | jsonrpc | CORE-SEND-002 (§3.1.6) | Yes |
 | RC-12 | SendMessage with mismatching contextId/taskId not rejected | 25 | jsonrpc | CORE-MULTI-006 (§3.1.4) | Yes |
 
-All 30 failures are genuine Forge implementation defects. Zero TCK issues, zero ambiguities, zero inconclusive findings.
+26 failures are genuine Forge implementation defects; 4 are test-harness-only (RC-5). Zero TCK issues, zero ambiguities, zero inconclusive findings.
 
 ---
 
@@ -91,7 +91,7 @@ All 30 failures are genuine Forge implementation defects. Zero TCK issues, zero 
 | HTTP+JSON Content-Type (`application/a2a+json`) | Confirmed | RC-1 (tests 26, 29) — still present |
 | Agent Card caching headers | Confirmed | RC-2 (tests 1, 2, 3) — still present |
 | Task data model extra fields | Confirmed | RC-3 (tests 14, 18, 19, 20, 27) — still present |
-| Missing artifacts | Partially confirmed | RC-4 (tests 5, 7, 9, 11) — HTTP+JSON only; JSON-RPC has wrong content (RC-5) |
+| Missing artifacts | Partially confirmed | RC-4 (tests 5, 7, 9, 11) — HTTP+JSON only; JSON-RPC has wrong content (RC-5, test-harness only) |
 | `message:send` returns Task not Message | Confirmed | RC-6 (tests 12, 13) — still present |
 | Unknown taskId treated as new task | Confirmed | RC-7 (tests 21, 22) — still present |
 | SubscribeToTask validation | Confirmed | RC-10 (test 23) — still present |
@@ -101,11 +101,19 @@ All 30 failures are genuine Forge implementation defects. Zero TCK issues, zero 
 | Extended card wrong error code | Confirmed | RC-9 (test 17) — still present |
 
 **New findings in Phase 24 (not previously catalogued):**
-- RC-5: JSON-RPC wrong artifact part/content (tests 4, 6, 8, 10) — previously attributed to RC-4 generically
+- RC-5: JSON-RPC wrong artifact part/content (tests 4, 6, 8, 10) — previously attributed to RC-4 generically; reclassified in Phase 24.1 as **test-harness-only** (ResearcherExecutor returns hardcoded text artifacts; production SDK `A2aObjectFactory` correctly serializes all part types)
 - RC-11: Terminal task message not rejected (test 24) — new category
 - RC-12: Mismatched contextId/taskId not rejected (test 25) — new category
 
-**Distinct root cause count:** 12 (not 20 as previously estimated — Phase 21 could not properly classify tests blocked by the base-path issue)
+**Distinct root cause count:** 12 (11 production defects + 1 test-harness-only)
+
+**Failure classification summary:**
+| Category | Count |
+|---|---:|
+| Total TCK failures | 30 |
+| Confirmed production SDK defects | 26 |
+| Test-harness-only failures | 4 (RC-5 tests 4, 6, 8, 10) |
+| Inconclusive findings | 0 |
 
 ---
 
@@ -113,7 +121,7 @@ All 30 failures are genuine Forge implementation defects. Zero TCK issues, zero 
 
 **Primary evidence:** JUnit XML from Phase 23 runs 1 and 2 — identical failure identities.
 
-**Forge source files implicated:**
+**Forge source files implicated (production SDK):**
 - `packages/mezzio/src/Handler/RestHandler.php` — HTTP+JSON binding: Content-Type, task serialization, subscribe task, push notification route
 - `packages/mezzio/src/Handler/JsonRpcHandler.php` — JSON-RPC binding: error codes, push notification method, task serialization
 - `packages/mezzio/src/Handler/AgentCardHandler.php` — Agent Card: missing caching headers
@@ -121,7 +129,9 @@ All 30 failures are genuine Forge implementation defects. Zero TCK issues, zero 
 - `packages/mezzio/src/ErrorResponseFactory.php` — Error serialization: HTTP status codes, JSON-RPC codes
 - `packages/core/src/A2aError.php` — Error definitions: rpcCode/httpStatus mappings
 - `packages/core/src/A2aProtocol.php` — Constants: MEDIA_TYPE `application/a2a+json`
-- `integration/two-agent/src/ResearcherExecutor.php` — Test executor: returns hardcoded text artifacts instead of spec-shaped parts
+
+**Test harness files implicated (not production SDK):**
+- `integration/two-agent/src/ResearcherExecutor.php` — Test executor: returns hardcoded text artifacts instead of spec-shaped parts (RC-5, test-harness only)
 - `integration/two-agent/src/AgentFactory.php` — Harness: agent card capabilities, server config
 
 **TCK source files implicated:**

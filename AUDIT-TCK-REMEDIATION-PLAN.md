@@ -21,14 +21,13 @@
 | **P1** | RC-11: SendMessage to terminal task not rejected | 24 | jsonrpc | 1 | CORE-SEND-002 (§3.1.6) |
 | **P1** | RC-8: Push notification wrong error code/status (-32601/405 instead of -32003/400) | 15, 16, 28, 30 | jsonrpc, http_json | 4 | CORE-CAP-001 (§3.4), HTTP_JSON-STATUS-001 (§5.4) |
 | **P2** | RC-4: HTTP+JSON artifact responses omit `artifacts` | 5, 7, 9, 11 | http_json | 4 | DM-ART-001 (§4.1.3) |
-| **P2** | RC-5: JSON-RPC artifact responses return executor echo instead of spec parts | 4, 6, 8, 10 | jsonrpc | 4 | DM-ART-001 (§4.1.3), DM-PART-001 (§4.1.3) |
 | **P2** | RC-7: Unknown `taskId` treated as new task instead of `TaskNotFoundError` | 21, 22 | jsonrpc, http_json | 2 | CORE-MULTI-004 (§3.1.1) |
 | **P2** | RC-9: Extended agent card returns -32007 instead of -32004 | 17 | jsonrpc | 1 | CORE-CAP-003 (§4.4) |
 | **P2** | RC-10: SubscribeToTask on nonexistent task returns 400 instead of 404 | 23 | http_json | 1 | STREAM-SUB-004 (§3.6) |
 | **P2** | RC-12: SendMessage with mismatching contextId/taskId not rejected | 25 | jsonrpc | 1 | CORE-MULTI-006 (§3.1.4) |
 | **P3** | RC-2: Agent Card missing `Cache-Control`, `max-age`, `ETag` | 1, 2, 3 | agent_card | 3 | §8.6.1 (SHOULD) |
 
-**Totals:** 12 root causes, 30 tests, P0=2, P1=5, P2=16, P3=3
+**Totals:** 11 production root causes + 1 test-harness root cause, 26 production failures + 4 test-harness failures, P0=2, P1=5, P2=5, P3=3
 
 ---
 
@@ -137,18 +136,32 @@
 
 ---
 
-### RC-5 — JSON-RPC Wrong Artifact Part/Content (P2)
+### RC-5 — JSON-RPC Wrong Artifact Part/Content (Test Harness Only, Not Production)
 
-**Specification:** A2A v1.0 DM-ART-001 (§4.1.3), DM-PART-001 (§4.1.3) — Artifacts must use oneof part semantics (text, file, or data). The ResearcherExecutor returns hardcoded text artifacts regardless of what the TCK requests.
+**Specification:** A2A v1.0 DM-ART-001 (§4.1.3), DM-PART-001 (§4.1.3) — Artifacts must use oneof part semantics (text, file, or data).
 
-**Proposed fix:** This is a test harness issue (`ResearcherExecutor` in `integration/two-agent/src/`), not production code. The executor returns `['text' => 'research: ' . $input]` for all artifact types. To make TCK artifact tests pass, the executor would need to return spec-shaped parts based on the input message. However, this is test infrastructure only — production agents will produce their own artifacts.
+**Classification:** Test-harness-only failure, NOT a production SDK defect.
+
+**Evidence:** The `ResearcherExecutor` (`integration/two-agent/src/ResearcherExecutor.php:102-107`) is a test-harness double that always returns artifacts with `text` parts, regardless of what the TCK requests:
+```php
+artifacts: [[
+    'artifactId' => $taskId,
+    'name' => 'result',
+    'parts' => [['text' => 'research: ' . $input]],
+]],
+```
+The production SDK's `A2aObjectFactory::taskFromExecutionResult()` (`packages/mezzio/src/A2aObjectFactory.php`) correctly serializes whatever artifacts the executor provides, including file and data parts. No production serialization path was found to be defective.
+
+**Impact on TCK results:** 4 JSON-RPC artifact tests fail because the test fixture executor doesn't produce the requested artifact types (file, data, or specific text content). These failures disappear when a production agent provides proper artifacts.
+
+**Remediation:** None required in production SDK. The `ResearcherExecutor` test fixture could be enhanced to return spec-shaped parts based on input message content, but this is test infrastructure only.
 
 **Affected files:**
-- `integration/two-agent/src/ResearcherExecutor.php:102-107` — hardcoded artifacts
+- `integration/two-agent/src/ResearcherExecutor.php:102-107` — hardcoded text artifacts (test harness only)
 
 **Regression tests:** `test_task_has_text_artifact[jsonrpc]`, `test_task_has_file_artifact[jsonrpc]`, `test_task_has_file_url_artifact[jsonrpc]`, `test_task_has_data_artifact[jsonrpc]`
 
-**Compatibility risk:** None (test infrastructure only). Production code unaffected.
+**Compatibility risk:** None — test infrastructure only. Production code unaffected.
 
 ---
 
@@ -239,12 +252,12 @@
 | 4 | RC-11 (Terminal task) | — | Independent, P1 |
 | 5 | RC-8 (Push notification) | — | Independent, P1 |
 | 6 | RC-4 (Missing artifacts) | — | Independent, P2 |
-| 7 | RC-5 (Wrong artifact parts) | — | Test harness only, independent |
-| 8 | RC-7 (Unknown taskId) | RC-12 | Both involve task ID validation |
-| 9 | RC-12 (Mismatched contextId) | — | Independent, P2 |
-| 10 | RC-9 (Extended card) | — | Independent, P2 |
-| 11 | RC-10 (Subscribe task) | — | Independent, P2 |
-| 12 | RC-2 (Caching headers) | — | P3, SHOULD-level, additive |
+| 7 | RC-7 (Unknown taskId) | RC-12 | Both involve task ID validation |
+| 8 | RC-12 (Mismatched contextId) | — | Independent, P2 |
+| 9 | RC-9 (Extended card) | — | Independent, P2 |
+| 10 | RC-10 (Subscribe task) | — | Independent, P2 |
+| 11 | RC-2 (Caching headers) | — | P3, SHOULD-level, additive |
+| — | RC-5 (Test harness only) | — | Not a production fix; optional test-fixture enhancement |
 
 ---
 
@@ -264,6 +277,7 @@ For each fix, the following regression tests should be added or verified:
 | RC-11 | Unit test for terminal task rejection | `test_send_message_to_terminal_task[jsonrpc]` |
 | RC-12 | Unit test for contextId/taskId mismatch | `test_reject_mismatching_context[jsonrpc]` |
 | RC-2 | Unit test for Agent Card caching headers | `test_cache_control_*` (x3) |
+| RC-5 | None (test harness only) | `test_task_has_*_artifact[jsonrpc]` (x4) |
 
 ---
 
@@ -281,6 +295,7 @@ For each fix, the following regression tests should be added or verified:
 | RC-11 | No (error behavior) | Terminal task clients benefit from error | None needed |
 | RC-12 | No (error behavior) | Context mismatch clients benefit from error | None needed |
 | RC-2 | No (header addition) | None | None needed |
+| RC-5 | N/A (test harness) | None | None needed |
 
 ---
 
@@ -303,11 +318,12 @@ For each fix, the following regression tests should be added or verified:
 
 ## 7. Validation Checklist
 
-- [ ] All 30 failed test IDs accounted for in this plan
+- [ ] All 30 failed test IDs accounted for in this plan (26 production + 4 test-harness)
 - [ ] Run 1 and Run 2 failure identities verified identical
 - [ ] Every root cause supported by source or protocol evidence
 - [ ] No historical finding incorrectly presented as current defect
 - [ ] All skipped tests (137) remain separately documented
+- [ ] RC-5 classified as test-harness only (not production defect)
 - [ ] Product-level streaming concerns remain visible
 - [ ] No production code modified in this phase
 - [ ] No official TCK files modified
@@ -320,7 +336,8 @@ For each fix, the following regression tests should be added or verified:
 |---|---|---|---|
 | P0 | 2 (RC-1, RC-6) | 4 | 1-2 days |
 | P1 | 3 (RC-3, RC-8, RC-11) | 10 | 2-3 days |
-| P2 | 6 (RC-4, RC-5, RC-7, RC-9, RC-10, RC-12) | 13 | 3-4 days |
+| P2 | 5 (RC-4, RC-7, RC-9, RC-10, RC-12) | 9 | 2-3 days |
 | P3 | 1 (RC-2) | 3 | 0.5 day |
+| — | 1 (RC-5, test harness) | 4 | N/A (test fixture) |
 
-**Total:** 12 root causes, 30 tests, approximately 7-10 days of development effort.
+**Total:** 11 production root causes + 1 test-harness root cause, 26 production failures + 4 test-harness failures, approximately 6-9 days of production development effort.
