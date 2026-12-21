@@ -159,7 +159,8 @@ final class TaskEventStreamFactoryTest extends TestCase
 
         self::assertStringContainsString('m1', $body);
         self::assertStringContainsString('m2', $body);
-        self::assertStringContainsString('"final":true', $body);
+        // Terminal state is conveyed by the status, not a non-spec 'final' flag (spec 4.2.1).
+        self::assertStringContainsString('TASK_STATE_COMPLETED', $body);
     }
 
     #[Test]

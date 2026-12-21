@@ -91,14 +91,17 @@ final class RestHandlerTest extends TestCase
         self::assertSame('1.0', $response->getHeaderLine(A2aProtocol::HEADER_VERSION));
 
         $body = Requests::body($response);
-        // REST: the response body IS the Message (no result wrapper).
+        // REST: message:send wraps the Message in a "message" member (spec 4.1.6),
+        // not a JSON-RPC "result" wrapper, and not a bare Task.
+        self::assertArrayHasKey('message', $body);
         self::assertArrayNotHasKey('task', $body);
-        self::assertArrayNotHasKey('status', $body);
-        self::assertArrayNotHasKey('artifacts', $body);
-        self::assertSame('ROLE_AGENT', $body['role']);
-        self::assertSame('answer: hi', $body['parts'][0]['text']);
-        self::assertArrayHasKey('taskId', $body);
-        self::assertArrayNotHasKey('jsonrpc', $body);
+        $message = $body['message'];
+        self::assertArrayNotHasKey('status', $message);
+        self::assertArrayNotHasKey('artifacts', $message);
+        self::assertSame('ROLE_AGENT', $message['role']);
+        self::assertSame('answer: hi', $message['parts'][0]['text']);
+        self::assertArrayHasKey('taskId', $message);
+        self::assertArrayNotHasKey('jsonrpc', $message);
     }
 
     #[Test]
@@ -138,7 +141,8 @@ final class RestHandlerTest extends TestCase
         self::assertSame('TASK_STATE_WORKING', $frames[1]['statusUpdate']['status']['state']);
         self::assertSame('answer: hi', $frames[2]['artifactUpdate']['artifact']['parts'][0]['text']);
         self::assertSame('TASK_STATE_COMPLETED', $frames[3]['statusUpdate']['status']['state']);
-        self::assertTrue($frames[3]['statusUpdate']['final']);
+        // No non-spec 'final' flag on statusUpdate (spec 4.2.1).
+        self::assertArrayNotHasKey('final', $frames[3]['statusUpdate']);
     }
 
     #[Test]
@@ -176,7 +180,7 @@ final class RestHandlerTest extends TestCase
             $this->post(A2aProtocol::BASE_PATH . A2aProtocol::PATH_MESSAGE_SEND, self::sendBody()),
         );
 
-        $response = $this->get(A2aProtocol::BASE_PATH . A2aProtocol::PATH_TASKS . '/' . $sent['taskId'] . ':subscribe');
+        $response = $this->get(A2aProtocol::BASE_PATH . A2aProtocol::PATH_TASKS . '/' . $sent['message']['taskId'] . ':subscribe');
 
         self::assertStringContainsString('UNSUPPORTED_OPERATION', (string) $response->getBody());
         self::assertStringNotContainsString('text/event-stream', $response->getHeaderLine('Content-Type'));
@@ -231,8 +235,8 @@ final class RestHandlerTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
         $body = Requests::body($response);
-        self::assertSame('ROLE_AGENT', $body['role']);
-        self::assertSame('answer: hi', $body['parts'][0]['text']);
+        self::assertSame('ROLE_AGENT', $body['message']['role']);
+        self::assertSame('answer: hi', $body['message']['parts'][0]['text']);
     }
 
     #[Test]
@@ -247,7 +251,7 @@ final class RestHandlerTest extends TestCase
             $this->get(A2aProtocol::BASE_PATH . A2aProtocol::PATH_TASKS . '/' . $id),
         );
 
-        self::assertSame($id, $body['id']);
+        self::assertSame($id, $body['task']['id']);
     }
 
     #[Test]
@@ -278,7 +282,7 @@ final class RestHandlerTest extends TestCase
         $sent = Requests::body(
             $this->post(A2aProtocol::BASE_PATH . A2aProtocol::PATH_MESSAGE_SEND, self::sendBody()),
         );
-        $id = $sent['taskId'];
+        $id = $sent['message']['taskId'];
 
         $response = $this->post(A2aProtocol::BASE_PATH . A2aProtocol::PATH_TASKS . '/' . $id . ':cancel');
         $body     = Requests::body($response);
@@ -453,8 +457,8 @@ final class RestHandlerTest extends TestCase
             ),
         );
 
-        self::assertSame('TASK_STATE_FAILED', $body['status']['state']);
-        self::assertSame('boom', $body['status']['message']['parts'][0]['text']);
+        self::assertSame('TASK_STATE_FAILED', $body['task']['status']['state']);
+        self::assertSame('boom', $body['task']['status']['message']['parts'][0]['text']);
     }
 
     #[Test]
@@ -470,7 +474,7 @@ final class RestHandlerTest extends TestCase
         $body     = Requests::body($response);
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertSame('TASK_STATE_FAILED', $body['status']['state']);
+        self::assertSame('TASK_STATE_FAILED', $body['task']['status']['state']);
     }
 
     #[Test]
@@ -479,7 +483,7 @@ final class RestHandlerTest extends TestCase
         $sent = Requests::body(
             $this->post(A2aProtocol::BASE_PATH . A2aProtocol::PATH_MESSAGE_SEND, self::sendBody()),
         );
-        $id = $sent['taskId'];
+        $id = $sent['message']['taskId'];
 
         self::assertCount(1, $this->tasks->all());
         self::assertNotNull($this->tasks->get($id));

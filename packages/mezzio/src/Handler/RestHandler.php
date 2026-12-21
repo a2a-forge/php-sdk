@@ -115,6 +115,15 @@ final readonly class RestHandler implements RequestHandlerInterface
         $path   = $this->path($request);
         $method = $request->getMethod();
 
+        // Push-notification operations are unsupported by this agent (the
+        // agent card advertises pushNotifications=false). Per spec 3.4 they
+        // MUST return PushNotificationNotSupportedError (-32003 / HTTP 400)
+        // rather than a generic invalid-request or 405. Matches both the
+        // /pushNotificationConfigs and /pushNotifications paths.
+        if (str_contains($path, 'pushNotification')) {
+            throw A2aError::pushNotificationNotSupported();
+        }
+
         if ($path === A2aProtocol::PATH_MESSAGE_SEND && $method === 'POST') {
             return $this->sendMessage($this->body($request));
         }
@@ -133,7 +142,9 @@ final readonly class RestHandler implements RequestHandlerInterface
 
         $taskId = $this->taskIdFromPath($path);
 
-        if ($taskId !== null && $method === 'GET' && str_contains($path, ':subscribe')) {
+        // SubscribeToTask is delivered over a streaming response; the HTTP+JSON
+        // binding uses POST (JSON-RPC and some bindings use GET). Support both.
+        if ($taskId !== null && ($method === 'GET' || $method === 'POST') && str_contains($path, ':subscribe')) {
             return $this->subscribeTask($taskId);
         }
 
@@ -161,7 +172,7 @@ final readonly class RestHandler implements RequestHandlerInterface
         if ($this->returnImmediately($body)) {
             $record = $this->service->submit($this->buildRequest($body));
 
-            return $this->json($this->objects->taskFromRecord($record));
+            return $this->json(['task' => $this->objects->taskFromRecord($record)]);
         }
 
         $result = $this->service->run($this->buildRequest($body));
@@ -172,7 +183,7 @@ final readonly class RestHandler implements RequestHandlerInterface
         if ($result->state === A2aTaskState::Completed && $result->messages !== []) {
             $message = $result->messages[0];
 
-            return $this->json($this->objects->wireMessage(
+            return $this->json(['message' => $this->objects->wireMessage(
                 new A2aMessage(
                     $message->messageId,
                     $message->contextId,
@@ -181,10 +192,10 @@ final readonly class RestHandler implements RequestHandlerInterface
                     $message->metadata,
                 ),
                 $result->taskId,
-            ));
+            )]);
         }
 
-        return $this->json($this->objects->taskFromExecutionResult($result));
+        return $this->json(['task' => $this->objects->taskFromExecutionResult($result)]);
     }
 
     /**
@@ -211,6 +222,13 @@ final readonly class RestHandler implements RequestHandlerInterface
             throw A2aError::invalidParams('Task id is required for SubscribeToTask.');
         }
 
+        // Spec 3.1.6 / 3.4.2 (STREAM-SUB-004, CORE-MULTI-004): subscribing to
+        // a non-existent task MUST return TaskNotFound (404 / -32001), not a
+        // stream or a generic 400.
+        if (!$this->tasks->has($taskId)) {
+            throw A2aError::taskNotFound($taskId);
+        }
+
         $stream = $this->streaming->startForSubscribe($taskId, TaskEventStreamFactory::sseChunk(...));
 
         return $this->sseResponse($stream);
@@ -231,7 +249,7 @@ final readonly class RestHandler implements RequestHandlerInterface
     {
         $record = $this->tasks->get($taskId);
 
-        return $this->json($this->objects->taskFromRecord($record));
+        return $this->json(['task' => $this->objects->taskFromRecord($record)]);
     }
 
     /**
@@ -305,8 +323,15 @@ final readonly class RestHandler implements RequestHandlerInterface
         /** @var mixed $rawTaskId */
         $rawTaskId = $message['taskId'] ?? null;
 
-        if (is_string($rawTaskId) && $rawTaskId !== '' && $this->tasks->has($rawTaskId)) {
-            return $rawTaskId;
+        if (is_string($rawTaskId) && $rawTaskId !== '') {
+            if ($this->tasks->has($rawTaskId)) {
+                return $rawTaskId;
+            }
+
+            // Spec 3.4.2 (CORE-MULTI-004): a client-supplied taskId that does
+            // not correspond to an existing task MUST yield TaskNotFound
+            // (404 / -32001), not a silently created new task.
+            throw A2aError::taskNotFound($rawTaskId);
         }
 
         return A2aMessage::newId();

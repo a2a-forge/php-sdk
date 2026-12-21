@@ -129,6 +129,14 @@ final readonly class JsonRpcHandler implements RequestHandlerInterface
             throw A2aError::invalidRequest('"jsonrpc" must be "2.0".');
         }
 
+        // Push-notification operations are unsupported by this agent (the
+        // agent card advertises pushNotifications=false). Per spec 3.4 they
+        // MUST return PushNotificationNotSupportedError (-32003 / HTTP 400)
+        // rather than a generic method-not-found.
+        if (str_contains($method, 'PushNotification')) {
+            throw A2aError::pushNotificationNotSupported();
+        }
+
         /** @var mixed $rawParams */
         $rawParams = $payload['params'] ?? [];
         $params    = is_array($rawParams) ? $rawParams : [];
@@ -304,7 +312,12 @@ final readonly class JsonRpcHandler implements RequestHandlerInterface
 
     private function extendedCard(string|int|null $id): ResponseInterface
     {
-        throw A2aError::extendedAgentCardNotConfigured();
+        // Spec 3.3.4 (CORE-CAP-003): when the agent card does not advertise
+        // extendedAgentCard support, GetExtendedAgentCard MUST return
+        // UnsupportedOperationError (-32004 / HTTP 405), not
+        // ExtendedAgentCardNotConfiguredError (-32007), which is reserved for
+        // the "declared supported but not configured" case (CARD-EXT-002).
+        throw A2aError::unsupportedOperation('Extended agent card is not supported.');
     }
 
     /**
@@ -342,11 +355,12 @@ final readonly class JsonRpcHandler implements RequestHandlerInterface
      * Task ids are server-generated (spec 3.1.1).
      *
      * A client-supplied taskId is only a reference to work that already
-     * exists: continuing an InputRequired task, say. If it does not resolve,
-     * this is a new task and the server assigns the id. That is deliberately
-     * more permissive than rejecting the request, because the alternative
-     * breaks clients that send an id for correlation and expect the server to
-     * own it anyway.
+     * exists: continuing an InputRequired task, say. Per spec 3.4.2
+     * (CORE-MULTI-004), if a client supplies a taskId that does not
+     * correspond to an existing task, the agent MUST return
+     * TaskNotFoundError (-32001 / HTTP 404) — it must NOT silently create a
+     * new task under that id. Only when no taskId is supplied does the
+     * server generate a new one.
      *
      * @param array<array-key, mixed> $message
      */
@@ -355,8 +369,12 @@ final readonly class JsonRpcHandler implements RequestHandlerInterface
         /** @var mixed $rawTaskId */
         $rawTaskId = $message['taskId'] ?? null;
 
-        if (is_string($rawTaskId) && $rawTaskId !== '' && $this->tasks->has($rawTaskId)) {
-            return $rawTaskId;
+        if (is_string($rawTaskId) && $rawTaskId !== '') {
+            if ($this->tasks->has($rawTaskId)) {
+                return $rawTaskId;
+            }
+
+            throw A2aError::taskNotFound($rawTaskId);
         }
 
         return A2aMessage::newId();
