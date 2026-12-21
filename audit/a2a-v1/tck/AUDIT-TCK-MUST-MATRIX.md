@@ -50,10 +50,12 @@ Notes:
   `application/json` instead of `application/a2a+json` required by spec 1.0.1). SVC-001 is a SHOULD
   requirement, passes under spec 1.0.0, and was already failing pre-fix — it is a pre-existing
   media-version gap, not introduced by the Phase 26 fixes, and not part of the 19-requirement MUST set.
-- All remaining failures on both transports are classified as non-Forge-MUST defects:
-  CARD-CACHE (SHOULD RC-2, deferred), DM-ART (TCK spec-tension, RC-5/RC-13 mixed),
-  DM-MSG (test-harness text echo, RC-5), plus the pre-existing SHOULD SVC-001 under 1.0.1.
-  Zero remaining failures are unresolved Forge MUST defects.
+- All remaining MUST failures on both transports are classified by root cause in §2.1:
+  Forge defects (RC-7, RC-8, RC-9, RC-10, RC-13), a streaming investigation item
+  (STREAM-ORDER-001), and mixed-classification items (DM-ART-001, DM-MSG-001).
+  SHOULD-level items (CARD-CACHE RC-2 deferred; SVC-001 pre-existing under 1.0.1)
+  are not part of the 19-requirement MUST set. Zero remaining MUST failures are
+  unclassified; none are implied to be fixed.
 
 MUST-level runs (`--level must`, 229 selected each):
 

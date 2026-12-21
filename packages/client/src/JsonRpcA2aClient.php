@@ -541,6 +541,11 @@ final class JsonRpcA2aClient implements A2aClientInterface
 
         $a2aMessage = A2aMessage::fromArray($message);
 
+        $metadata = [];
+        if ($httpStatus < 200 || $httpStatus >= 300) {
+            $metadata[self::META_HTTP_STATUS] = $httpStatus;
+        }
+
         return new ExecutionResult(
             $taskId,
             $contextId,
@@ -548,7 +553,7 @@ final class JsonRpcA2aClient implements A2aClientInterface
             [$a2aMessage],
             [],
             null,
-            [],
+            $metadata,
         );
     }
 
