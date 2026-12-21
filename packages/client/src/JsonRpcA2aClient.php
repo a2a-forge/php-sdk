@@ -366,6 +366,38 @@ final class JsonRpcA2aClient implements A2aClientInterface
             ];
         }
 
+        // Spec 4.1.6: an immediately completed SendMessage may return a
+        // Message directly instead of a Task. Recognize and convert it
+        // before falling through to Task extraction.
+        if (isset($decoded['result']['message']) && is_array($decoded['result']['message'])) {
+            $message = $decoded['result']['message'];
+
+            // A valid Message MUST carry a non-empty "parts" array (spec 4.1.4);
+            // anything else is a malformed response.
+            $parts = $message['parts'] ?? null;
+            if (! is_array($parts) || $parts === []) {
+                return [
+                    'result'            => $this->transportFailureResult(
+                        $fallbackTaskId,
+                        $fallbackContextId,
+                        self::TRANSPORT_INVALID_RESPONSE,
+                        $status,
+                    ),
+                    'transportCategory' => self::TRANSPORT_INVALID_RESPONSE,
+                ];
+            }
+
+            return [
+                'result'            => $this->messageToResult(
+                    $message,
+                    $fallbackTaskId,
+                    $fallbackContextId,
+                    $status,
+                ),
+                'transportCategory' => null,
+            ];
+        }
+
         $task = self::extractTask($decoded);
 
         if ($task === null) {
@@ -484,6 +516,39 @@ final class JsonRpcA2aClient implements A2aClientInterface
             array_values($artifacts),
             $error,
             $metadata,
+        );
+    }
+
+    /**
+     * Convert a Message-shaped JSON-RPC result (spec 4.1.6) into an
+     * immediately completed ExecutionResult.
+     *
+     * The wire-level `taskId` is read from the original message payload and
+     * passed explicitly into ExecutionResult, since A2aMessage does not
+     * retain taskId.
+     *
+     * @param array<string, mixed> $message
+     */
+    private function messageToResult(array $message, string $fallbackTaskId, string $fallbackContextId, int $httpStatus): ExecutionResult
+    {
+        $taskId = is_string($message['taskId'] ?? null) && $message['taskId'] !== ''
+            ? $message['taskId']
+            : $fallbackTaskId;
+
+        $contextId = is_string($message['contextId'] ?? null) && $message['contextId'] !== ''
+            ? $message['contextId']
+            : $fallbackContextId;
+
+        $a2aMessage = A2aMessage::fromArray($message);
+
+        return new ExecutionResult(
+            $taskId,
+            $contextId,
+            A2aTaskState::Completed,
+            [$a2aMessage],
+            [],
+            null,
+            [],
         );
     }
 

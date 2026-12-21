@@ -426,7 +426,7 @@ final class TwoAgentInteropTest extends TestCase
         /** @var array<string, mixed> $task */
         $task = json_decode((string) $body, true, 512, JSON_THROW_ON_ERROR);
 
-        self::assertSame('TASK_STATE_SUBMITTED', $task['status']['state']);
-        self::assertNotSame('', $task['id']);
+        self::assertSame('TASK_STATE_SUBMITTED', $task['task']['status']['state']);
+        self::assertNotSame('', $task['task']['id']);
     }
 }
