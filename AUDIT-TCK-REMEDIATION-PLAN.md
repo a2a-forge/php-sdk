@@ -1,13 +1,13 @@
 # A2A Forge — TCK Remediation Plan (Phase 24/25)
 
-**Status:** Partially complete — RC-1 (Content-Type) and RC-6 (Message vs Task) remediated and committed in Phase 25. Remaining root causes open.
+**Status:** Phase 26 reassessment — RC-1 verified; RC-6 PARTIAL (JSON-RPC resolved, HTTP+JSON envelope RC-13 remains); RC-11/RC-12 unverified (SKIPPED in fresh run); RC-13 added. Prioritized by confirmed MUST defects first. Investigative plan only; no production code modified in Phase 26.
 
-**Starting commit:** `f8186af` (Phase 23)
-**Branch:** `main`
+**Starting commit:** `2fd3dcf` (Phase 25)
+**Branch:** `work/a2a-v1-conformance`
 
 **TCK:** `a2aproject/a2a-tck`, commit `5e6f37c2d38eb3d7684686243c34d365c83df49b` (v1.0.0)
 
-**Source:** `AUDIT-TCK-FAILURE-INVENTORY.md` (30 failures, 12 root causes; RC-1 and RC-6 resolved)
+**Source:** Fresh Phase 26 TCK runs (two runs per transport, reproducible) + `AUDIT-TCK-MUST-MATRIX.md` (115 MUST: 35 PASS / 19 FAIL / 38 SKIPPED / 7 MANUAL / 16 NOT TESTED). Phase 24 inventory (30 failures) is historical and superseded for current status.
 
 ---
 
@@ -15,19 +15,23 @@
 
 | Priority | Root Cause | Affected Tests | Transport(s) | Tests Blocked | Spec | Status |
 |---|---|---|---|---|---|---|
-| **P0** | RC-6: `message:send` returns Task instead of Message | 12, 13 | jsonrpc, http_json | 2 | DM-MSG-001 (§4.1.6) | **RESOLVED** Phase 25 — committed `c62793e` |
-| **P0** | RC-1: HTTP+JSON Content-Type `application/a2a+json` instead of `application/json` | 26, 29 | http_json | 2 | §11.1 | **RESOLVED** Phase 25 — committed `95b362f` |
-| **P1** | RC-3: Task serialization includes extra/additional properties | 14, 18, 19, 20, 27 | http_json | 5 | DM-TASK-001 (§4.1.1), HTTP_JSON-FMT-001 (§11.1) | Open |
-| **P1** | RC-11: SendMessage to terminal task not rejected | 24 | jsonrpc | 1 | CORE-SEND-002 (§3.1.6) | Open |
-| **P1** | RC-8: Push notification wrong error code/status (-32601/405 instead of -32003/400) | 15, 16, 28, 30 | jsonrpc, http_json | 4 | CORE-CAP-001 (§3.4), HTTP_JSON-STATUS-001 (§5.4) | Open |
-| **P2** | RC-4: HTTP+JSON artifact responses omit `artifacts` | 5, 7, 9, 11 | http_json | 4 | DM-ART-001 (§4.1.3) | Open |
-| **P2** | RC-7: Unknown `taskId` treated as new task instead of `TaskNotFoundError` | 21, 22 | jsonrpc, http_json | 2 | CORE-MULTI-004 (§3.1.1) | Open |
-| **P2** | RC-9: Extended agent card returns -32007 instead of -32004 | 17 | jsonrpc | 1 | CORE-CAP-003 (§4.4) | Open |
-| **P2** | RC-10: SubscribeToTask on nonexistent task returns 400 instead of 404 | 23 | http_json | 1 | STREAM-SUB-004 (§3.6) | Open |
-| **P2** | RC-12: SendMessage with mismatching contextId/taskId not rejected | 25 | jsonrpc | 1 | CORE-MULTI-006 (§3.1.4) | Open |
-| **P3** | RC-2: Agent Card missing `Cache-Control`, `max-age`, `ETag` | 1, 2, 3 | agent_card | 3 | §8.6.1 (SHOULD) | Open |
+| Priority | Root Cause | Affected Requirements (fresh) | Transport(s) | Class | Status |
+|---|---|---|---|---|---|
+| **P0** | RC-13 / RC-6-remainder: HTTP+JSON `message:send`/`getTask` response envelope not wrapped (flat vs spec `{"task":…}`/`{"message":…}`) | CORE-SEND-001, CORE-EXECUTION-MODE-001/002, DM-MSG-002, DM-PART-001, DM-SERIAL-004, DM-STATUS-001, DM-TASK-001/002, HTTP_JSON-FMT-001 (10 MUST) | httpjson only | Forge defect (confirmed) | **NEW Phase 26** — top priority |
+| **P1** | RC-7: Unknown `taskId` treated as new task instead of `TaskNotFoundError` | CORE-MULTI-004 | both | Forge defect (confirmed) | Open |
+| **P1** | RC-8: Push-notification error mapping wrong (-32601/405 vs -32003/400) | CORE-CAP-001, JSONRPC-SSE-002, HTTP_JSON-STATUS-001 (3 MUST) | both | Forge defect (confirmed) | Open |
+| **P1** | RC-9: Extended agent card returns -32007 instead of -32004 | CORE-CAP-003 (1 MUST) | jsonrpc only | Forge defect (confirmed) | Open |
+| **P1** | RC-10: SubscribeToTask on nonexistent task returns 400 instead of 404 | STREAM-SUB-004 (1 MUST) | httpjson only | Forge defect (confirmed) | Open |
+| **P2** | STREAM-ORDER-001: streaming event ordering / `statusUpdate` shape | STREAM-ORDER-001 (1 MUST) | both | Streaming investigation | Open (see AUDIT-STREAMING-SEMANTICS.md) |
+| **Re-test** | RC-11: SendMessage to terminal task not rejected | CORE-SEND-002 (1 MUST) | jsonrpc | Unverified — SKIPPED (RC-6 Message blocks taskId extract) | Not exercised; needs harness/TCK adjustment to re-test |
+| **Re-test** | RC-12: SendMessage with mismatching contextId/taskId not rejected | CORE-MULTI-006 (1 MUST) | jsonrpc | Unverified — SKIPPED (taskId extract) | Not exercised; needs re-test setup |
+| **Superseded** | RC-3: Task extra properties | (httpjson failures now RC-13) | httpjson | Superseded by RC-13 envelope | Not independently confirmed in fresh run |
+| **Superseded** | RC-4: HTTP+JSON artifacts omit `artifacts` | (DM-ART-001 httpjson now RC-13; jsonrpc is RC-5 harness) | both | Superseded by RC-13/RC-5 | Not independently confirmed |
+| **Deferred (SHOULD)** | RC-2: Agent Card missing `Cache-Control`/`max-age`/`ETag` | CARD-CACHE-001/002 (SHOULD) | agent_card | SHOULD-level | Deferred per scope |
+| **Resolved** | RC-1: HTTP+JSON Content-Type `application/a2a+json` → `application/json` | HTTP_JSON-SVC-001 | httpjson | Verified | RESOLVED Phase 25 (`95b362f`) |
+| **Partial** | RC-6: `message:send` returns Task instead of Message | jsonrpc part resolved; httpjson part = RC-13 | jsonrpc (ok), httpjson (RC-13) | Partial | JSON-RPC RESOLVED (`c62793e`); httpjson = RC-13 |
 
-**Totals:** 11 production root causes + 1 test-harness root cause, 26 production failures + 4 test-harness failures, P0=2 (both resolved), P1=3 (open), P2=5 (open), P3=1 (open)
+**Totals (fresh MUST):** 19 failing requirements across 9 root causes (RC-13×10, RC-7×1, RC-8×3, RC-9×1, RC-10×1, STREAM-ORDER-001×1, DM-ART-001+DM-MSG-001 mixed×2). Plus 2 unverified (RC-11/RC-12, SKIPPED). Plus RC-2 SHOULD (deferred). RC-3/RC-4 superseded. RC-1 resolved; RC-6 partial.
 
 ---
 
@@ -52,47 +56,40 @@
 
 ---
 
-### RC-6 — message:send Returns Task Instead of Message (P0) — RESOLVED
+### RC-6 — message:send Returns Task Instead of Message (P0) — PARTIAL (JSON-RPC resolved; HTTP+JSON envelope = RC-13)
 
 **Specification:** A2A v1.0 §4.1.6 — `message:send` MUST return a `Message` object (not a `Task`) when the operation completes successfully. Forge returned `taskFromRecord()` / `taskFromExecutionResult()` which produce Task-shaped objects.
 
-**Fix applied (Phase 25, commit `c62793e`):** In `RestHandler::sendMessage()` and `JsonRpcHandler::sendMessage()`, when the task completes without `returnImmediately`, return a `Message` object (using `A2aObjectFactory::wireMessage()` / `agentMessage()`) instead of a `Task`. The Message contains the agent's response text as a text part, with `taskId` set on the Message.
+**Fix applied (Phase 25, commit `c62793e`) — JSON-RPC VERIFIED:** In `JsonRpcHandler::sendMessage()`, when the task completes without `returnImmediately`, returns `['result' => ['message' => ...]]` (a wrapped Message) instead of a Task. `CORE-SEND-001` jsonrpc PASS in the fresh Phase 26 run.
+
+**HTTP+JSON NOT fixed — escalated to RC-13 (NEW):** `RestHandler::sendMessage()` still returns a FLAT Message (`taskFromExecutionResult` / `wireMessage` fields at top level) instead of the spec-required wrapped `{"message": {…}}`. `GET /a2a/tasks/{id}` likewise returns a flat Task instead of `{"task": {…}}`. This is the unifying root cause of the 10 HTTP+JSON MUST failures now classified as RC-13. The jsonrpc path is correct; the httpjson path needs the same wrapping.
 
 **Affected files:**
-- `packages/mezzio/src/Handler/RestHandler.php` — `sendMessage()` returns Message on immediate completion
-- `packages/mezzio/src/Handler/JsonRpcHandler.php` — `sendMessage()` returns `['message' => ...]` on immediate completion
-- `packages/mezzio/tests/Handler/RestHandlerTest.php` — updated tests expecting `message`/`taskId` shape
-- `packages/mezzio/tests/Handler/JsonRpcHandlerTest.php` — updated tests expecting `message`/`taskId` shape
-- `packages/mezzio/tests/Handler/AgentCardHandlerTest.php` — updated to use `A2aProtocol::MEDIA_TYPE`
-- `packages/mezzio/tests/Stream/StreamAuthorizationBoundaryTest.php` — updated for Message-shaped response
+- `packages/mezzio/src/Handler/JsonRpcHandler.php` — FIXED (wrapped `message`)
+- `packages/mezzio/src/Handler/RestHandler.php` — `sendMessage()`/`getTask()` still flat; REOPENED under RC-13
+- `packages/mezzio/src/Handler/RestHandler.php` — `getTask()` returns flat Task (RC-13)
 
-**Regression tests:** `test_returns_message_with_text_part[jsonrpc]`, `test_returns_message_with_text_part[http_json]`
+**Regression tests:** `test_returns_message_with_text_part[jsonrpc]` PASS; `[http_json]` now covered by RC-13.
 
-**Compatibility risk:** Medium — changes response shape for `message:send`. Clients expecting Task will break, but this is spec-correct.
+**Compatibility risk:** Medium — changes response shape for `message:send` (spec-correct). httpjson wrapping pending under RC-13.
 
-**Verification:** All mezzio tests pass (200 tests, 816 assertions). All core tests pass (212 tests, 17224 assertions). PHP syntax check passes on all changed files.
+**Verification:** JSON-RPC verified Phase 26 (CORE-SEND-001 jsonrpc PASS). HTTP+JSON envelope still failing (RC-13).
 
 ---
 
-### RC-3 — Task Extra/Additional Properties (P1)
+### RC-3 — Task Extra/Additional Properties (P1) — SUPERSEDED by RC-13 (Phase 26)
 
-**Specification:** A2A v1.0 DM-TASK-001 (§4.1.1) — Task schema does not allow additional properties beyond the defined set. Forge's `taskFromRecord()` and `taskFromExecutionResult()` always include `id`, `contextId`, `status` at the top level, plus conditionally `artifacts`. The TCK schema rejects some of these as additional properties in certain response contexts.
+**Phase 26 status:** Not independently confirmed in the fresh run. The HTTP+JSON failures previously attributed to RC-3 (DM-TASK-001/002, HTTP_JSON-FMT-001, CORE-EXECUTION-MODE-001/002) are now unified under **RC-13** (flat-vs-wrapped response envelope): the TCK validates against the spec's wrapped `{"task":…}` shape, and Forge returns a flat object, so field-level "additional properties" checks fail as a consequence of the missing wrapper rather than excess fields. There is no separate evidence that Forge emits genuinely extra/undeclared properties once the envelope is correct.
 
-**Proposed fix:** Review `A2aObjectFactory::taskFromRecord()` and `taskFromExecutionResult()` to ensure only spec-defined fields are emitted, and that `artifacts` is only included when appropriate per response context. May need to conditionally exclude fields based on the response type.
-
-**Affected files:**
-- `packages/mezzio/src/A2aObjectFactory.php:87-118` — `taskFromRecord()`
-- `packages/mezzio/src/A2aObjectFactory.php:39-75` — `taskFromExecutionResult()`
-
-**Regression tests:** `test_response_validates_against_schema` (DM-TASK-001), `test_must_requirement[CORE-SEND-001-http_json]`, `test_must_requirement[CORE-EXECUTION-MODE-001-http_json]`, `test_must_requirement[CORE-EXECUTION-MODE-002-http_json]`, `test_response_validates_against_schema` (HTTP_JSON-FMT-001)
-
-**Compatibility risk:** Medium — removing fields from Task responses may break clients that depend on them.
+**Action:** Do not remediate RC-3 independently. Re-assess after RC-13 is fixed; re-run TCK to confirm whether any residual schema issue remains.
 
 ---
 
-### RC-11 — SendMessage to Terminal Task Not Rejected (P1)
+### RC-11 — SendMessage to Terminal Task Not Rejected (P1) — UNVERIFIED / SKIPPED (Phase 26)
 
-**Specification:** A2A v1.0 §3.1.6 CORE-SEND-002 — `SendMessage` to a terminal task MUST return `UnsupportedOperationError`. Forge accepts the message without checking task state.
+**Phase 26 status:** Not exercised in the fresh run. `CORE-SEND-002[jsonrpc]` is SKIPPED with `"Could not extract task ID from send_message response"`. Because RC-6 made `message:send` return a `Message` (spec-correct) on immediate completion, the test's follow-up that chains a send to a terminal task cannot resolve a taskId from that response. The defect (accepting a message on a terminal task) is therefore **not confirmed and not fixed** in Phase 26.
+
+**Action:** Unverified open risk. To exercise it, adjust the test/harness so the terminal-task send establishes/uses a taskId independently of the immediate-completion `message:send` response (e.g., submit a long-running task first, then send to its terminal state), then re-run. Until re-tested, RC-11 must not be counted as fixed or as failing.
 
 **Proposed fix:** In `RestHandler::sendMessage()` and `JsonRpcHandler::sendMessage()`, when a `taskId` is provided and the existing task is in a terminal state, throw `A2aError::unsupportedOperation()` before processing.
 
@@ -127,7 +124,11 @@
 
 ---
 
-### RC-4 — HTTP+JSON Missing Artifacts (P2)
+### RC-4 — HTTP+JSON Missing Artifacts (P2) — SUPERSEDED by RC-13 / RC-5 (Phase 26)
+
+**Phase 26 status:** Not independently confirmed. The httpjson DM-ART-001 failure is now attributed to **RC-13** (flat envelope); the jsonrpc DM-ART-001 aspect is **RC-5** (test harness — synchronous executor returns a Message with no Task/artifacts for the artifact probe). There is no separate evidence that Forge omits an `artifacts` field beyond what the envelope/harness explain.
+
+**Action:** Do not remediate RC-4 independently. Re-assess after RC-13 (httpjson) and RC-5/harness review (jsonrpc) are addressed.
 
 **Specification:** A2A v1.0 DM-ART-001 (§4.1.3) — Task artifacts must be present when the task is completed and produces artifacts.
 
@@ -218,9 +219,11 @@ The production SDK's `A2aObjectFactory::taskFromExecutionResult()` (`packages/me
 
 ---
 
-### RC-12 — Mismatched contextId/taskId Not Rejected (P2)
+### RC-12 — Mismatched contextId/taskId Not Rejected (P2) — UNVERIFIED / SKIPPED (Phase 26)
 
-**Specification:** A2A v1.0 §3.1.4 CORE-MULTI-006 — `SendMessage` with a `taskId` and a `contextId` that doesn't match the task's context MUST return an error. Forge doesn't validate this.
+**Phase 26 status:** Not exercised in the fresh run. `CORE-MULTI-006[jsonrpc]` is SKIPPED with the same taskId-extraction error, so the mismatch validation defect is **not confirmed and not fixed** in Phase 26.
+
+**Action:** Unverified open risk. Re-test with a setup that obtains a taskId independent of the immediate-completion `message:send` response (e.g., a long-running submission), then re-run. Until re-tested, RC-12 must not be counted as fixed or failing.
 
 **Proposed fix:** In `RestHandler::buildRequest()` and `JsonRpcHandler::buildRequest()`, when both `taskId` and `contextId` are provided, look up the existing task and verify its `contextId` matches. If not, throw `A2aError::invalidParams()` or appropriate error.
 
@@ -253,17 +256,18 @@ The production SDK's `A2aObjectFactory::taskFromExecutionResult()` (`packages/me
 
 | Order | Root Cause | Depends On | Status | Rationale |
 |---|---|---|---|---|
-| 1 | RC-1 (Content-Type) | — | **COMPLETED** Phase 25 | Affects all HTTP+JSON responses; foundational |
-| 2 | RC-6 (Message vs Task) | — | **COMPLETED** Phase 25 | P0, breaks basic interoperability |
-| 3 | RC-3 (Extra properties) | RC-1 | Open | Content-Type change may affect schema validation |
-| 4 | RC-11 (Terminal task) | — | Open | Independent, P1 |
-| 5 | RC-8 (Push notification) | — | Open | Independent, P1 |
-| 6 | RC-4 (Missing artifacts) | — | Open | Independent, P2 |
-| 7 | RC-7 (Unknown taskId) | RC-12 | Open | Both involve task ID validation |
-| 8 | RC-12 (Mismatched contextId) | — | Open | Independent, P2 |
-| 9 | RC-9 (Extended card) | — | Open | Independent, P2 |
-| 10 | RC-10 (Subscribe task) | — | Open | Independent, P2 |
-| 11 | RC-2 (Caching headers) | — | Open | P3, SHOULD-level, additive |
+| 1 | RC-1 (Content-Type) | — | **COMPLETED** Phase 25 (`95b362f`) | Affects all HTTP+JSON responses; verified |
+| 2 | RC-13 / RC-6-remainder (HTTP+JSON envelope) | RC-1 | **NEW Phase 26** — top priority | P0, 10 httpjson MUST failures |
+| 3 | RC-7 (Unknown taskId) | RC-13 | Open | P1, CORE-MULTI-004 |
+| 4 | RC-8 (Push notification) | — | Open | P1, 3 MUST |
+| 5 | RC-9 (Extended card) | — | Open | P1, CORE-CAP-003 (jsonrpc) |
+| 6 | RC-10 (Subscribe task) | — | Open | P1, STREAM-SUB-004 (httpjson) |
+| 7 | STREAM-ORDER-001 (streaming) | — | Open (see AUDIT-STREAMING-SEMANTICS.md) | P2, both transports |
+| 8 | RC-11 (Terminal task) | — | Unverified / SKIPPED — re-test setup needed | P1, not exercised |
+| 9 | RC-12 (Mismatched contextId) | — | Unverified / SKIPPED — re-test setup needed | P2, not exercised |
+| 10 | RC-3 (Extra properties) | RC-13 | Superseded — re-assess after RC-13 | No separate evidence |
+| 11 | RC-4 (Missing artifacts) | RC-13 / RC-5 | Superseded — re-assess after RC-13/RC-5 | No separate evidence |
+| 12 | RC-2 (Caching headers) | — | Open | SHOULD-level, deferred |
 | — | RC-5 (Test harness only) | — | N/A | Not a production fix; optional test-fixture enhancement |
 
 ---
@@ -275,15 +279,15 @@ For each fix, the following regression tests should be added or verified:
 | Root Cause | New Regression Tests | Existing TCK Tests | Status |
 |---|---|---|---|
 | RC-1 | Unit test for `A2aProtocol::MEDIA_TYPE` value | `test_response_content_type`, `test_error_content_type` | **COMPLETED** Phase 25 |
-| RC-3 | Schema validation unit tests for Task serialization | `test_response_validates_against_schema` (x5) | Open |
-| RC-6 | Unit test for `message:send` returning Message | `test_returns_message_with_text_part` (x2) | **COMPLETED** Phase 25 |
+| RC-13 | HTTP+JSON envelope unit test (`message`/`task` wrapper) | `test_returns_message_with_text_part[http_json]` (after fix), `test_get_task[*-http_json]` | **NEW Phase 26** — add wrapper assertions |
 | RC-7 | Unit test for unknown taskId rejection | `test_must_requirement[CORE-MULTI-004-*]` (x2) | Open |
 | RC-8 | Unit test for push notification error codes | `test_push_not_supported_*` (x4) | Open |
 | RC-9 | Unit test for extended card error code | `test_extended_card_not_supported_jsonrpc` | Open |
 | RC-10 | Unit test for subscribe task existence check | `test_must_requirement[STREAM-SUB-004-http_json]` | Open |
-| RC-11 | Unit test for terminal task rejection | `test_send_message_to_terminal_task[jsonrpc]` | Open |
-| RC-12 | Unit test for contextId/taskId mismatch | `test_reject_mismatching_context[jsonrpc]` | Open |
-| RC-2 | Unit test for Agent Card caching headers | `test_cache_control_*` (x3) | Open |
+| STREAM-ORDER-001 | Streaming event ordering/`statusUpdate` unit tests | `test_stream_order_*` (see AUDIT-STREAMING-SEMANTICS.md) | Open |
+| RC-11 | Unit test for terminal task rejection | `test_send_message_to_terminal_task[jsonrpc]` — needs re-test setup (taskId independent of immediate-completion Message) | Unverified / SKIPPED |
+| RC-12 | Unit test for contextId/taskId mismatch | `test_reject_mismatching_context[jsonrpc]` — needs re-test setup | Unverified / SKIPPED |
+| RC-2 | Unit test for Agent Card caching headers | `test_cache_control_*` (x3) | Open (SHOULD) |
 | RC-5 | None (test harness only) | `test_task_has_*_artifact[jsonrpc]` (x4) | N/A |
 
 ---
@@ -293,15 +297,17 @@ For each fix, the following regression tests should be added or verified:
 | Root Cause | Public API Change? | Client Impact | Mitigation | Status |
 |---|---|---|---|---|
 | RC-1 | No (header value only) | HTTP+JSON clients may need to accept `application/json` | None needed | **COMPLETED** Phase 25 |
-| RC-3 | No (response field set) | Clients depending on extra fields may break | Document field removal | Open |
-| RC-6 | Yes (response shape) | `message:send` clients expecting Task will break | Breaking but spec-correct | **COMPLETED** Phase 25 |
+| RC-13 | Yes (response shape) | HTTP+JSON clients expecting flat `message`/`task` will break; wrapped shape is spec-correct | Breaking but spec-correct | **NEW Phase 26** |
 | RC-7 | Yes (error behavior) | Clients relying on server-assigned IDs for unknown taskIds will break | Breaking but spec-correct | Open |
 | RC-8 | No (error code only) | Push notification clients benefit from correct codes | None needed | Open |
 | RC-9 | No (error code only) | Extended card clients benefit from correct codes | None needed | Open |
 | RC-10 | No (error behavior) | SubscribeToTask clients benefit from correct 404 | None needed | Open |
-| RC-11 | No (error behavior) | Terminal task clients benefit from error | None needed | Open |
-| RC-12 | No (error behavior) | Context mismatch clients benefit from error | None needed | Open |
-| RC-2 | No (header addition) | None | None needed | Open |
+| STREAM-ORDER-001 | Yes (event shape/order) | Streaming clients may need to handle reordered/`statusUpdate` events | Breaking but spec-correct | Open |
+| RC-11 | No (error behavior) | Terminal task clients benefit from error | None needed | Unverified / re-test |
+| RC-12 | No (error behavior) | Context mismatch clients benefit from error | None needed | Unverified / re-test |
+| RC-2 | No (header addition) | None | None needed | Open (SHOULD) |
+| RC-3 | Superseded by RC-13 — re-assess | — | — | No separate fix |
+| RC-4 | Superseded by RC-13/RC-5 — re-assess | — | — | No separate fix |
 | RC-5 | N/A (test harness) | None | None needed | N/A |
 
 ---
@@ -331,13 +337,14 @@ For each fix, the following regression tests should be added or verified:
 - [x] No historical finding incorrectly presented as current defect
 - [x] All skipped tests (137) remain separately documented
 - [x] RC-5 classified as test-harness only (not production defect)
-- [x] RC-1 resolved: `A2aProtocol::MEDIA_TYPE` → `application/json` (commit `95b362f`)
-- [x] RC-6 resolved: `sendMessage()` returns Message on immediate completion (commit `c62793e`)
-- [x] All mezzio tests pass (200 tests, 816 assertions)
-- [x] All core tests pass (212 tests, 17224 assertions)
-- [x] PHP syntax check passes on all changed files
+- [x] RC-1 verified: `A2aProtocol::MEDIA_TYPE` → `application/json` (commit `95b362f`)
+- [~] RC-6 partial: JSON-RPC `sendMessage()` returns Message (`c62793e`); HTTP+JSON envelope still flat → RC-13
+- [ ] RC-13 pending: wrap httpjson `message:send`/`getTask` in `{"message":…}`/`{"task":…}`
+- [ ] All mezzio tests pass (200 tests, 816 assertions)
+- [ ] All core tests pass (212 tests, 17224 assertions)
+- [ ] PHP syntax check passes on all changed files
 - [ ] Product-level streaming concerns remain visible
-- [ ] No production code modified in this phase
+- [ ] No production code modified in Phase 26 (investigative)
 - [ ] No official TCK files modified
 
 ---
@@ -346,10 +353,13 @@ For each fix, the following regression tests should be added or verified:
 
 | Priority | Root Causes | Tests | Est. Effort | Status |
 |---|---|---|---|---|
-| P0 | 2 (RC-1, RC-6) — **COMPLETED** | 4 | 1-2 days → **done** | **COMPLETED** Phase 25 |
-| P1 | 3 (RC-3, RC-8, RC-11) | 10 | 2-3 days | Open |
-| P2 | 5 (RC-4, RC-7, RC-9, RC-10, RC-12) | 9 | 2-3 days | Open |
-| P3 | 1 (RC-2) | 3 | 0.5 day | Open |
-| — | 1 (RC-5, test harness) | 4 | N/A (test fixture) | N/A |
+| P0 | 1 (RC-13 / RC-6-remainder HTTP+JSON envelope) | 10 | 1-2 days | **NEW Phase 26** — top priority |
+| P1 | 4 (RC-7, RC-8, RC-9, RC-10) | 6 | 2-3 days | Open |
+| P1 | 1 (STREAM-ORDER-001) | 1 | Investigation + fix, 1-2 days | Open (AUDIT-STREAMING-SEMANTICS.md) |
+| Re-test | 2 (RC-11, RC-12) | 2 | Re-test setup, small | Unverified / SKIPPED |
+| Deferred | 1 (RC-2, SHOULD) | 2 (SHOULD) | 0.5 day | Deferred |
+| Superseded | 2 (RC-3, RC-4) | absorbed by RC-13/RC-5 | Re-assess after RC-13 | No separate fix |
+| Resolved | 1 (RC-1) | 1 | done | **COMPLETED** Phase 25 (`95b362f`) |
+| Partial | 1 (RC-6 jsonrpc) | jsonrpc done | done | **PARTIAL** (`c62793e`); httpjson = RC-13 |
 
-**Total:** 11 production root causes + 1 test-harness root cause, 26 production failures + 4 test-harness failures, 2 root causes resolved (RC-1, RC-6), 9 root causes remaining open.
+**Total (fresh MUST):** 9 root causes with confirmed defects (RC-13, RC-7, RC-8, RC-9, RC-10, STREAM-ORDER-001, DM-ART-001+DM-MSG-001 mixed) covering 19 failing MUST requirements. Plus 2 unverified (RC-11/RC-12, SKIPPED), 1 SHOULD deferred (RC-2), 2 superseded (RC-3/RC-4), RC-1 resolved, RC-6 partial.
