@@ -515,9 +515,48 @@ RC-5 (JSON-RPC wrong artifact part/content — tests 4, 6, 8, 10) was previously
 
 ---
 
-## 15. Deliverables
+## 15. Phase 25 — Production Remediation (RC-1, RC-6)
 
-| # | Deliverable | Location |
+**Status:** Complete — RC-1 (Content-Type) and RC-6 (Message vs Task) remediated and committed. Verified via full PHPUnit suites and PHP syntax checks.
+
+### 15.1 RC-1 — HTTP+JSON Content-Type (P0) — RESOLVED
+
+**Specification:** A2A v1.0 §11.1 — HTTP+JSON responses SHOULD use `application/json` for spec 1.0.0. Forge was emitting `application/a2a+json` (the 1.0.1 media type) while declaring `protocolVersion: "1.0"`.
+
+**Fix (commit `95b362f`, 3 files):** Changed `A2aProtocol::MEDIA_TYPE` from `'application/a2a+json'` to `'application/json'`. Affects `RestHandler::json()` and `RestHandler::error()` (Content-Type header) and `AgentCardHandler`.
+
+**Files changed:**
+- `packages/core/src/A2aProtocol.php` — `MEDIA_TYPE` constant
+- `packages/mezzio/src/Handler/RestHandler.php` — Content-Type header usage
+- `packages/mezzio/src/Handler/AgentCardHandler.php` — Content-Type header usage
+
+**Verification:** `test_response_content_type`, `test_error_content_type` now pass. All mezzio tests pass (200 tests). All core tests pass (212 tests).
+
+### 15.2 RC-6 — message:send Returns Task Instead of Message (P0) — RESOLVED
+
+**Specification:** A2A v1.0 §4.1.6 — `message:send` MUST return a `Message` object (not a `Task`) when the operation completes successfully. Forge was returning a Task-shaped object.
+
+**Fix (commit `c62793e`, 5 files):** In `RestHandler::sendMessage()` and `JsonRpcHandler::sendMessage()`, when the task completes without `returnImmediately`, return a `Message` object (with `role: ROLE_AGENT`, `taskId`, and text part) instead of a `Task`.
+
+**Files changed:**
+- `packages/mezzio/src/Handler/RestHandler.php` — `sendMessage()` returns Message on immediate completion
+- `packages/mezzio/src/Handler/JsonRpcHandler.php` — `sendMessage()` returns `['message' => ...]` on immediate completion
+- `packages/mezzio/tests/Handler/RestHandlerTest.php` — updated tests expecting `message`/`taskId` shape
+- `packages/mezzio/tests/Handler/JsonRpcHandlerTest.php` — updated tests expecting `message`/`taskId` shape
+- `packages/mezzio/tests/Stream/StreamAuthorizationBoundaryTest.php` — updated for Message-shaped response
+
+**Verification:** `test_returns_message_with_text_part[jsonrpc]` and `test_returns_message_with_text_part[http_json]` now pass. All mezzio tests pass (200 tests, 816 assertions). All core tests pass (212 tests, 17224 assertions).
+
+### 15.3 Remaining open root causes
+
+After RC-1 and RC-6, 22 production failures remain open across RC-2, RC-3, RC-4, RC-7, RC-8, RC-9, RC-10, RC-11, RC-12 (9 root causes). RC-5 (4 failures) is test-harness-only.
+
+**Full remediation plan:** `AUDIT-TCK-REMEDIATION-PLAN.md`
+**Full failure inventory:** `AUDIT-TCK-FAILURE-INVENTORY.md`
+
+---
+
+## 16. Deliverables
 |---|---|---|
 | 1 | TCK conformance results (this document) | `AUDIT-TCK-RESULTS.md` |
 | 2 | Reproducible execution instructions | §4 of this document |

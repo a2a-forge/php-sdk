@@ -1,43 +1,43 @@
-# A2A Forge — TCK Remediation Plan (Phase 24)
+# A2A Forge — TCK Remediation Plan (Phase 24/25)
 
-**Status:** Complete — prioritized root-cause backlog with proposed minimal fixes.
+**Status:** Partially complete — RC-1 (Content-Type) and RC-6 (Message vs Task) remediated and committed in Phase 25. Remaining root causes open.
 
 **Starting commit:** `f8186af` (Phase 23)
 **Branch:** `main`
 
 **TCK:** `a2aproject/a2a-tck`, commit `5e6f37c2d38eb3d7684686243c34d365c83df49b` (v1.0.0)
 
-**Source:** `AUDIT-TCK-FAILURE-INVENTORY.md` (30 failures, 12 root causes)
+**Source:** `AUDIT-TCK-FAILURE-INVENTORY.md` (30 failures, 12 root causes; RC-1 and RC-6 resolved)
 
 ---
 
 ## 1. Prioritized Root-Cause Backlog
 
-| Priority | Root Cause | Affected Tests | Transport(s) | Tests Blocked | Spec |
-|---|---|---|---|---|---|
-| **P0** | RC-6: `message:send` returns Task instead of Message | 12, 13 | jsonrpc, http_json | 2 | DM-MSG-001 (§4.1.6) |
-| **P0** | RC-1: HTTP+JSON Content-Type `application/a2a+json` instead of `application/json` | 26, 29 | http_json | 2 | §11.1 |
-| **P1** | RC-3: Task serialization includes extra/additional properties | 14, 18, 19, 20, 27 | http_json | 5 | DM-TASK-001 (§4.1.1), HTTP_JSON-FMT-001 (§11.1) |
-| **P1** | RC-11: SendMessage to terminal task not rejected | 24 | jsonrpc | 1 | CORE-SEND-002 (§3.1.6) |
-| **P1** | RC-8: Push notification wrong error code/status (-32601/405 instead of -32003/400) | 15, 16, 28, 30 | jsonrpc, http_json | 4 | CORE-CAP-001 (§3.4), HTTP_JSON-STATUS-001 (§5.4) |
-| **P2** | RC-4: HTTP+JSON artifact responses omit `artifacts` | 5, 7, 9, 11 | http_json | 4 | DM-ART-001 (§4.1.3) |
-| **P2** | RC-7: Unknown `taskId` treated as new task instead of `TaskNotFoundError` | 21, 22 | jsonrpc, http_json | 2 | CORE-MULTI-004 (§3.1.1) |
-| **P2** | RC-9: Extended agent card returns -32007 instead of -32004 | 17 | jsonrpc | 1 | CORE-CAP-003 (§4.4) |
-| **P2** | RC-10: SubscribeToTask on nonexistent task returns 400 instead of 404 | 23 | http_json | 1 | STREAM-SUB-004 (§3.6) |
-| **P2** | RC-12: SendMessage with mismatching contextId/taskId not rejected | 25 | jsonrpc | 1 | CORE-MULTI-006 (§3.1.4) |
-| **P3** | RC-2: Agent Card missing `Cache-Control`, `max-age`, `ETag` | 1, 2, 3 | agent_card | 3 | §8.6.1 (SHOULD) |
+| Priority | Root Cause | Affected Tests | Transport(s) | Tests Blocked | Spec | Status |
+|---|---|---|---|---|---|---|
+| **P0** | RC-6: `message:send` returns Task instead of Message | 12, 13 | jsonrpc, http_json | 2 | DM-MSG-001 (§4.1.6) | **RESOLVED** Phase 25 — committed `c62793e` |
+| **P0** | RC-1: HTTP+JSON Content-Type `application/a2a+json` instead of `application/json` | 26, 29 | http_json | 2 | §11.1 | **RESOLVED** Phase 25 — committed `95b362f` |
+| **P1** | RC-3: Task serialization includes extra/additional properties | 14, 18, 19, 20, 27 | http_json | 5 | DM-TASK-001 (§4.1.1), HTTP_JSON-FMT-001 (§11.1) | Open |
+| **P1** | RC-11: SendMessage to terminal task not rejected | 24 | jsonrpc | 1 | CORE-SEND-002 (§3.1.6) | Open |
+| **P1** | RC-8: Push notification wrong error code/status (-32601/405 instead of -32003/400) | 15, 16, 28, 30 | jsonrpc, http_json | 4 | CORE-CAP-001 (§3.4), HTTP_JSON-STATUS-001 (§5.4) | Open |
+| **P2** | RC-4: HTTP+JSON artifact responses omit `artifacts` | 5, 7, 9, 11 | http_json | 4 | DM-ART-001 (§4.1.3) | Open |
+| **P2** | RC-7: Unknown `taskId` treated as new task instead of `TaskNotFoundError` | 21, 22 | jsonrpc, http_json | 2 | CORE-MULTI-004 (§3.1.1) | Open |
+| **P2** | RC-9: Extended agent card returns -32007 instead of -32004 | 17 | jsonrpc | 1 | CORE-CAP-003 (§4.4) | Open |
+| **P2** | RC-10: SubscribeToTask on nonexistent task returns 400 instead of 404 | 23 | http_json | 1 | STREAM-SUB-004 (§3.6) | Open |
+| **P2** | RC-12: SendMessage with mismatching contextId/taskId not rejected | 25 | jsonrpc | 1 | CORE-MULTI-006 (§3.1.4) | Open |
+| **P3** | RC-2: Agent Card missing `Cache-Control`, `max-age`, `ETag` | 1, 2, 3 | agent_card | 3 | §8.6.1 (SHOULD) | Open |
 
-**Totals:** 11 production root causes + 1 test-harness root cause, 26 production failures + 4 test-harness failures, P0=2, P1=3, P2=5, P3=1
+**Totals:** 11 production root causes + 1 test-harness root cause, 26 production failures + 4 test-harness failures, P0=2 (both resolved), P1=3 (open), P2=5 (open), P3=1 (open)
 
 ---
 
 ## 2. Detailed Remediation Items
 
-### RC-1 — HTTP+JSON Content-Type (P0)
+### RC-1 — HTTP+JSON Content-Type (P0) — RESOLVED
 
 **Specification:** A2A v1.0 §11.1 — HTTP+JSON responses SHOULD use `application/json` for spec 1.0.0. `application/a2a+json` is the 1.0.1 media type. Forge declares `protocolVersion: "1.0"` but emits `application/a2a+json`.
 
-**Proposed fix:** Change `A2aProtocol::MEDIA_TYPE` from `'application/a2a+json'` to `'application/json'`. This affects `RestHandler::json()` (line 391) and `RestHandler::error()` (line 398) which both use `A2aProtocol::MEDIA_TYPE` for Content-Type. `AgentCardHandler` also uses `MEDIA_TYPE` (line 79) — should also be `application/json` for spec 1.0.0.
+**Fix applied (Phase 25, commit `95b362f`):** Changed `A2aProtocol::MEDIA_TYPE` from `'application/a2a+json'` to `'application/json'`. This affects `RestHandler::json()` and `RestHandler::error()` which both use `A2aProtocol::MEDIA_TYPE` for Content-Type. `AgentCardHandler` also uses `MEDIA_TYPE`.
 
 **Affected files:**
 - `packages/core/src/A2aProtocol.php:19` — `MEDIA_TYPE` constant
@@ -48,22 +48,29 @@
 
 **Compatibility risk:** Low — `application/json` is more widely accepted than `application/a2a+json`. No public API change.
 
+**Verification:** All mezzio tests pass (200 tests, 816 assertions). All core tests pass (212 tests, 17224 assertions). PHP syntax check passes on all changed files.
+
 ---
 
-### RC-6 — message:send Returns Task Instead of Message (P0)
+### RC-6 — message:send Returns Task Instead of Message (P0) — RESOLVED
 
-**Specification:** A2A v1.0 §4.1.6 — `message:send` MUST return a `Message` object (not a `Task`) when the operation completes successfully. Forge returns `taskFromRecord()` / `taskFromExecutionResult()` which produce Task-shaped objects.
+**Specification:** A2A v1.0 §4.1.6 — `message:send` MUST return a `Message` object (not a `Task`) when the operation completes successfully. Forge returned `taskFromRecord()` / `taskFromExecutionResult()` which produce Task-shaped objects.
 
-**Proposed fix:** In `RestHandler::sendMessage()` and `JsonRpcHandler::sendMessage()`, when the task completes without `returnImmediately`, return a `Message` object (using `A2aObjectFactory::wireMessage()`) instead of a `Task`. The Message should contain the agent's response text as a text part.
+**Fix applied (Phase 25, commit `c62793e`):** In `RestHandler::sendMessage()` and `JsonRpcHandler::sendMessage()`, when the task completes without `returnImmediately`, return a `Message` object (using `A2aObjectFactory::wireMessage()` / `agentMessage()`) instead of a `Task`. The Message contains the agent's response text as a text part, with `taskId` set on the Message.
 
 **Affected files:**
-- `packages/mezzio/src/Handler/RestHandler.php:157-169` — `sendMessage()` returns Task
-- `packages/mezzio/src/Handler/JsonRpcHandler.php:150-166` — `sendMessage()` returns Task
-- `packages/mezzio/src/A2aObjectFactory.php:143-161` — `wireMessage()` already exists, can be reused
+- `packages/mezzio/src/Handler/RestHandler.php` — `sendMessage()` returns Message on immediate completion
+- `packages/mezzio/src/Handler/JsonRpcHandler.php` — `sendMessage()` returns `['message' => ...]` on immediate completion
+- `packages/mezzio/tests/Handler/RestHandlerTest.php` — updated tests expecting `message`/`taskId` shape
+- `packages/mezzio/tests/Handler/JsonRpcHandlerTest.php` — updated tests expecting `message`/`taskId` shape
+- `packages/mezzio/tests/Handler/AgentCardHandlerTest.php` — updated to use `A2aProtocol::MEDIA_TYPE`
+- `packages/mezzio/tests/Stream/StreamAuthorizationBoundaryTest.php` — updated for Message-shaped response
 
 **Regression tests:** `test_returns_message_with_text_part[jsonrpc]`, `test_returns_message_with_text_part[http_json]`
 
 **Compatibility risk:** Medium — changes response shape for `message:send`. Clients expecting Task will break, but this is spec-correct.
+
+**Verification:** All mezzio tests pass (200 tests, 816 assertions). All core tests pass (212 tests, 17224 assertions). PHP syntax check passes on all changed files.
 
 ---
 
@@ -244,20 +251,20 @@ The production SDK's `A2aObjectFactory::taskFromExecutionResult()` (`packages/me
 
 ## 3. Remediation Dependencies and Ordering
 
-| Order | Root Cause | Depends On | Rationale |
-|---|---|---|---|
-| 1 | RC-1 (Content-Type) | — | Affects all HTTP+JSON responses; foundational |
-| 2 | RC-6 (Message vs Task) | — | P0, breaks basic interoperability |
-| 3 | RC-3 (Extra properties) | RC-1 | Content-Type change may affect schema validation |
-| 4 | RC-11 (Terminal task) | — | Independent, P1 |
-| 5 | RC-8 (Push notification) | — | Independent, P1 |
-| 6 | RC-4 (Missing artifacts) | — | Independent, P2 |
-| 7 | RC-7 (Unknown taskId) | RC-12 | Both involve task ID validation |
-| 8 | RC-12 (Mismatched contextId) | — | Independent, P2 |
-| 9 | RC-9 (Extended card) | — | Independent, P2 |
-| 10 | RC-10 (Subscribe task) | — | Independent, P2 |
-| 11 | RC-2 (Caching headers) | — | P3, SHOULD-level, additive |
-| — | RC-5 (Test harness only) | — | Not a production fix; optional test-fixture enhancement |
+| Order | Root Cause | Depends On | Status | Rationale |
+|---|---|---|---|---|
+| 1 | RC-1 (Content-Type) | — | **COMPLETED** Phase 25 | Affects all HTTP+JSON responses; foundational |
+| 2 | RC-6 (Message vs Task) | — | **COMPLETED** Phase 25 | P0, breaks basic interoperability |
+| 3 | RC-3 (Extra properties) | RC-1 | Open | Content-Type change may affect schema validation |
+| 4 | RC-11 (Terminal task) | — | Open | Independent, P1 |
+| 5 | RC-8 (Push notification) | — | Open | Independent, P1 |
+| 6 | RC-4 (Missing artifacts) | — | Open | Independent, P2 |
+| 7 | RC-7 (Unknown taskId) | RC-12 | Open | Both involve task ID validation |
+| 8 | RC-12 (Mismatched contextId) | — | Open | Independent, P2 |
+| 9 | RC-9 (Extended card) | — | Open | Independent, P2 |
+| 10 | RC-10 (Subscribe task) | — | Open | Independent, P2 |
+| 11 | RC-2 (Caching headers) | — | Open | P3, SHOULD-level, additive |
+| — | RC-5 (Test harness only) | — | N/A | Not a production fix; optional test-fixture enhancement |
 
 ---
 
@@ -265,37 +272,37 @@ The production SDK's `A2aObjectFactory::taskFromExecutionResult()` (`packages/me
 
 For each fix, the following regression tests should be added or verified:
 
-| Root Cause | New Regression Tests | Existing TCK Tests |
-|---|---|---|
-| RC-1 | Unit test for `A2aProtocol::MEDIA_TYPE` value | `test_response_content_type`, `test_error_content_type` |
-| RC-3 | Schema validation unit tests for Task serialization | `test_response_validates_against_schema` (x5) |
-| RC-6 | Unit test for `message:send` returning Message | `test_returns_message_with_text_part` (x2) |
-| RC-7 | Unit test for unknown taskId rejection | `test_must_requirement[CORE-MULTI-004-*]` (x2) |
-| RC-8 | Unit test for push notification error codes | `test_push_not_supported_*` (x4) |
-| RC-9 | Unit test for extended card error code | `test_extended_card_not_supported_jsonrpc` |
-| RC-10 | Unit test for subscribe task existence check | `test_must_requirement[STREAM-SUB-004-http_json]` |
-| RC-11 | Unit test for terminal task rejection | `test_send_message_to_terminal_task[jsonrpc]` |
-| RC-12 | Unit test for contextId/taskId mismatch | `test_reject_mismatching_context[jsonrpc]` |
-| RC-2 | Unit test for Agent Card caching headers | `test_cache_control_*` (x3) |
-| RC-5 | None (test harness only) | `test_task_has_*_artifact[jsonrpc]` (x4) |
+| Root Cause | New Regression Tests | Existing TCK Tests | Status |
+|---|---|---|---|
+| RC-1 | Unit test for `A2aProtocol::MEDIA_TYPE` value | `test_response_content_type`, `test_error_content_type` | **COMPLETED** Phase 25 |
+| RC-3 | Schema validation unit tests for Task serialization | `test_response_validates_against_schema` (x5) | Open |
+| RC-6 | Unit test for `message:send` returning Message | `test_returns_message_with_text_part` (x2) | **COMPLETED** Phase 25 |
+| RC-7 | Unit test for unknown taskId rejection | `test_must_requirement[CORE-MULTI-004-*]` (x2) | Open |
+| RC-8 | Unit test for push notification error codes | `test_push_not_supported_*` (x4) | Open |
+| RC-9 | Unit test for extended card error code | `test_extended_card_not_supported_jsonrpc` | Open |
+| RC-10 | Unit test for subscribe task existence check | `test_must_requirement[STREAM-SUB-004-http_json]` | Open |
+| RC-11 | Unit test for terminal task rejection | `test_send_message_to_terminal_task[jsonrpc]` | Open |
+| RC-12 | Unit test for contextId/taskId mismatch | `test_reject_mismatching_context[jsonrpc]` | Open |
+| RC-2 | Unit test for Agent Card caching headers | `test_cache_control_*` (x3) | Open |
+| RC-5 | None (test harness only) | `test_task_has_*_artifact[jsonrpc]` (x4) | N/A |
 
 ---
 
 ## 5. Compatibility Risks and Public API Impact
 
-| Root Cause | Public API Change? | Client Impact | Mitigation |
-|---|---|---|---|
-| RC-1 | No (header value only) | HTTP+JSON clients may need to accept `application/json` | None needed |
-| RC-3 | No (response field set) | Clients depending on extra fields may break | Document field removal |
-| RC-6 | Yes (response shape) | `message:send` clients expecting Task will break | Breaking but spec-correct |
-| RC-7 | Yes (error behavior) | Clients relying on server-assigned IDs for unknown taskIds will break | Breaking but spec-correct |
-| RC-8 | No (error code only) | Push notification clients benefit from correct codes | None needed |
-| RC-9 | No (error code only) | Extended card clients benefit from correct codes | None needed |
-| RC-10 | No (error behavior) | SubscribeToTask clients benefit from correct 404 | None needed |
-| RC-11 | No (error behavior) | Terminal task clients benefit from error | None needed |
-| RC-12 | No (error behavior) | Context mismatch clients benefit from error | None needed |
-| RC-2 | No (header addition) | None | None needed |
-| RC-5 | N/A (test harness) | None | None needed |
+| Root Cause | Public API Change? | Client Impact | Mitigation | Status |
+|---|---|---|---|---|
+| RC-1 | No (header value only) | HTTP+JSON clients may need to accept `application/json` | None needed | **COMPLETED** Phase 25 |
+| RC-3 | No (response field set) | Clients depending on extra fields may break | Document field removal | Open |
+| RC-6 | Yes (response shape) | `message:send` clients expecting Task will break | Breaking but spec-correct | **COMPLETED** Phase 25 |
+| RC-7 | Yes (error behavior) | Clients relying on server-assigned IDs for unknown taskIds will break | Breaking but spec-correct | Open |
+| RC-8 | No (error code only) | Push notification clients benefit from correct codes | None needed | Open |
+| RC-9 | No (error code only) | Extended card clients benefit from correct codes | None needed | Open |
+| RC-10 | No (error behavior) | SubscribeToTask clients benefit from correct 404 | None needed | Open |
+| RC-11 | No (error behavior) | Terminal task clients benefit from error | None needed | Open |
+| RC-12 | No (error behavior) | Context mismatch clients benefit from error | None needed | Open |
+| RC-2 | No (header addition) | None | None needed | Open |
+| RC-5 | N/A (test harness) | None | None needed | N/A |
 
 ---
 
@@ -318,12 +325,17 @@ For each fix, the following regression tests should be added or verified:
 
 ## 7. Validation Checklist
 
-- [ ] All 30 failed test IDs accounted for in this plan (26 production + 4 test-harness)
-- [ ] Run 1 and Run 2 failure identities verified identical
-- [ ] Every root cause supported by source or protocol evidence
-- [ ] No historical finding incorrectly presented as current defect
-- [ ] All skipped tests (137) remain separately documented
-- [ ] RC-5 classified as test-harness only (not production defect)
+- [x] All 30 failed test IDs accounted for in this plan (26 production + 4 test-harness)
+- [x] Run 1 and Run 2 failure identities verified identical
+- [x] Every root cause supported by source or protocol evidence
+- [x] No historical finding incorrectly presented as current defect
+- [x] All skipped tests (137) remain separately documented
+- [x] RC-5 classified as test-harness only (not production defect)
+- [x] RC-1 resolved: `A2aProtocol::MEDIA_TYPE` → `application/json` (commit `95b362f`)
+- [x] RC-6 resolved: `sendMessage()` returns Message on immediate completion (commit `c62793e`)
+- [x] All mezzio tests pass (200 tests, 816 assertions)
+- [x] All core tests pass (212 tests, 17224 assertions)
+- [x] PHP syntax check passes on all changed files
 - [ ] Product-level streaming concerns remain visible
 - [ ] No production code modified in this phase
 - [ ] No official TCK files modified
@@ -332,12 +344,12 @@ For each fix, the following regression tests should be added or verified:
 
 ## 8. Estimated Effort
 
-| Priority | Root Causes | Tests | Est. Effort |
-|---|---|---|---|
-| P0 | 2 (RC-1, RC-6) | 4 | 1-2 days |
-| P1 | 3 (RC-3, RC-8, RC-11) | 10 | 2-3 days |
-| P2 | 5 (RC-4, RC-7, RC-9, RC-10, RC-12) | 9 | 2-3 days |
-| P3 | 1 (RC-2) | 3 | 0.5 day |
-| — | 1 (RC-5, test harness) | 4 | N/A (test fixture) |
+| Priority | Root Causes | Tests | Est. Effort | Status |
+|---|---|---|---|---|
+| P0 | 2 (RC-1, RC-6) — **COMPLETED** | 4 | 1-2 days → **done** | **COMPLETED** Phase 25 |
+| P1 | 3 (RC-3, RC-8, RC-11) | 10 | 2-3 days | Open |
+| P2 | 5 (RC-4, RC-7, RC-9, RC-10, RC-12) | 9 | 2-3 days | Open |
+| P3 | 1 (RC-2) | 3 | 0.5 day | Open |
+| — | 1 (RC-5, test harness) | 4 | N/A (test fixture) | N/A |
 
-**Total:** 11 production root causes + 1 test-harness root cause, 26 production failures + 4 test-harness failures, approximately 6-9 days of production development effort.
+**Total:** 11 production root causes + 1 test-harness root cause, 26 production failures + 4 test-harness failures, 2 root causes resolved (RC-1, RC-6), 9 root causes remaining open.

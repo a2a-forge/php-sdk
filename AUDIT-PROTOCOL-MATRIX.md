@@ -60,7 +60,7 @@ Handler coverage (referenced, not separately audited here): `JsonRpcHandler`, `R
 - **Conformant**: Custom RPC codes are in the server-defined range (-32000 to -32099 per JSON-RPC 2.0).
 - **Conformant**: HTTP status codes align with gRPC status semantics (404=NOT_FOUND, 400=INVALID_ARGUMENT/FAILED_PRECONDITION, 405=METHOD_NOT_ALLOWED→FAILED_PRECONDITION, 500=INTERNAL).
 - **Conformant**: ErrorInfo detail is embedded in both REST body and JSON-RPC `data`.
-- **Gap (TCK-identified, Phase 21; unresolved Phase 24)**: Forge uses `application/a2a+json` (`MEDIA_TYPE`) for HTTP+JSON responses, but spec §11.1 for v1.0.0 recommends `application/json` (`application/a2a+json` is the 1.0.1 media type). Forge declares `protocolVersion: "1.0"` / agent card `"version": "1.0.0"` but emits the 1.0.1 media type for HTTP+JSON (failures RC-1: `test_response_content_type`, `test_error_content_type`). JSON-RPC Content-Type failure (JSONRPC-FMT-002) was a symptom of the base-path issue (requests hit `RestHandler` instead of `JsonRpcHandler`, which correctly uses `JSONRPC_MEDIA_TYPE = 'application/json'`) and is resolved by Phase 22.
+- **Gap (TCK-identified, Phase 21; RESOLVED Phase 25)**: Forge used `application/a2a+json` (`MEDIA_TYPE`) for HTTP+JSON responses, but spec §11.1 for v1.0.0 recommends `application/json` (`application/a2a+json` is the 1.0.1 media type). Forge declares `protocolVersion: "1.0"` / agent card `"version": "1.0.0"` but emits the 1.0.1 media type for HTTP+JSON (failures RC-1: `test_response_content_type`, `test_error_content_type`). **Fixed in Phase 25 (commit `95b362f`):** `A2aProtocol::MEDIA_TYPE` changed from `'application/a2a+json'` to `'application/json'`. JSON-RPC Content-Type failure (JSONRPC-FMT-002) was a symptom of the base-path issue (requests hit `RestHandler` instead of `JsonRpcHandler`, which correctly uses `JSONRPC_MEDIA_TYPE = 'application/json'`) and is resolved by Phase 22.
 - **Gap (TCK-identified, Phase 21)**: `pushNotificationNotSupported()` uses HTTP 400; TCK expects AIP-193 status code matching PushNotificationNotSupportedError per spec §5.4 (failure CORE-CAP-001-http_json, HTTP_JSON-STATUS-001). `RestHandler::subscribeTask()` does not validate task existence before subscribing, returning 400 instead of 404 `TaskNotFoundError` (failure STREAM-SUB-004-http_json).
 
 ---
@@ -138,7 +138,7 @@ Handler coverage (referenced, not separately audited here): `JsonRpcHandler`, `R
 - **Conformant**: `final` flag set on terminal `statusUpdate` events per spec 4.2.1.
 - **Conformant**: Stream opens with initial `Task` object per spec 3.1.2.
 - **Gap**: Only `text` parts supported in `textFromMessage()` — file/data parts raise `contentTypeNotSupported`. This is an intentional agent capability limitation, not a spec gap.
-- **Gap (TCK-identified, Phase 21)**: `taskFromRecord()` / `taskFromExecutionResult()` emit `id`, `contextId`, `status`, and conditionally `artifacts` on REST Task responses. The TCK protobuf schema flags `artifacts`, `contextId`, `id`, `status` as additional properties for some response types (failures DM-TASK-001, HTTP_JSON-FMT-001, CORE-SEND-001-http_json, CORE-EXECUTION-MODE-001/002-http_json). Artifacts are omitted from non-`Completed` responses (failure DM-ART-001). `message:send` over REST returns a `Task` where the TCK expects a `Message` in some cases (failure DM-MSG-001 — pending spec verification). `resolveTaskId()` treats an unknown client-provided `taskId` as a new task instead of returning `TaskNotFoundError` (failure CORE-MULTI-004-http_json).
+- **Gap (TCK-identified, Phase 21; RESOLVED Phase 25)**: `taskFromRecord()` / `taskFromExecutionResult()` emit `id`, `contextId`, `status`, and conditionally `artifacts` on REST Task responses. The TCK protobuf schema flags `artifacts`, `contextId`, `id`, `status` as additional properties for some response types (failures DM-TASK-001, HTTP_JSON-FMT-001, CORE-SEND-001-http_json, CORE-EXECUTION-MODE-001/002-http_json). Artifacts are omitted from non-`Completed` responses (failure DM-ART-001). `message:send` over REST now returns a `Message` where the TCK expects a `Message` (failure DM-MSG-001 — **RESOLVED Phase 25, commit `c62793e`** — `RestHandler::sendMessage()` and `JsonRpcHandler::sendMessage()` return a `Message` object on immediate completion). `resolveTaskId()` treats an unknown client-provided `taskId` as a new task instead of returning `TaskNotFoundError` (failure CORE-MULTI-004-http_json).
 
 ---
 
@@ -243,12 +243,12 @@ Handler coverage (referenced, not separately audited here): `JsonRpcHandler`, `R
 |---|---|---|---|
 | Error handling | 9.5, 11.6 | Push notification error codes, extended card error code | -32003/-32004 expected; Forge returns -32601/-32007 |
 | Task store | 4.1.1, 4.2, 4.3, E2 | Single-process only | InMemory is reference impl; Sqlite must reproduce semantics |
-| Object factory | 3.1.2, 4.1.x, 4.2.1 | File/data parts rejected; extra Task properties; Task instead of Message on send | RC-3, RC-4, RC-5, RC-6 in `AUDIT-TCK-FAILURE-INVENTORY.md` |
+| Object factory | 3.1.2, 4.1.x, 4.2.1 | File/data parts rejected; extra Task properties | RC-3, RC-4, RC-5 in `AUDIT-TCK-FAILURE-INVENTORY.md`; RC-6 **RESOLVED Phase 25** |
 | Agent server | 9.4, 11.3, 14.3 | No default executor; unknown taskId treated as new; terminal task not rejected; mismatched contextId not rejected; SubscribeToTask missing existence check | RC-7, RC-11, RC-12, RC-10 in `AUDIT-TCK-FAILURE-INVENTORY.md` |
 | Version negotiator | 3.6 | None | Header + param; 1.0 only; patch ignored |
 | Error response factory | 9.5, 11.6 | None | Dual binding from single A2aError value |
 | Agent Card | 8.2, 8.6 | Missing Cache-Control/max-age/ETag headers | RC-2 in `AUDIT-TCK-FAILURE-INVENTORY.md` |
-| Media type | 11.1 | HTTP+JSON uses `application/a2a+json` instead of `application/json` | RC-1 in `AUDIT-TCK-FAILURE-INVENTORY.md` |
+| Media type | 11.1 | **RESOLVED Phase 25** — HTTP+JSON now uses `application/json` instead of `application/a2a+json` | RC-1 in `AUDIT-TCK-FAILURE-INVENTORY.md` |
 
 **Overall**: All six components are conformant with A2A Protocol v1.0 for the subsets they implement. No spec violations identified. The audit baseline (Part 1) remains the authoritative record of repository state; this matrix adds component-level spec mapping.
 
