@@ -86,7 +86,7 @@ final class JsonRpcHandlerTest extends TestCase
     }
 
     #[Test]
-    public function sendMessageReturnsAProtocolTask(): void
+    public function sendMessageReturnsAgentMessageForImmediateCompletion(): void
     {
         $response = $this->call('SendMessage', ['message' => self::userMessage('hi')]);
 
@@ -97,8 +97,10 @@ final class JsonRpcHandlerTest extends TestCase
         $body = Requests::body($response);
         self::assertSame('2.0', $body['jsonrpc']);
         self::assertSame(1, $body['id']);
-        self::assertSame('TASK_STATE_COMPLETED', $body['result']['task']['status']['state']);
-        self::assertSame('answer: hi', $body['result']['task']['artifacts'][0]['parts'][0]['text']);
+        self::assertArrayNotHasKey('task', $body['result']);
+        self::assertArrayHasKey('message', $body['result']);
+        self::assertSame('ROLE_AGENT', $body['result']['message']['role']);
+        self::assertSame('answer: hi', $body['result']['message']['parts'][0]['text']);
     }
 
     #[Test]
@@ -111,14 +113,14 @@ final class JsonRpcHandlerTest extends TestCase
             ]),
         ]);
 
-        $task = Requests::body($response)['result']['task'];
+        $message = Requests::body($response)['result']['message'];
 
-        self::assertSame('ctx-x', $task['contextId']);
+        self::assertSame('ctx-x', $message['contextId']);
 
         // Task ids are server-generated (spec 3.1.1). A client-supplied id for
         // a task the server has never seen is a correlation hint, not an
         // instruction, so the server assigns its own.
-        self::assertNotSame('task-x', $task['id']);
+        self::assertNotSame('task-x', $message['taskId']);
     }
 
     #[Test]
@@ -135,10 +137,10 @@ final class JsonRpcHandlerTest extends TestCase
             ]),
         ]);
 
-        $task = Requests::body($response)['result']['task'];
+        $message = Requests::body($response)['result']['message'];
 
         // A known task id is a reference to existing work, so it is honoured.
-        self::assertSame('task-known', $task['id']);
+        self::assertSame('task-known', $message['taskId']);
     }
 
     #[Test]
@@ -200,7 +202,7 @@ final class JsonRpcHandlerTest extends TestCase
     public function subscribeToTerminalTaskIsUnsupportedOperation(): void
     {
         $sent = Requests::body($this->call('SendMessage', ['message' => self::userMessage()]));
-        $id   = $sent['result']['task']['id'];
+        $id   = $sent['result']['message']['taskId'];
 
         $response = $this->call('SubscribeToTask', ['id' => $id]);
         $body     = Requests::body($response);
@@ -279,7 +281,7 @@ final class JsonRpcHandlerTest extends TestCase
     public function getTaskReturnsAPreviouslyStoredTask(): void
     {
         $sent = Requests::body($this->call('SendMessage', ['message' => self::userMessage()]));
-        $id   = $sent['result']['task']['id'];
+        $id   = $sent['result']['message']['taskId'];
 
         $body = Requests::body($this->call('GetTask', ['id' => $id]));
 
@@ -303,7 +305,7 @@ final class JsonRpcHandlerTest extends TestCase
     public function cancelTaskIsRejectedAsNotCancelable(): void
     {
         $sent = Requests::body($this->call('SendMessage', ['message' => self::userMessage()]));
-        $id   = $sent['result']['task']['id'];
+        $id   = $sent['result']['message']['taskId'];
 
         $response = $this->call('CancelTask', ['id' => $id]);
         $body     = Requests::body($response);
@@ -481,7 +483,7 @@ final class JsonRpcHandlerTest extends TestCase
     public function nonCancelableTaskErrorDataIsCanonicalErrorInfoArray(): void
     {
         $sent = Requests::body($this->call('SendMessage', ['message' => self::userMessage()]));
-        $id   = $sent['result']['task']['id'];
+        $id   = $sent['result']['message']['taskId'];
 
         $response = $this->call('CancelTask', ['id' => $id]);
         $body     = Requests::body($response);
@@ -680,9 +682,11 @@ final class JsonRpcHandlerTest extends TestCase
             'configuration' => ['returnImmediately' => false],
         ]);
 
-        $task = Requests::body($response)['result']['task'];
+        $body = Requests::body($response);
+        $message = $body['result']['message'];
 
-        self::assertSame('TASK_STATE_COMPLETED', $task['status']['state']);
+        self::assertArrayNotHasKey('task', $body['result']);
+        self::assertSame('ROLE_AGENT', $message['role']);
         self::assertSame(1, $this->executor->runCount);
     }
 

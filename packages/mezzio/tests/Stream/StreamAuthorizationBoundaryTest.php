@@ -478,7 +478,10 @@ final class StreamAuthorizationBoundaryTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertStringNotContainsString('text/event-stream', $response->getHeaderLine('Content-Type'));
-        self::assertStringContainsString('TASK_STATE_COMPLETED', (string) $response->getBody());
+        $body = (string) $response->getBody();
+        self::assertStringContainsString('"role":"ROLE_AGENT"', $body);
+        self::assertStringContainsString('"taskId"', $body);
+        self::assertStringNotContainsString('"task"', $body);
     }
 
     #[Test]

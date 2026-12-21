@@ -7,6 +7,7 @@ namespace A2aForge\Mezzio\Handler;
 use A2aForge\Core\A2aError;
 use A2aForge\Core\A2aMessage;
 use A2aForge\Core\A2aProtocol;
+use A2aForge\Core\A2aTaskState;
 use A2aForge\Mezzio\A2aObjectFactory;
 use A2aForge\Mezzio\VersionNegotiator;
 use A2aForge\Core\ExecutionRequest;
@@ -164,6 +165,24 @@ final readonly class RestHandler implements RequestHandlerInterface
         }
 
         $result = $this->service->run($this->buildRequest($body));
+
+        // Spec 4.1.6: message:send returns a Message when the operation
+        // completes immediately with an agent response; returns a Task
+        // for async or non-terminal outcomes (e.g. Failed, InputRequired).
+        if ($result->state === A2aTaskState::Completed && $result->messages !== []) {
+            $message = $result->messages[0];
+
+            return $this->json($this->objects->wireMessage(
+                new A2aMessage(
+                    $message->messageId,
+                    $message->contextId,
+                    $message->parts,
+                    A2aProtocol::ROLE_AGENT,
+                    $message->metadata,
+                ),
+                $result->taskId,
+            ));
+        }
 
         return $this->json($this->objects->taskFromExecutionResult($result));
     }
