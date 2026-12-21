@@ -48,7 +48,7 @@ final class AgentCardHandlerTest extends TestCase
         $response = $this->handler()->handle(Requests::rest('GET', A2aProtocol::AGENT_CARD_PATH));
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertSame('application/a2a+json', $response->getHeaderLine('Content-Type'));
+        self::assertSame(A2aProtocol::MEDIA_TYPE, $response->getHeaderLine('Content-Type'));
         self::assertSame('1.0', $response->getHeaderLine(A2aProtocol::HEADER_VERSION));
 
         $body = Requests::body($response);
@@ -70,7 +70,7 @@ final class AgentCardHandlerTest extends TestCase
         $response = $this->handler()->handle($request);
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertSame('application/a2a+json', $response->getHeaderLine('Content-Type'));
+        self::assertSame(A2aProtocol::MEDIA_TYPE, $response->getHeaderLine('Content-Type'));
         self::assertSame('1.0', $response->getHeaderLine(A2aProtocol::HEADER_VERSION));
 
         $body = Requests::body($response);
@@ -88,7 +88,7 @@ final class AgentCardHandlerTest extends TestCase
         );
 
         self::assertSame(400, $response->getStatusCode());
-        self::assertSame('application/a2a+json', $response->getHeaderLine('Content-Type'));
+        self::assertSame(A2aProtocol::MEDIA_TYPE, $response->getHeaderLine('Content-Type'));
 
         $body = Requests::body($response);
         self::assertSame('VERSION_NOT_SUPPORTED', $body['error']['details'][0]['reason']);
@@ -100,7 +100,7 @@ final class AgentCardHandlerTest extends TestCase
         $response = $this->handler()->handle(Requests::rest('POST', A2aProtocol::AGENT_CARD_PATH));
 
         self::assertSame(405, $response->getStatusCode());
-        self::assertSame('application/a2a+json', $response->getHeaderLine('Content-Type'));
+        self::assertSame(A2aProtocol::MEDIA_TYPE, $response->getHeaderLine('Content-Type'));
     }
 
     #[Test]

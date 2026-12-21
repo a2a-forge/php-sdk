@@ -15,8 +15,8 @@ final class A2aProtocol
     /** Major.Minor only. Patch versions MUST NOT be used. */
     public const VERSION = '1.0';
 
-    /** Media type for the HTTP+JSON/REST binding. */
-    public const MEDIA_TYPE = 'application/a2a+json';
+    /** Media type for the HTTP+JSON/REST binding (A2A v1.0.0, spec 11.1). */
+    public const MEDIA_TYPE = 'application/json';
 
     /** The JSON-RPC binding mandates application/json. */
     public const JSONRPC_MEDIA_TYPE = 'application/json';

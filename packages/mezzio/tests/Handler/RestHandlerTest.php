@@ -110,7 +110,7 @@ final class RestHandlerTest extends TestCase
         );
 
         self::assertSame(400, $response->getStatusCode());
-        self::assertSame('application/a2a+json', $response->getHeaderLine('Content-Type'));
+        self::assertSame(A2aProtocol::MEDIA_TYPE, $response->getHeaderLine('Content-Type'));
 
         $body = Requests::body($response);
         self::assertSame('VERSION_NOT_SUPPORTED', $body['error']['details'][0]['reason']);
