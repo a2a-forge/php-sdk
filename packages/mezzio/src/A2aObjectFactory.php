@@ -197,8 +197,12 @@ final readonly class A2aObjectFactory
     /**
      * TaskStatusUpdateEvent (spec 4.2.1).
      *
-     * `final` is set whenever the update carries a terminal state, so clients
-     * know they may close the stream without waiting for a following event.
+     * Emits only the spec-defined fields (taskId, contextId, status). A
+     * "final" flag is intentionally NOT emitted: it is not part of the
+     * TaskStatusUpdateEvent schema (the terminal state is conveyed by the
+     * status state itself), and extra properties are rejected by strict
+     * validators. Clients detect the end of the stream from the terminal
+     * state (e.g. COMPLETED/FAILED/CANCELED/REJECTED).
      *
      * @return array<string, mixed>
      */
@@ -215,7 +219,6 @@ final readonly class A2aObjectFactory
                 'state'     => $state->value,
                 'timestamp' => ($timestamp ?? new DateTimeImmutable())->format('Y-m-d\TH:i:s.v\Z'),
             ],
-            'final'     => $state->isTerminal(),
         ];
     }
 

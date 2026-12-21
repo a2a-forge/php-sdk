@@ -456,7 +456,7 @@ final class StreamingClientsTest extends TestCase
 
         $request = $transport->requests[0];
         self::assertSame('http://127.0.0.1:8080/a2a/message:stream', (string) $request->getUri());
-        self::assertSame('application/a2a+json', $request->getHeaderLine('Content-Type'));
+        self::assertSame('application/json', $request->getHeaderLine('Content-Type'));
 
         /** @var array<string, mixed> $body */
         $body = json_decode((string) $request->getBody(), true, 512, JSON_THROW_ON_ERROR);

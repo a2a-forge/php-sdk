@@ -35,7 +35,7 @@ This phase analyzes all 52 failures individually. Every failure has been traced 
 | Python | 3.13.5 (TCK `pyproject.toml` requires >=3.15; bypassed via direct pytest) |
 | PHP | 8.5.13 |
 
-Production code was **not** modified during this phase. Evidence artifacts are preserved in `tck-results/`.
+Production code was **not** modified during this phase. Phase 20 evidence artifacts from `tck-results/` are incorporated into this analysis document (§3–§11). Phase 19 evidence is preserved in `history/evidence/phase19/`.
 
 ---
 
@@ -461,9 +461,9 @@ Forge's `A2aProtocol::VERSION = '1.0'` and agent card `"version": "1.0.0"` decla
 |---|---|
 | `AUDIT-TCK-FAILURE-ANALYSIS.md` | **Created** — this document |
 | `AUDIT-TCK-RESULTS.md` | Not modified (original Phase 19 and Phase 20 results preserved) |
-| `AUDIT-PROTOCOL-MATRIX.md` | Not modified (no corrections justified by this analysis) |
-| `tck-results/` | Not modified (Phase 20 evidence preserved) |
-| `tck-results-phase19/` | Not modified (Phase 19 evidence preserved) |
+| `AUDIT-PROTOCOL-MATRIX.md` | Not modified → `../protocol/AUDIT-PROTOCOL-MATRIX.md` |
+| `tck-results/` | Removed (stale Phase 20 compatibility.json; findings incorporated into this document §3–§11) |
+| `tck-results-phase19/` | Not modified → `history/evidence/phase19/` |
 
 **No production source code was modified.** The only change is this new audit document.
 
@@ -577,5 +577,81 @@ No production code modified.
 - `integration/two-agent/server/router.php`
 - `integration/two-agent/src/AgentFactory.php`
 
-**No TCK files modified. No production packages modified.** Full analysis: `AUDIT-TCK-TEST-ENVIRONMENT.md`.
+**No TCK files modified. No production packages modified.** Full analysis: `history/AUDIT-TCK-TEST-ENVIRONMENT.md`.
+
+
+---
+
+# Phase 26 — Fresh Baseline Reassessment (branch `work/a2a-v1-conformance`)
+
+**Status:** Complete — fresh two-run TCK baseline; Phase 25 fixes verified; all remaining failures reassessed; previous classifications corrected where evidence required. Investigative only; no production code modified.
+
+## 17.1 Fresh baseline (summary)
+
+Full suite (263 collected), two runs each, identical counts and identical requirement FAIL sets:
+
+| Transport | Passed | Failed | Skipped | Errors |
+|---|---:|---:|---:|---:|
+| JSON-RPC | 57 | 13 | 193 | 0 |
+| HTTP+JSON | 48 | 18 | 197 | 0 |
+
+MUST-level (`--level must`): JSON-RPC 10 failed / 53 passed / 166 skipped / 34 deselected; HTTP+JSON 15 failed / 43 passed / 171 skipped / 34 deselected — both reproducible.
+
+19 distinct MUST requirements fail on at least one transport (HTTP+JSON 17, JSON-RPC 7, union 19; 5 both). Full matrix: `AUDIT-TCK-MUST-MATRIX.md` (115 MUST: 35 PASS / 19 FAIL / 38 SKIPPED / 7 MANUAL / 16 NOT TESTED).
+
+## 17.2 Phase 25 verification
+
+- **RC-1 (Content-Type) — VERIFIED.** HTTP+JSON responses now `application/json` (success/error/artifact); `HTTP_JSON-SVC-001` SHOULD passes; JSON-RPC and Agent Card unchanged.
+- **RC-6 (message:send semantics) — PARTIAL.** JSON-RPC verified: `SendMessage` returns a wrapped Message (`{"result":{"message":{…}}}`), `CORE-SEND-001` jsonrpc PASS, DM-MSG-001 jsonrpc fails only on the harness text echo (RC-5). **HTTP+JSON NOT verified:** `POST /a2a/message:send` returns a flat Message (and `GET /a2a/tasks/{id}` a flat Task) where the spec requires `{"message":{…}}` / `{"task":{…}}`. This is a genuine remaining defect, **RC-13**, producing 10 HTTP+JSON MUST failures. This corrects the Phase 25 statement that RC-6 was fully resolved.
+
+## 17.3 Reassessment of all remaining failures (corrected classifications)
+
+The Phase 25 backlog (22 production failures / 9 root causes) is **superseded** by the fresh evidence. Corrected groupings:
+
+### 17.3.1 Genuine Forge defects (confirmed)
+
+| Root cause | Requirements | Transports | Change vs Phase 25 |
+|---|---|---|---|
+| **RC-13 — HTTP+JSON response envelope not wrapped** (NEW) | CORE-EXECUTION-MODE-001/002, CORE-SEND-001, DM-MSG-002, DM-PART-001, DM-SERIAL-004, DM-STATUS-001, DM-TASK-001/002, HTTP_JSON-FMT-001 | httpjson only | **New** — Phase 25 mis-attributed these to RC-3/RC-4; the unifying cause is the flat-vs-wrapped envelope |
+| RC-7 — unknown taskId treated as new | CORE-MULTI-004 | both | confirmed |
+| RC-8 — push error mapping (-32601/405 vs -32003/400) | CORE-CAP-001 (both), JSONRPC-SSE-002 (jsonrpc), HTTP_JSON-STATUS-001 (httpjson) | both | confirmed (3 requirements) |
+| RC-9 — extended card -32007 vs -32004 | CORE-CAP-003 | jsonrpc only | confirmed |
+| RC-10 — subscribe nonexistent 400 vs 404 | STREAM-SUB-004 | httpjson only | confirmed |
+| STREAM-ORDER-001 — streaming `statusUpdate` shape/ordering | STREAM-ORDER-001 | both | routed to streaming investigation (§17.5) |
+
+### 17.3.2 Mixed / test-harness components
+
+| Requirement | Transports | Composition |
+|---|---|---|
+| DM-ART-001 | both | jsonrpc: RC-5 harness (synchronous executor completes immediately → Message, no Task/artifacts for the artifact test). httpjson: RC-13 envelope. |
+| DM-MSG-001 | both | jsonrpc: RC-5 harness (text `research: TCK artifact test` vs expected `Direct message response`; Message shape correct). httpjson: RC-13 envelope. |
+
+### 17.3.3 Previously-failing but now SKIPPED (UNVERIFIED — not PASS, not fixed)
+
+| Requirement | Phase 24 | Fresh run | Note |
+|---|---|---|---|
+| CORE-SEND-002 (RC-11 send to terminal) | FAIL (jsonrpc) | SKIPPED | TCK `send_message` now returns a Message (RC-6, spec-correct); the test cannot extract a taskId to chain the terminal-task send. RC-11 defect **not exercised** — unverified, not fixed. |
+| CORE-MULTI-006 (RC-12 mismatched context/task) | FAIL (jsonrpc) | SKIPPED | Same taskId-extraction skip. RC-12 **not exercised** — unverified, not fixed. |
+| CORE-GET-001 | (context) | SKIPPED | Same taskId-extraction skip; additionally Forge `getTask` returns a flat Task where the spec requires `{"task":{…}}` (RC-13) — envelope unverified. |
+| CORE-CANCEL-001, CORE-MULTI-005 | — | SKIPPED | Same taskId-extraction skip; unverified. |
+
+Per the phase rules, SKIPPED is never converted to PASS. RC-11/RC-12 remain open risks whose current defect status is unconfirmed by the fresh run.
+
+### 17.3.4 SHOULD-level (not MUST, deferred)
+
+- RC-2 — `CARD-CACHE-001` (Cache-Control/max-age) and `CARD-CACHE-002` (ETag) still FAIL on the agent_card transport. SHOULD-level, deferred per scope.
+
+## 17.4 Root-cause totals (corrected)
+
+- 19 distinct failing MUST requirements: RC-13 (10, httpjson), RC-7 (1, both), RC-8 (3), RC-9 (1, jsonrpc), RC-10 (1, httpjson), STREAM-ORDER-001 (1, both), DM-ART-001 + DM-MSG-001 (2, mixed harness+envelope).
+- RC-11/RC-12: unverified (SKIPPED), not counted as failures or passes.
+- RC-2: SHOULD, still failing.
+
+## 17.5 Streaming (separate)
+
+STREAM-ORDER-001 (both transports) concerns streaming event ordering/`statusUpdate` shape and is investigated in `../streaming/AUDIT-STREAMING-SEMANTICS.md`, kept separate from the unary envelope defects.
+
+## 17.6 Infrastructure
+
+One HTTP+JSON MUST run hit 225 connection-refused errors from a PHP built-in server crash; after restart it matched Run 2. Discarded as infrastructure, not protocol. Phase 23 server-stability measures retained.
 

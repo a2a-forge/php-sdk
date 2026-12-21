@@ -1,0 +1,933 @@
+{
+ "CORE-SEND-001": {
+  "section": "3.1.1",
+  "title": "SendMessage returns Task or Message",
+  "level": "MUST",
+  "desc": "The SendMessage operation MUST return immediately with either task information or a response message.",
+  "spec_url": "specification/specification.md#311-send-message"
+ },
+ "CORE-SEND-002": {
+  "section": "3.1.1",
+  "title": "SendMessage rejects messages to terminal tasks",
+  "level": "MUST",
+  "desc": "Messages sent to Tasks that are in a terminal state (completed, canceled, rejected) MUST return UnsupportedOperationError.",
+  "spec_url": "specification/specification.md#311-send-message"
+ },
+ "CORE-SEND-003": {
+  "section": "3.1.1",
+  "title": "SendMessage returns ContentTypeNotSupportedError for unsupported media",
+  "level": "MUST",
+  "desc": "A Media Type provided in the request's message parts that is not supported by the agent MUST result in ContentTypeNotSupportedError.",
+  "spec_url": "specification/specification.md#311-send-message"
+ },
+ "CORE-STREAM-001": {
+  "section": "3.1.2",
+  "title": "SendStreamingMessage establishes streaming connection",
+  "level": "MUST",
+  "desc": "The SendStreamingMessage operation MUST establish a streaming connection for real-time updates.",
+  "spec_url": "specification/specification.md#312-send-streaming-message"
+ },
+ "CORE-STREAM-002": {
+  "section": "3.1.2",
+  "title": "Message-only stream contains exactly one Message then closes",
+  "level": "MUST",
+  "desc": "If the agent returns a Message, the stream MUST contain exactly one Message object and then close immediately.",
+  "spec_url": "specification/specification.md#312-send-streaming-message"
+ },
+ "CORE-STREAM-003": {
+  "section": "3.1.2",
+  "title": "Task lifecycle stream begins with Task and closes at terminal state",
+  "level": "MUST",
+  "desc": "If the agent returns a Task, the stream MUST begin with the Task object, followed by zero or more update events. The stream MUST close when the task reaches a t",
+  "spec_url": "specification/specification.md#312-send-streaming-message"
+ },
+ "CORE-GET-001": {
+  "section": "3.1.3",
+  "title": "GetTask returns current task state",
+  "level": "MUST",
+  "desc": "GetTask retrieves the current state of a previously initiated task including status, artifacts, and optionally history.",
+  "spec_url": "specification/specification.md#313-get-task"
+ },
+ "CORE-GET-002": {
+  "section": "3.1.3",
+  "title": "GetTask returns TaskNotFoundError for invalid task ID",
+  "level": "MUST",
+  "desc": "GetTask MUST return TaskNotFoundError when the task ID does not exist or is not accessible.",
+  "spec_url": "specification/specification.md#313-get-task"
+ },
+ "CORE-LIST-001": {
+  "section": "3.1.4",
+  "title": "ListTasks returns only authorized tasks",
+  "level": "MUST",
+  "desc": "The ListTasks operation MUST return only tasks visible to the authenticated client.",
+  "spec_url": "specification/specification.md#314-list-tasks"
+ },
+ "CORE-LIST-002": {
+  "section": "3.1.4",
+  "title": "ListTasks uses cursor-based pagination",
+  "level": "MUST",
+  "desc": "ListTasks MUST use cursor-based pagination via pageToken/nextPageToken.",
+  "spec_url": "specification/specification.md#314-list-tasks"
+ },
+ "CORE-LIST-003": {
+  "section": "3.1.4",
+  "title": "ListTasks sorts by status timestamp descending",
+  "level": "MUST",
+  "desc": "Implementations MUST return tasks sorted by their status timestamp in descending order (most recently updated first).",
+  "spec_url": "specification/specification.md#314-list-tasks"
+ },
+ "CORE-LIST-004": {
+  "section": "3.1.4",
+  "title": "ListTasks nextPageToken empty string on final page",
+  "level": "MUST",
+  "desc": "The nextPageToken field MUST always be present in the response. When there are no more results, it MUST be set to an empty string.",
+  "spec_url": "specification/specification.md#314-list-tasks"
+ },
+ "CORE-LIST-005": {
+  "section": "3.1.4",
+  "title": "ListTasks omits artifacts when includeArtifacts is false",
+  "level": "MUST",
+  "desc": "When includeArtifacts is false (the default), the artifacts field MUST be omitted entirely from each Task object in the response.",
+  "spec_url": "specification/specification.md#314-list-tasks"
+ },
+ "CORE-CANCEL-001": {
+  "section": "3.1.5",
+  "title": "CancelTask returns updated task with cancellation status",
+  "level": "MUST",
+  "desc": "The CancelTask operation attempts to cancel the specified task and returns its updated state.",
+  "spec_url": "specification/specification.md#315-cancel-task"
+ },
+ "CORE-CANCEL-002": {
+  "section": "3.1.5",
+  "title": "CancelTask returns TaskNotCancelableError for terminal tasks",
+  "level": "MUST",
+  "desc": "CancelTask MUST return TaskNotCancelableError when the task is not in a cancelable state (already completed, failed, or canceled).",
+  "spec_url": "specification/specification.md#315-cancel-task"
+ },
+ "CORE-CANCEL-003": {
+  "section": "3.1.5",
+  "title": "CancelTask returns TaskNotFoundError for invalid task ID",
+  "level": "MUST",
+  "desc": "CancelTask MUST return TaskNotFoundError when the task ID does not exist or is not accessible.",
+  "spec_url": "specification/specification.md#315-cancel-task"
+ },
+ "CORE-EXECUTION-MODE-001": {
+  "section": "3.2.2",
+  "title": "Blocking mode waits for terminal or interrupted state",
+  "level": "MUST",
+  "desc": "When return_immediately is false or unset, the operation MUST wait until the task reaches a terminal state (completed, failed, canceled, rejected) or an interru",
+  "spec_url": "specification/specification.md#322-sendmessageconfiguration"
+ },
+ "CORE-EXECUTION-MODE-002": {
+  "section": "3.2.2",
+  "title": "Non-blocking mode returns immediately",
+  "level": "MUST",
+  "desc": "When return_immediately is true, the operation MUST return immediately after creating the task, even if processing is still in progress.",
+  "spec_url": "specification/specification.md#322-sendmessageconfiguration"
+ },
+ "CORE-ERR-001": {
+  "section": "3.3.2",
+  "title": "Server returns appropriate errors with actionable information",
+  "level": "MUST",
+  "desc": "Servers MUST return appropriate errors and SHOULD provide actionable information to help clients resolve issues.",
+  "spec_url": "specification/specification.md#332-error-handling"
+ },
+ "CORE-ERR-002": {
+  "section": "3.3.2",
+  "title": "Server validates all input parameters before processing",
+  "level": "MUST",
+  "desc": "Servers MUST validate all input parameters before processing.",
+  "spec_url": "specification/specification.md#332-error-handling"
+ },
+ "CORE-CAP-001": {
+  "section": "3.3.4",
+  "title": "Push notification operations return error when not supported",
+  "level": "MUST",
+  "desc": "If AgentCard.capabilities.pushNotifications is false or not present, push notification operations MUST return PushNotificationNotSupportedError.",
+  "spec_url": "specification/specification.md#334-capability-validation"
+ },
+ "CORE-CAP-002": {
+  "section": "3.3.4",
+  "title": "Streaming operations return error when not supported",
+  "level": "MUST",
+  "desc": "If AgentCard.capabilities.streaming is false or not present, SendStreamingMessage and SubscribeToTask MUST return UnsupportedOperationError.",
+  "spec_url": "specification/specification.md#334-capability-validation"
+ },
+ "CORE-CAP-003": {
+  "section": "3.3.4",
+  "title": "Extended agent card operations return error when not supported",
+  "level": "MUST",
+  "desc": "If AgentCard.capabilities.extendedAgentCard is false or not present, GetExtendedAgentCard MUST return UnsupportedOperationError.",
+  "spec_url": "specification/specification.md#334-capability-validation"
+ },
+ "CORE-CAP-004": {
+  "section": "3.3.4",
+  "title": "Required extension missing returns ExtensionSupportRequiredError",
+  "level": "MUST",
+  "desc": "When a client requests use of an extension marked as required=true but the client does not declare support, the agent MUST return ExtensionSupportRequiredError.",
+  "spec_url": "specification/specification.md#334-capability-validation"
+ },
+ "CORE-MULTI-001": {
+  "section": "3.4.1",
+  "title": "Agent may generate contextId when not provided",
+  "level": "MAY",
+  "desc": "Agents MAY generate a new contextId when processing a Message that does not include a contextId field.",
+  "spec_url": "specification/specification.md#341-context-identifier-semantics"
+ },
+ "CORE-MULTI-001a": {
+  "section": "3.4.1",
+  "title": "Generated contextId must be included in response",
+  "level": "MUST",
+  "desc": "If an agent generates a new contextId, it MUST be included in the response (either Task or Message).",
+  "spec_url": "specification/specification.md#341-context-identifier-semantics"
+ },
+ "CORE-MULTI-002": {
+  "section": "3.4.1",
+  "title": "Agent may accept client-provided contextId",
+  "level": "MAY",
+  "desc": "Agents MAY accept and preserve client-provided contextId values.",
+  "spec_url": "specification/specification.md#341-context-identifier-semantics"
+ },
+ "CORE-MULTI-002a": {
+  "section": "3.4.1",
+  "title": "Agent rejects unacceptable client-provided contextId",
+  "level": "MUST",
+  "desc": "If an agent cannot accept a client-provided contextId, it MUST reject the request with an error and MUST NOT generate a new contextId for the response.",
+  "spec_url": "specification/specification.md#341-context-identifier-semantics"
+ },
+ "CORE-MULTI-003": {
+  "section": "3.4.2",
+  "title": "Agent generates unique taskId for new tasks",
+  "level": "MUST",
+  "desc": "Agents MUST generate a unique taskId for each new task they create. The generated taskId MUST be included in the Task object.",
+  "spec_url": "specification/specification.md#342-task-identifier-semantics"
+ },
+ "CORE-MULTI-004": {
+  "section": "3.4.2",
+  "title": "Agent returns TaskNotFoundError for invalid taskId in message",
+  "level": "MUST",
+  "desc": "When a client includes a taskId in a Message that does not correspond to an existing task, agents MUST return TaskNotFoundError.",
+  "spec_url": "specification/specification.md#342-task-identifier-semantics"
+ },
+ "CORE-MULTI-005": {
+  "section": "3.4.3",
+  "title": "Agent infers contextId from task when only taskId provided",
+  "level": "MUST",
+  "desc": "Agents MUST infer contextId from the task if only taskId is provided.",
+  "spec_url": "specification/specification.md#343-multi-turn-conversation-patterns"
+ },
+ "CORE-MULTI-006": {
+  "section": "3.4.3",
+  "title": "Agent rejects mismatching contextId and taskId",
+  "level": "MUST",
+  "desc": "Agents MUST reject messages containing mismatching contextId and taskId (i.e., the provided contextId is different from that of the referenced Task).",
+  "spec_url": "specification/specification.md#343-multi-turn-conversation-patterns"
+ },
+ "CORE-HIST-001": {
+  "section": "3.2.4",
+  "title": "historyLength=0 omits history from response",
+  "level": "SHOULD",
+  "desc": "When historyLength is set to 0, no history should be returned; the history field SHOULD be omitted.",
+  "spec_url": "specification/specification.md#324-history-length-semantics"
+ },
+ "CORE-HIST-002": {
+  "section": "3.2.4",
+  "title": "History length does not exceed requested historyLength",
+  "level": "MUST",
+  "desc": "The server MUST NOT return more messages than the provided historyLength value.",
+  "spec_url": "specification/specification.md#324-history-length-semantics"
+ },
+ "CORE-HIST-003": {
+  "section": "3.2.4",
+  "title": "historyLength=0 on SendMessage omits history from response",
+  "level": "SHOULD",
+  "desc": "When historyLength is set to 0 in SendMessageConfiguration, no history should be returned; the history field SHOULD be omitted.",
+  "spec_url": "specification/specification.md#324-history-length-semantics"
+ },
+ "CORE-HIST-004": {
+  "section": "3.2.4",
+  "title": "Agents may persist messages in task history",
+  "level": "MAY",
+  "desc": "Agents MAY choose to persist all Messages that contain important information in the Task history to ensure clients can retrieve it later.",
+  "spec_url": "specification/specification.md#324-history-length-semantics"
+ },
+ "CORE-HIST-005": {
+  "section": "3.2.4",
+  "title": "History messages are in chronological order",
+  "level": "SHOULD",
+  "desc": "Task history SHOULD contain Messages in the order they were exchanged during task execution (chronological order).",
+  "spec_url": "specification/specification.md#324-history-length-semantics"
+ },
+ "CORE-HIST-006": {
+  "section": "3.2.4",
+  "title": "History content matches exchanged messages",
+  "level": "SHOULD",
+  "desc": "When messages are persisted in task history, the content of each history entry SHOULD match the message that was originally exchanged.",
+  "spec_url": "specification/specification.md#324-history-length-semantics"
+ },
+ "DM-TASK-001": {
+  "section": "4.1.1",
+  "title": "Task object contains required fields",
+  "level": "MUST",
+  "desc": "A Task object MUST contain required fields: id and status as defined in the Protocol Buffer definition.",
+  "spec_url": "specification/specification.md#411-task"
+ },
+ "DM-TASK-002": {
+  "section": "4.1.3",
+  "title": "TaskState uses valid enumeration values",
+  "level": "MUST",
+  "desc": "TaskState values MUST be one of the defined enumeration values: submitted, working, input_required, auth_required, completed, failed, canceled, rejected.",
+  "spec_url": "specification/specification.md#413-taskstate"
+ },
+ "DM-MSG-001": {
+  "section": "4.1.4",
+  "title": "Message contains required fields",
+  "level": "MUST",
+  "desc": "A Message object MUST contain required fields: role, parts, and messageId as defined in the Protocol Buffer definition.",
+  "spec_url": "specification/specification.md#414-message"
+ },
+ "DM-MSG-002": {
+  "section": "4.1.5",
+  "title": "Role uses valid enumeration values",
+  "level": "MUST",
+  "desc": "Role values MUST be one of the defined values: user or agent.",
+  "spec_url": "specification/specification.md#415-role"
+ },
+ "DM-PART-001": {
+  "section": "4.1.6",
+  "title": "Part uses oneof semantics",
+  "level": "MUST",
+  "desc": "A Part object MUST contain exactly one of: text, file (raw bytes or URL reference), or data (structured JSON).",
+  "spec_url": "specification/specification.md#416-part"
+ },
+ "DM-ART-001": {
+  "section": "4.1.7",
+  "title": "Artifact contains required fields",
+  "level": "MUST",
+  "desc": "An Artifact object MUST contain required fields: artifactId and parts as defined in the Protocol Buffer definition.",
+  "spec_url": "specification/specification.md#417-artifact"
+ },
+ "DM-STATUS-001": {
+  "section": "4.1.2",
+  "title": "TaskStatus contains required state field",
+  "level": "MUST",
+  "desc": "A TaskStatus object MUST contain the state field with a valid TaskState value.",
+  "spec_url": "specification/specification.md#412-taskstatus"
+ },
+ "DM-SERIAL-001": {
+  "section": "5.5",
+  "title": "JSON serialization uses camelCase field names",
+  "level": "MUST",
+  "desc": "All JSON serializations of the A2A protocol data model MUST use camelCase naming for field names, not snake_case.",
+  "spec_url": "specification/specification.md#55-json-field-naming-convention"
+ },
+ "DM-SERIAL-002": {
+  "section": "5.5",
+  "title": "Enum values use ProtoJSON string representation",
+  "level": "MUST",
+  "desc": "Enum values MUST be represented according to the ProtoJSON specification as their string names as defined in the Protocol Buffer definition (typically SCREAMING",
+  "spec_url": "specification/specification.md#55-json-field-naming-convention"
+ },
+ "DM-SERIAL-003": {
+  "section": "5.6.1",
+  "title": "Timestamps use ISO 8601 format in UTC",
+  "level": "MUST",
+  "desc": "Timestamps MUST be represented as ISO 8601 formatted strings in UTC timezone. Timestamps MUST NOT include timezone offsets other than 'Z'.",
+  "spec_url": "specification/specification.md#561-timestamps"
+ },
+ "DM-SERIAL-004": {
+  "section": "5.7",
+  "title": "Required fields must be present in messages",
+  "level": "MUST",
+  "desc": "Fields marked with REQUIRED field_behavior annotation MUST be present and set in valid messages. Arrays marked as required MUST contain at least one element.",
+  "spec_url": "specification/specification.md#57-field-presence-and-optionality"
+ },
+ "DM-SERIAL-005": {
+  "section": "5.7",
+  "title": "Implementations should ignore unrecognized fields",
+  "level": "SHOULD",
+  "desc": "Implementations SHOULD ignore unrecognized fields in messages, allowing for forward compatibility as the protocol evolves.",
+  "spec_url": "specification/specification.md#57-field-presence-and-optionality"
+ },
+ "STREAM-ORDER-001": {
+  "section": "3.5.2",
+  "title": "Events delivered in generation order",
+  "level": "MUST",
+  "desc": "All implementations MUST deliver events in the order they were generated. Events MUST NOT be reordered during transmission.",
+  "spec_url": "specification/specification.md#352-streaming-event-delivery"
+ },
+ "STREAM-ORDER-002": {
+  "section": "3.5.2",
+  "title": "Events broadcast to all active streams",
+  "level": "MUST",
+  "desc": "When multiple streams are active for a task, events MUST be broadcast to all active streams for that task.",
+  "spec_url": "specification/specification.md#352-streaming-event-delivery"
+ },
+ "STREAM-ORDER-003": {
+  "section": "3.5.2",
+  "title": "Each stream receives same events in same order",
+  "level": "MUST",
+  "desc": "Each stream MUST receive the same events in the same order.",
+  "spec_url": "specification/specification.md#352-streaming-event-delivery"
+ },
+ "STREAM-ORDER-004": {
+  "section": "3.5.2",
+  "title": "Closing one stream does not affect others",
+  "level": "MUST",
+  "desc": "Closing one stream MUST NOT affect other active streams for the same task.",
+  "spec_url": "specification/specification.md#352-streaming-event-delivery"
+ },
+ "STREAM-SUB-001": {
+  "section": "3.1.6",
+  "title": "SubscribeToTask returns Task as first event",
+  "level": "MUST",
+  "desc": "The SubscribeToTask operation MUST return a Task object as the first event in the stream, representing the current state of the task at the time of subscription",
+  "spec_url": "specification/specification.md#316-subscribe-to-task"
+ },
+ "STREAM-SUB-002": {
+  "section": "3.1.6",
+  "title": "SubscribeToTask stream terminates at terminal state",
+  "level": "MUST",
+  "desc": "The SubscribeToTask stream MUST terminate when the task reaches a terminal state (completed, failed, canceled, or rejected).",
+  "spec_url": "specification/specification.md#316-subscribe-to-task"
+ },
+ "STREAM-SUB-003": {
+  "section": "3.1.6",
+  "title": "SubscribeToTask rejects terminal tasks",
+  "level": "MUST",
+  "desc": "SubscribeToTask MUST return UnsupportedOperationError when attempted on a task that is in a terminal state.",
+  "spec_url": "specification/specification.md#316-subscribe-to-task"
+ },
+ "STREAM-SUB-004": {
+  "section": "3.1.6",
+  "title": "SubscribeToTask returns TaskNotFoundError for invalid task",
+  "level": "MUST",
+  "desc": "SubscribeToTask MUST return TaskNotFoundError when the task ID does not exist or is not accessible.",
+  "spec_url": "specification/specification.md#316-subscribe-to-task"
+ },
+ "PUSH-CREATE-001": {
+  "section": "3.1.7",
+  "title": "CreatePushNotificationConfig establishes webhook endpoint",
+  "level": "MUST",
+  "desc": "The CreatePushNotificationConfig operation MUST establish a webhook endpoint for task update notifications.",
+  "spec_url": "specification/specification.md#317-create-push-notification-config"
+ },
+ "PUSH-CREATE-002": {
+  "section": "3.1.7",
+  "title": "Push config persists until task completion or deletion",
+  "level": "MUST",
+  "desc": "The push notification configuration MUST persist until task completion or explicit deletion.",
+  "spec_url": "specification/specification.md#317-create-push-notification-config"
+ },
+ "PUSH-GET-001": {
+  "section": "3.1.8",
+  "title": "GetPushNotificationConfig returns configuration details",
+  "level": "MUST",
+  "desc": "The GetPushNotificationConfig operation MUST return configuration details including webhook URL and notification settings.",
+  "spec_url": "specification/specification.md#318-get-push-notification-config"
+ },
+ "PUSH-GET-002": {
+  "section": "3.1.8",
+  "title": "GetPushNotificationConfig fails for nonexistent config",
+  "level": "MUST",
+  "desc": "The GetPushNotificationConfig operation MUST fail if the configuration does not exist or the client lacks access.",
+  "spec_url": "specification/specification.md#318-get-push-notification-config"
+ },
+ "PUSH-LIST-001": {
+  "section": "3.1.9",
+  "title": "ListPushNotificationConfigs returns all active configs",
+  "level": "MUST",
+  "desc": "The ListPushNotificationConfig operation MUST return all active push notification configurations for the specified task.",
+  "spec_url": "specification/specification.md#319-list-push-notification-configs"
+ },
+ "PUSH-DEL-001": {
+  "section": "3.1.10",
+  "title": "DeletePushNotificationConfig permanently removes config",
+  "level": "MUST",
+  "desc": "The DeletePushNotificationConfig operation MUST permanently remove the specified push notification configuration.",
+  "spec_url": "specification/specification.md#3110-delete-push-notification-config"
+ },
+ "PUSH-DEL-002": {
+  "section": "3.1.10",
+  "title": "DeletePushNotificationConfig is idempotent",
+  "level": "MUST",
+  "desc": "The DeletePushNotificationConfig operation MUST be idempotent - multiple deletions of the same config have the same effect.",
+  "spec_url": "specification/specification.md#3110-delete-push-notification-config"
+ },
+ "PUSH-DELIVER-001": {
+  "section": "4.3.3",
+  "title": "Agent includes authentication in webhook requests",
+  "level": "MUST",
+  "desc": "The agent MUST include authentication credentials in the webhook request headers as specified in the PushNotificationConfig.authentication field.",
+  "spec_url": "specification/specification.md#433-push-notification-payload"
+ },
+ "PUSH-DELIVER-002": {
+  "section": "4.3.3",
+  "title": "Agent attempts delivery at least once per webhook",
+  "level": "MUST",
+  "desc": "Agents MUST attempt delivery at least once for each configured webhook.",
+  "spec_url": "specification/specification.md#433-push-notification-payload"
+ },
+ "PUSH-DELIVER-003": {
+  "section": "4.3.3",
+  "title": "Webhook payload uses StreamResponse format",
+  "level": "MUST",
+  "desc": "The webhook payload MUST use the StreamResponse format containing exactly one of: task, message, statusUpdate, or artifactUpdate.",
+  "spec_url": "specification/specification.md#433-push-notification-payload"
+ },
+ "CARD-DISC-001": {
+  "section": "8.1",
+  "title": "Agent Card must be available",
+  "level": "MUST",
+  "desc": "A2A Servers MUST make an Agent Card available describing the server's identity, capabilities, skills, and interaction requirements.",
+  "spec_url": "specification/specification.md#81-purpose"
+ },
+ "CARD-PROTO-001": {
+  "section": "8.3",
+  "title": "AgentCard must properly declare supported protocols",
+  "level": "MUST",
+  "desc": "The AgentCard MUST properly declare supported protocols.",
+  "spec_url": "specification/specification.md#83-protocol-declaration-requirements"
+ },
+ "CARD-PROTO-002": {
+  "section": "8.3.1",
+  "title": "Each interface must declare transport and URL",
+  "level": "MUST",
+  "desc": "Each interface in supportedInterfaces MUST accurately declare its transport protocol and URL.",
+  "spec_url": "specification/specification.md#831-supported-interfaces-declaration"
+ },
+ "CARD-CLIENT-001": {
+  "section": "8.3.2",
+  "title": "Clients use the selected interface tenant in every request",
+  "level": "MUST",
+  "desc": "Clients MUST set the tenant field in every request to exactly the selected AgentInterface tenant, omitting it when unset. This client behavior requires observin",
+  "spec_url": "specification/specification.md#832-client-protocol-selection"
+ },
+ "CARD-STRUCT-001": {
+  "section": "4.4.1",
+  "title": "AgentCard contains required fields",
+  "level": "MUST",
+  "desc": "An AgentCard MUST contain all required fields as defined in the Protocol Buffer definition including name, description, supportedInterfaces, capabilities, and s",
+  "spec_url": "specification/specification.md#441-agentcard"
+ },
+ "CARD-EXT-001": {
+  "section": "3.1.11",
+  "title": "Extended Agent Card requires authentication",
+  "level": "MUST",
+  "desc": "The client MUST authenticate the GetExtendedAgentCard request using one of the schemes declared in the public AgentCard.",
+  "spec_url": "specification/specification.md#3111-get-extended-agent-card"
+ },
+ "CARD-EXT-002": {
+  "section": "3.1.11",
+  "title": "Extended card not configured returns specific error",
+  "level": "MUST",
+  "desc": "If the agent declares support but has not configured an extended card, it MUST return ExtendedAgentCardNotConfiguredError.",
+  "spec_url": "specification/specification.md#3111-get-extended-agent-card"
+ },
+ "CARD-SIGN-001": {
+  "section": "8.4.1",
+  "title": "Agent Card canonicalized with JCS before signing",
+  "level": "MUST",
+  "desc": "Before signing, the Agent Card content MUST be canonicalized using the JSON Canonicalization Scheme (JCS) as defined in RFC 8785.",
+  "spec_url": "specification/specification.md#841-canonicalization-requirements"
+ },
+ "CARD-SIGN-002": {
+  "section": "8.4.1",
+  "title": "Signatures field excluded from signed content",
+  "level": "MUST",
+  "desc": "The signatures field itself MUST be excluded from the content being signed to avoid circular dependencies.",
+  "spec_url": "specification/specification.md#841-canonicalization-requirements"
+ },
+ "CARD-SIGN-003": {
+  "section": "8.4.2",
+  "title": "Signature protected header includes required parameters",
+  "level": "MUST",
+  "desc": "The JWS protected header MUST include alg (algorithm) and kid (key ID) parameters.",
+  "spec_url": "specification/specification.md#842-signature-format"
+ },
+ "CARD-SIGN-004": {
+  "section": "8.4.3",
+  "title": "Expired or revoked keys must not be used for verification",
+  "level": "MUST",
+  "desc": "Expired or revoked keys MUST NOT be used for signature verification.",
+  "spec_url": "specification/specification.md#843-signature-verification"
+ },
+ "CARD-CACHE-001": {
+  "section": "8.6.1",
+  "title": "Agent Card endpoint includes Cache-Control header",
+  "level": "SHOULD",
+  "desc": "Agent Card HTTP endpoints SHOULD include a Cache-Control response header with a max-age directive appropriate for the agent's expected update frequency.",
+  "spec_url": "specification/specification.md#861-server-requirements"
+ },
+ "CARD-CACHE-002": {
+  "section": "8.6.1",
+  "title": "Agent Card endpoint includes ETag header",
+  "level": "SHOULD",
+  "desc": "Agent Card HTTP endpoints SHOULD include an ETag response header derived from the Agent Card's version field or a hash of the card content.",
+  "spec_url": "specification/specification.md#861-server-requirements"
+ },
+ "CARD-CACHE-003": {
+  "section": "8.6.1",
+  "title": "Agent Card endpoint may include Last-Modified header",
+  "level": "MAY",
+  "desc": "Agent Card HTTP endpoints MAY include a Last-Modified response header.",
+  "spec_url": "specification/specification.md#861-server-requirements"
+ },
+ "AUTH-TLS-001": {
+  "section": "7.1",
+  "title": "Production deployments must use encrypted communication",
+  "level": "MUST",
+  "desc": "Production deployments MUST use encrypted communication (HTTPS for HTTP-based bindings, TLS for gRPC).",
+  "spec_url": "specification/specification.md#71-protocol-security"
+ },
+ "AUTH-TLS-002": {
+  "section": "7.1",
+  "title": "Modern TLS configurations recommended",
+  "level": "SHOULD",
+  "desc": "Implementations SHOULD use modern TLS configurations (TLS 1.3+ recommended) with strong cipher suites.",
+  "spec_url": "specification/specification.md#71-protocol-security"
+ },
+ "AUTH-SERVER-001": {
+  "section": "7.2",
+  "title": "Clients should verify server TLS certificates",
+  "level": "SHOULD",
+  "desc": "A2A Clients SHOULD verify the A2A Server's identity by validating its TLS certificate against trusted CAs.",
+  "spec_url": "specification/specification.md#72-server-identity-verification"
+ },
+ "AUTH-SERVER-002": {
+  "section": "7.4",
+  "title": "Server must authenticate every incoming request",
+  "level": "MUST",
+  "desc": "The A2A Server MUST authenticate every incoming request based on the provided credentials and its declared authentication requirements.",
+  "spec_url": "specification/specification.md#74-server-authentication-responsibilities"
+ },
+ "AUTH-INTASK-001": {
+  "section": "7.6.1",
+  "title": "Agent MUST use a Task to track operation requiring authorization",
+  "level": "MUST",
+  "desc": "To request that a client fulfills an authorization request, the agent MUST use a Task to track the operation it is performing.",
+  "spec_url": "specification/specification.md#761-in-task-authorization-agent-responsibilities"
+ },
+ "AUTH-INTASK-002": {
+  "section": "7.6.1",
+  "title": "Agent MUST transition to auth_required state",
+  "level": "MUST",
+  "desc": "To request that a client fulfills an authorization request, the agent MUST transition the TaskState to TASK_STATE_AUTH_REQUIRED.",
+  "spec_url": "specification/specification.md#761-in-task-authorization-agent-responsibilities"
+ },
+ "AUTH-INTASK-003": {
+  "section": "7.6.1",
+  "title": "Agent MUST include status message explaining authorization",
+  "level": "MUST",
+  "desc": "The agent MUST include a TaskStatus message explaining the required authorization, unless the details have been negotiated out-of-band or via an extension.",
+  "spec_url": "specification/specification.md#761-in-task-authorization-agent-responsibilities"
+ },
+ "AUTH-INTASK-004": {
+  "section": "7.6.1",
+  "title": "Agent MUST arrange to receive credentials out-of-band",
+  "level": "MUST",
+  "desc": "Agents MUST arrange to receive credentials via an out-of-band means, unless an in-band mechanism has been negotiated out-of-band or via an extension.",
+  "spec_url": "specification/specification.md#761-in-task-authorization-agent-responsibilities"
+ },
+ "AUTH-INTASK-005": {
+  "section": "7.6.1",
+  "title": "Agent SHOULD maintain active response streams during auth_required",
+  "level": "SHOULD",
+  "desc": "If the credential is received out-of-band, the agent SHOULD maintain any active response streams with the client after setting the TaskState to TASK_STATE_AUTH_",
+  "spec_url": "specification/specification.md#761-in-task-authorization-agent-responsibilities"
+ },
+ "AUTH-INTASK-006": {
+  "section": "7.6.1",
+  "title": "Agent SHOULD support receiving messages during auth_required",
+  "level": "SHOULD",
+  "desc": "Agents SHOULD support receiving messages directed to the Task while the Task remains in TASK_STATE_AUTH_REQUIRED, enabling clients to negotiate, correct, or rej",
+  "spec_url": "specification/specification.md#761-in-task-authorization-agent-responsibilities"
+ },
+ "AUTH-SCOPE-001": {
+  "section": "13.1",
+  "title": "Authorization checks on every operation request",
+  "level": "MUST",
+  "desc": "Servers MUST implement authorization checks on every A2A Protocol Operations request.",
+  "spec_url": "specification/specification.md#131-data-access-and-authorization-scoping"
+ },
+ "AUTH-SCOPE-002": {
+  "section": "13.1",
+  "title": "Results scoped to caller's authorization boundaries",
+  "level": "MUST",
+  "desc": "Implementations MUST scope results to the caller's authorized access boundaries as defined by the agent's authorization model.",
+  "spec_url": "specification/specification.md#131-data-access-and-authorization-scoping"
+ },
+ "AUTH-SCOPE-003": {
+  "section": "3.3.2",
+  "title": "Server must not reveal existence of unauthorized resources",
+  "level": "MUST",
+  "desc": "Servers MUST NOT reveal the existence of resources the client is not authorized to access.",
+  "spec_url": "specification/specification.md#332-error-handling"
+ },
+ "VER-CLIENT-001": {
+  "section": "3.6.1",
+  "title": "Clients must send A2A-Version header with each request",
+  "level": "MUST",
+  "desc": "Clients MUST send the A2A-Version header with each request to maintain compatibility after an agent upgrades.",
+  "spec_url": "specification/specification.md#361-client-responsibilities"
+ },
+ "VER-SERVER-001": {
+  "section": "3.6.2",
+  "title": "Agent processes requests using requested version semantics",
+  "level": "MUST",
+  "desc": "Agents MUST process requests using the semantics of the requested A2A-Version (matching Major.Minor).",
+  "spec_url": "specification/specification.md#362-server-responsibilities"
+ },
+ "VER-SERVER-002": {
+  "section": "3.6.2",
+  "title": "Agent returns VersionNotSupportedError for unsupported version",
+  "level": "MUST",
+  "desc": "If the version is not supported by the interface, agents MUST return a VersionNotSupportedError.",
+  "spec_url": "specification/specification.md#362-server-responsibilities"
+ },
+ "VER-SERVER-003": {
+  "section": "3.6.2",
+  "title": "Agent interprets empty version header as 0.3",
+  "level": "MUST",
+  "desc": "Agents MUST interpret an empty A2A-Version value as version 0.3.",
+  "spec_url": "specification/specification.md#362-server-responsibilities"
+ },
+ "VER-CLIENT-002": {
+  "section": "3.6",
+  "title": "Patch version numbers must not affect negotiation",
+  "level": "MUST",
+  "desc": "Patch version numbers MUST NOT be considered when clients and servers negotiate protocol versions. Patch version numbers SHOULD NOT be used in requests, respons",
+  "spec_url": "specification/specification.md#36-versioning"
+ },
+ "BIND-CUSTOM-001": {
+  "section": "5.8",
+  "title": "Custom bindings should use URI identifiers in the Agent Card",
+  "level": "SHOULD",
+  "desc": "Custom bindings declared in the Agent Card SHOULD use a URI to identify the binding.",
+  "spec_url": "specification/specification.md#58-custom-binding-identification"
+ },
+ "BIND-CUSTOM-002": {
+  "section": "5.8",
+  "title": "Breaking custom binding changes use a new URI",
+  "level": "MUST",
+  "desc": "A breaking change to a custom binding MUST use a new URI. Verifying this requires comparing binding versions and their semantics, which cannot be observed from ",
+  "spec_url": "specification/specification.md#58-custom-binding-identification"
+ },
+ "BIND-EQUIV-001": {
+  "section": "5.1",
+  "title": "All supported protocols provide identical functionality",
+  "level": "MUST",
+  "desc": "When an agent supports multiple protocols, all supported protocols MUST provide the same set of operations and capabilities.",
+  "spec_url": "specification/specification.md#51-functional-equivalence-requirements"
+ },
+ "BIND-EQUIV-002": {
+  "section": "5.1",
+  "title": "All bindings return semantically equivalent results",
+  "level": "MUST",
+  "desc": "All supported protocols MUST return semantically equivalent results for the same requests.",
+  "spec_url": "specification/specification.md#51-functional-equivalence-requirements"
+ },
+ "BIND-EQUIV-003": {
+  "section": "5.1",
+  "title": "All bindings map errors consistently",
+  "level": "MUST",
+  "desc": "All supported protocols MUST map errors consistently using appropriate protocol-specific codes.",
+  "spec_url": "specification/specification.md#51-functional-equivalence-requirements"
+ },
+ "BIND-EQUIV-004": {
+  "section": "5.1",
+  "title": "All bindings support same authentication schemes",
+  "level": "MUST",
+  "desc": "All supported protocols MUST support the same authentication schemes declared in the AgentCard.",
+  "spec_url": "specification/specification.md#51-functional-equivalence-requirements"
+ },
+ "BIND-FIELD-001": {
+  "section": "5.2",
+  "title": "Agents must declare all supported protocols in AgentCard",
+  "level": "MUST",
+  "desc": "Agents MUST declare all supported protocols in their AgentCard.",
+  "spec_url": "specification/specification.md#52-protocol-selection-and-negotiation"
+ },
+ "JSONRPC-FMT-001": {
+  "section": "9.1",
+  "title": "Requests use JSON-RPC 2.0 format",
+  "level": "MUST",
+  "desc": "All JSON-RPC requests MUST follow the standard JSON-RPC 2.0 format with jsonrpc, id, method, and params fields.",
+  "spec_url": "specification/specification.md#91-protocol-requirements"
+ },
+ "JSONRPC-FMT-002": {
+  "section": "9.1",
+  "title": "Content-Type is application/json",
+  "level": "MUST",
+  "desc": "JSON-RPC requests and responses MUST use Content-Type application/json.",
+  "spec_url": "specification/specification.md#91-protocol-requirements"
+ },
+ "JSONRPC-SVC-001": {
+  "section": "9.1",
+  "title": "Method names use PascalCase matching gRPC conventions",
+  "level": "MUST",
+  "desc": "JSON-RPC method names MUST use PascalCase matching gRPC conventions (e.g., SendMessage, GetTask).",
+  "spec_url": "specification/specification.md#91-protocol-requirements"
+ },
+ "JSONRPC-SVC-002": {
+  "section": "9.2",
+  "title": "Service parameters transmitted as HTTP headers",
+  "level": "MUST",
+  "desc": "A2A service parameters MUST be transmitted using standard HTTP request headers for JSON-RPC binding.",
+  "spec_url": "specification/specification.md#92-service-parameter-transmission"
+ },
+ "JSONRPC-ERR-001": {
+  "section": "9.5",
+  "title": "Error responses use JSON-RPC 2.0 error object structure",
+  "level": "MUST",
+  "desc": "JSON-RPC error responses MUST use the standard JSON-RPC 2.0 error object structure with code, message, and optional data. The data field, when present, MUST be ",
+  "spec_url": "specification/specification.md#95-error-handling"
+ },
+ "JSONRPC-ERR-002": {
+  "section": "9.5",
+  "title": "A2A-specific errors use codes -32001 to -32099",
+  "level": "MUST",
+  "desc": "A2A-specific errors MUST use error codes in the range -32001 to -32099 as defined in the error code mappings.",
+  "spec_url": "specification/specification.md#95-error-handling"
+ },
+ "JSONRPC-ERR-003": {
+  "section": "9.5",
+  "title": "Well-known error detail types refine error reporting",
+  "level": "SHOULD",
+  "desc": "Implementations SHOULD use well-known detail types such as google.rpc.ErrorInfo to refine error reporting or google.rpc.BadRequest for validation errors.",
+  "spec_url": "specification/specification.md#95-error-handling"
+ },
+ "JSONRPC-SSE-001": {
+  "section": "9.4.2",
+  "title": "Streaming uses Server-Sent Events with text/event-stream",
+  "level": "MUST",
+  "desc": "JSON-RPC streaming responses MUST use Server-Sent Events with Content-Type text/event-stream. Each SSE data line contains a JSON-RPC response wrapping a StreamR",
+  "spec_url": "specification/specification.md#942-sendstreamingmessage"
+ },
+ "JSONRPC-SSE-002": {
+  "section": "5.4",
+  "title": "A2A error types mapped to correct JSON-RPC error codes",
+  "level": "MUST",
+  "desc": "All A2A-specific error types MUST be mapped to their specified JSON-RPC error codes: TaskNotFoundError=-32001, TaskNotCancelableError=-32002, PushNotificationNo",
+  "spec_url": "specification/specification.md#54-error-code-mappings"
+ },
+ "GRPC-SVC-001": {
+  "section": "10.1",
+  "title": "Implement A2AService gRPC service",
+  "level": "MUST",
+  "desc": "gRPC binding implementations MUST implement the A2AService gRPC service as defined in the normative a2a.proto file.",
+  "spec_url": "specification/specification.md#101-protocol-requirements"
+ },
+ "GRPC-SVC-002": {
+  "section": "10.1",
+  "title": "Use Protocol Buffers version 3 serialization",
+  "level": "MUST",
+  "desc": "gRPC binding MUST use Protocol Buffers version 3 for serialization.",
+  "spec_url": "specification/specification.md#101-protocol-requirements"
+ },
+ "GRPC-SVC-003": {
+  "section": "10.1",
+  "title": "gRPC over HTTP/2 with TLS",
+  "level": "MUST",
+  "desc": "gRPC binding MUST use gRPC over HTTP/2 with TLS.",
+  "spec_url": "specification/specification.md#101-protocol-requirements"
+ },
+ "GRPC-META-001": {
+  "section": "10.2",
+  "title": "Service parameters transmitted as gRPC metadata",
+  "level": "MUST",
+  "desc": "A2A service parameters MUST be transmitted using gRPC metadata (headers). Service parameter names MUST be transmitted as gRPC metadata keys.",
+  "spec_url": "specification/specification.md#102-service-parameter-transmission"
+ },
+ "GRPC-ERR-001": {
+  "section": "10.6",
+  "title": "A2A errors include ErrorInfo in status details",
+  "level": "MUST",
+  "desc": "For A2A-specific errors, implementations MUST include a google.rpc.ErrorInfo message in the status.details array with reason (UPPER_SNAKE_CASE without Error suf",
+  "spec_url": "specification/specification.md#106-error-handling"
+ },
+ "GRPC-ERR-002": {
+  "section": "5.4",
+  "title": "A2A error types mapped to correct gRPC status codes",
+  "level": "MUST",
+  "desc": "All A2A-specific error types MUST be mapped to their specified gRPC status codes: TaskNotFoundError=NOT_FOUND, TaskNotCancelableError=FAILED_PRECONDITION, PushN",
+  "spec_url": "specification/specification.md#54-error-code-mappings"
+ },
+ "GRPC-ERR-003": {
+  "section": "10.7",
+  "title": "gRPC streaming uses server streaming RPCs",
+  "level": "MUST",
+  "desc": "gRPC streaming MUST use server streaming RPCs for real-time updates with StreamResponse messages.",
+  "spec_url": "specification/specification.md#107-streaming"
+ },
+ "HTTP_JSON-URL-001": {
+  "section": "11.3",
+  "title": "RESTful resource-based URL patterns",
+  "level": "MUST",
+  "desc": "HTTP+JSON/REST binding MUST use the specified RESTful resource-based URL patterns for all operations.",
+  "spec_url": "specification/specification.md#113-url-patterns-and-http-methods"
+ },
+ "HTTP_JSON-URL-002": {
+  "section": "11.3",
+  "title": "Standard HTTP methods for each operation",
+  "level": "MUST",
+  "desc": "HTTP+JSON/REST binding MUST use standard HTTP verbs: GET for retrieval, POST for creation/actions, DELETE for removal.",
+  "spec_url": "specification/specification.md#113-url-patterns-and-http-methods"
+ },
+ "HTTP_JSON-SVC-001": {
+  "section": "11.1",
+  "title": "Content-Type is an accepted JSON media type",
+  "level": "SHOULD",
+  "desc": "HTTP+JSON/REST uses application/json in 1.0.0; 1.0.1 recommends application/a2a+json for requests and responses.",
+  "spec_url": "specification/specification.md#111-protocol-requirements"
+ },
+ "HTTP_JSON-SVC-002": {
+  "section": "11.2",
+  "title": "Service parameters transmitted as HTTP headers",
+  "level": "MUST",
+  "desc": "A2A service parameters MUST be transmitted using standard HTTP request headers for the REST binding.",
+  "spec_url": "specification/specification.md#112-service-parameter-transmission"
+ },
+ "HTTP_JSON-QP-001": {
+  "section": "11.5",
+  "title": "Query parameter names use camelCase",
+  "level": "MUST",
+  "desc": "Query parameter names MUST use camelCase to match the JSON serialization of Protocol Buffer field names.",
+  "spec_url": "specification/specification.md#115-query-parameter-naming-for-request-parameters"
+ },
+ "HTTP_JSON-ERR-001": {
+  "section": "11.6",
+  "title": "Error responses use google.rpc.Status JSON representation",
+  "level": "MUST",
+  "desc": "HTTP error responses MUST use the google.rpc.Status JSON representation containing an error object with code, message, and optional details. Each detail object ",
+  "spec_url": "specification/specification.md#116-error-handling"
+ },
+ "HTTP_JSON-ERR-002": {
+  "section": "11.6",
+  "title": "A2A errors include ErrorInfo in details array",
+  "level": "MUST",
+  "desc": "For A2A-specific errors, implementations MUST include a google.rpc.ErrorInfo message in the details array with reason (UPPER_SNAKE_CASE), domain (a2a-protocol.o",
+  "spec_url": "specification/specification.md#116-error-handling"
+ },
+ "HTTP_JSON-STATUS-001": {
+  "section": "5.4",
+  "title": "A2A errors map to correct HTTP status codes",
+  "level": "MUST",
+  "desc": "Each A2A error type MUST map to its specified HTTP status code: TaskNotFoundError=404, TaskNotCancelableError=400, TaskNotCancelableError=409, PushNotificationN",
+  "spec_url": "specification/specification.md#54-error-code-mappings"
+ },
+ "HTTP_JSON-FMT-001": {
+  "section": "11.4",
+  "title": "Request and response JSON follows the protobuf schema",
+  "level": "MUST",
+  "desc": "All HTTP+JSON requests and responses MUST use JSON objects structurally equivalent to the Protocol Buffer messages.",
+  "spec_url": "specification/specification.md#114-requestresponse-format"
+ },
+ "HTTP_JSON-SSE-001": {
+  "section": "11.7",
+  "title": "REST streaming uses Server-Sent Events",
+  "level": "MUST",
+  "desc": "REST streaming MUST use Server-Sent Events with the data field containing JSON serializations of StreamResponse objects.",
+  "spec_url": "specification/specification.md#117-streaming"
+ }
+}

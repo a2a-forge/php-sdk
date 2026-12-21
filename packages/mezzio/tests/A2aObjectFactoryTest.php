@@ -141,7 +141,8 @@ final class A2aObjectFactoryTest extends TestCase
         self::assertSame('c', $update['contextId']);
         self::assertSame('TASK_STATE_WORKING', $update['status']['state']);
         self::assertArrayHasKey('timestamp', $update['status']);
-        self::assertFalse($update['final']);
+        // No non-spec 'final' flag on statusUpdate (spec 4.2.1).
+        self::assertArrayNotHasKey('final', $update);
     }
 
     #[Test]

@@ -4,7 +4,7 @@
 **Status:** Complete — TCK execution blocked at agent-card discovery; zero server-interacting protocol tests executed.
 **TCK repo:** `https://github.com/a2aproject/a2a-tck`, commit `5e6f37c2d38eb3d7684686243c34d365c83df49b` (v1.0.0), pinned at `/tmp/kilo-a2a-tck`
 **A2A Forge:** commit `071876d389578598cecf68dc5202cb46a2e29ece`, branch `main`
-**Test location:** `AUDIT-TCK-RESULTS.md` + `tck-results/`
+**Test location:** `AUDIT-TCK-RESULTS.md` + `evidence/phase26/`
 
 ---
 
@@ -15,7 +15,7 @@
 - Requirement levels: MUST / SHOULD / MAY (all)
 - SUT: A2A Forge Mezzio server (researcher agent), port `127.0.0.1:8098`
 
-The purpose of this phase is to replace earlier *predictions* (in `AUDIT-TCK-INVESTIGATION.md`) with *actual* TCK execution results. No production code was modified during this investigation.
+The purpose of this phase is to replace earlier *predictions* (in `history/AUDIT-TCK-INVESTIGATION.md`) with *actual* TCK execution results. No production code was modified during this investigation.
 
 ---
 
@@ -27,7 +27,7 @@ The purpose of this phase is to replace earlier *predictions* (in `AUDIT-TCK-INV
 | TCK commit | `5e6f37c2d38eb3d7684686243c34d365c83df49b` (v1.0.0) |
 | TCK working tree | Clean (`/tmp/kilo-a2a-tck`) |
 | Forge commit | `071876d389578598cecf68dc5202cb46a2e29ece` (branch `main`) |
-| Forge working tree | Clean at start; only `tck-results/` added as evidence |
+| Forge working tree | Clean at start; only `evidence/phase26/` added as evidence |
 
 ---
 
@@ -96,10 +96,10 @@ PYTHONPATH=/tmp/kilo-a2a-tck /Users/angelobono/miniconda3/bin/python3 \
 ### 4.3 Reproducible results
 
 Raw output and machine-readable reports are preserved:
-- `tck-results/tck_run.log` — full pytest console output
-- `tck-results/compatibility.json` — machine-readable per-requirement / per-transport results
-- `tck-results/junitreport.xml` — JUnit XML
-- `tck-results/compatibility.html` / `tck_report.html` — HTML reports
+- `evidence/phase26/tck_run.log` — full pytest console output
+- `evidence/phase26/compatibility.json` — machine-readable per-requirement / per-transport results
+- `evidence/phase26/junitreport.xml` — JUnit XML
+- `evidence/phase26/compatibility.html` / `tck_report.html` — HTML reports
 
 ---
 
@@ -223,7 +223,7 @@ The 3 skipped tests are capability-gated tests that the TCK itself skips (e.g. e
 
 ---
 
-## 8. Comparison with previous predictions (`AUDIT-TCK-INVESTIGATION.md`)
+## 8. Comparison with previous predictions (`history/AUDIT-TCK-INVESTIGATION.md`)
 
 Every prediction in the investigation document is **unverified — blocked at agent-card discovery**. None were confirmed or disproven by actual execution.
 
@@ -278,7 +278,7 @@ Every prediction in the investigation document is **unverified — blocked at ag
 
 ## 11. Phase 20 — Agent card discovery fix and TCC re-run
 
-Phase 20 resolved the Phase 19 blocker by exempting Agent Card discovery from `A2A-Version` negotiation (see `AUDIT-AGENT-CARD-VERSION-NEGOTIATION.md` §9), then re-ran the **unmodified official TCK** (commit `5e6f37c`) against Forge.
+Phase 20 resolved the Phase 19 blocker by exempting Agent Card discovery from `A2A-Version` negotiation (see `history/AUDIT-AGENT-CARD-VERSION-NEGOTIATION.md` §9), then re-ran the **unmodified official TCK** (commit `5e6f37c`) against Forge.
 
 ### 11.1 Revision pins
 
@@ -410,7 +410,7 @@ Classified all 52 remaining failures into 5 root causes:
 
 ## 12. Phase 22 — Base-Path Revalidation
 
-**Source:** `AUDIT-TCK-BASE-PATH-REVALIDATION.md`
+**Source:** `history/AUDIT-TCK-BASE-PATH-REVALIDATION.md`
 
 Corrected test-harness routing (no production code):
 - `router.php`: JSON-RPC now accepted at `POST /` in addition to `POST /a2a`
@@ -424,13 +424,13 @@ Corrected test-harness routing (no production code):
 
 JSON-RPC Content-Type (JSONRPC-FMT-002) also resolved — requests now hit `JsonRpcHandler` which uses `JSONRPC_MEDIA_TYPE = 'application/json'`.
 
-Full Phase 22 analysis: `AUDIT-TCK-BASE-PATH-REVALIDATION.md`.
+Full Phase 22 analysis: `history/AUDIT-TCK-BASE-PATH-REVALIDATION.md`.
 
 ---
 
 ## 13. Phase 23 — Test Environment Stabilization
 
-**Source:** `AUDIT-TCK-TEST-ENVIRONMENT.md`
+**Source:** `history/AUDIT-TCK-TEST-ENVIRONMENT.md`
 
 **Problem:** PHP built-in server (`php -S`) crashed when SSE streaming clients disconnected. `LazySseStream` generator polls with `usleep()`; client disconnect during `flush()` terminates the single-process server.
 
@@ -457,7 +457,7 @@ Server remained alive throughout both runs.
 
 ## 14. Phase 24 — Failure Inventory and Remediation Plan
 
-**Source:** `AUDIT-TCK-FAILURE-INVENTORY.md`, `AUDIT-TCK-REMEDIATION-PLAN.md`
+**Source:** `history/AUDIT-TCK-FAILURE-INVENTORY.md`, `AUDIT-TCK-REMEDIATION-PLAN.md`
 
 **All 30 Phase 23 failures inventoried**, grouped into 12 distinct root causes:
 
@@ -482,7 +482,7 @@ Server remained alive throughout both runs.
 
 ## 15. Phase 24.1 — Skipped-Test Inventory and Failure Classification Correction
 
-**Source:** `AUDIT-TCK-SKIPPED-TESTS.md`, `AUDIT-TCK-FAILURE-INVENTORY.md`, `AUDIT-TCK-REMEDIATION-PLAN.md`
+**Source:** `history/AUDIT-TCK-SKIPPED-TESTS.md`, `history/AUDIT-TCK-FAILURE-INVENTORY.md`, `AUDIT-TCK-REMEDIATION-PLAN.md`
 
 **Baseline verification:** Git tree at commit `8e88411` confirmed clean; no production code or TCK files were modified in Phase 24.1.
 
@@ -552,7 +552,64 @@ RC-5 (JSON-RPC wrong artifact part/content — tests 4, 6, 8, 10) was previously
 After RC-1 and RC-6, 22 production failures remain open across RC-2, RC-3, RC-4, RC-7, RC-8, RC-9, RC-10, RC-11, RC-12 (9 root causes). RC-5 (4 failures) is test-harness-only.
 
 **Full remediation plan:** `AUDIT-TCK-REMEDIATION-PLAN.md`
-**Full failure inventory:** `AUDIT-TCK-FAILURE-INVENTORY.md`
+**Full failure inventory:** `history/AUDIT-TCK-FAILURE-INVENTORY.md`
+
+---
+
+## 17. Phase 26 — Fresh A2A v1.0 TCK Baseline and MUST Conformance Audit
+
+**Status:** Complete — fresh two-run baseline established, Phase 25 fixes verified, MUST matrix built, remaining failures reassessed, streaming investigation recorded. Investigative only; no production code modified. All work on branch `work/a2a-v1-conformance`.
+
+### 17.1 Baseline and environment
+
+| Artifact | Value |
+|---|---|
+| Forge baseline (branch) | `origin/main` @ `2fd3dcf` (Phase 25), branch `work/a2a-v1-conformance` |
+| Working tree | Clean at branch creation |
+| TCK | `a2aproject/a2a-tck` @ `5e6f37c2d38eb3d7684686243c34d365c83df49b` (v1.0.0), unmodified |
+| Media-type spec version | `1.0.0` |
+| SUT | Forge Mezzio server `127.0.0.1:8098` (researcher harness agent), base path `/a2a` |
+| Agent card capabilities | streaming=true, pushNotifications=false, extendedAgentCard=false |
+| PHP / Python | 8.5.13 / 3.13.5 (pytest 9.2.0) |
+| TCK invocation | `run_tck.py --sut-host http://127.0.0.1:8098 --transport {jsonrpc,http_json} --media-type-spec-version 1.0.0` |
+
+### 17.2 Fresh two-run results (full suite, all levels, 263 collected)
+
+| Transport | Run 1 | Run 2 | Reproducible |
+|---|---|---|---|
+| JSON-RPC | 57 passed / 13 failed / 193 skipped / 0 errors | 57 / 13 / 193 / 0 | Yes — identical counts and identical requirement FAIL sets |
+| HTTP+JSON | 48 passed / 18 failed / 197 skipped / 0 errors | 48 / 18 / 197 / 0 | Yes — identical counts and identical requirement FAIL sets |
+
+MUST-level runs (`--level must`, 229 selected):
+
+| Transport | Run 1 | Run 2 |
+|---|---|---|
+| JSON-RPC | 10 failed / 53 passed / 166 skipped / 34 deselected | identical |
+| HTTP+JSON | 15 failed / 43 passed / 171 skipped / 34 deselected | identical |
+
+Per-transport MUST requirement counts (full runs): HTTP+JSON 17 failing requirements, JSON-RPC 7 (union 19 distinct failing requirements).
+
+**Infrastructure note:** one HTTP+JSON MUST run initially reported 225 `httpx.ConnectError` (connection refused) because the PHP built-in server had crashed mid-run. After restarting server+worker with a fresh SQLite store, the run completed cleanly and matched Run 2. The 225-error result is an infrastructure failure, not a protocol result, and is discarded. Preserved server-stability measures from Phase 23 (`ignore_user_abort`, `@flush()`, try/catch, `stream_max_lifetime_seconds=10`) were retained.
+
+### 17.3 Phase 25 RC-1 and RC-6 verification
+
+- **RC-1 (Content-Type) — VERIFIED.** All HTTP+JSON responses (success, error, artifact) now use `application/json` (live header checks + TCK `HTTP_JSON-SVC-001` SHOULD PASS). JSON-RPC and Agent Card unchanged.
+- **RC-6 (message:send semantics) — VERIFIED for JSON-RPC, NOT for HTTP+JSON.** JSON-RPC `SendMessage` returns a wrapped Message (`{"result":{"message":{…}}}`), and `CORE-SEND-001` jsonrpc passes; the jsonrpc DM-MSG-001 failure is only the test-harness text echo (RC-5). HTTP+JSON `POST /a2a/message:send` returns a **flat** Message instead of the spec-required `{"message":{…}}` wrapper, and `GET /a2a/tasks/{id}` returns a flat Task instead of `{"task":{…}}`. This is a genuine remaining defect (**RC-13**) producing 10 HTTP+JSON MUST failures. RC-6 is therefore only partially remediated — see `AUDIT-TCK-MUST-MATRIX.md` §2.2 and §4.2.
+
+### 17.4 Remaining failure counts (reassessed)
+
+- **19 distinct MUST requirements fail** on at least one transport (HTTP+JSON 17, JSON-RPC 7, union 19; 5 fail on both).
+- Root causes: **RC-13** (HTTP+JSON envelope, NEW, 10 reqs, httpjson-only), **RC-7** (unknown taskId, 1, both), **RC-8** (push error mapping, 3, both/transports), **RC-9** (extended card error, 1, jsonrpc), **RC-10** (subscribe 400 vs 404, 1, httpjson), **STREAM-ORDER-001** (streaming, 1, both), and **DM-ART-001 / DM-MSG-001** (mixed: RC-5 test-harness for the jsonrpc aspects + RC-13 envelope for httpjson aspects).
+- **RC-11 / RC-12 are NOT exercised in the fresh run** (SKIPPED — the RC-6 Message response prevents taskId extraction). They are UNVERIFIED, not fixed and not confirmed-failing. Must not be counted as passing.
+- **RC-2** (Agent Card caching headers, SHOULD) remains failing: `CARD-CACHE-001` (Cache-Control), `CARD-CACHE-002` (ETag).
+- Full MUST matrix (115 requirements: 35 PASS / 19 FAIL / 38 SKIPPED / 7 MANUAL / 16 NOT TESTED): `AUDIT-TCK-MUST-MATRIX.md`.
+
+### 17.5 Key deliverables
+
+- `AUDIT-TCK-MUST-MATRIX.md` — authoritative 115-requirement MUST matrix.
+- `AUDIT-TCK-FAILURE-ANALYSIS.md` §17 — fresh reassessment with corrected classifications (RC-6 corrected to partial; RC-13 added; RC-11/RC-12 marked unverified).
+- `AUDIT-TCK-REMEDIATION-PLAN.md` — backlog updated with RC-13 and corrected RC-6/RC-11/RC-12 status.
+- `../streaming/AUDIT-STREAMING-SEMANTICS.md` — separate streaming investigation (STREAM-ORDER-001 and the event-model question).
 
 ---
 
@@ -560,14 +617,17 @@ After RC-1 and RC-6, 22 production failures remain open across RC-2, RC-3, RC-4,
 |---|---|---|
 | 1 | TCK conformance results (this document) | `AUDIT-TCK-RESULTS.md` |
 | 2 | Reproducible execution instructions | §4 of this document |
-| 3 | Machine-readable evidence | `tck-results/tck_run.log`, `tck-results/compatibility.json`, `tck-results/junitreport.xml` |
-| 4 | Phase 19 results (historical, preserved) | `tck-results-phase19/` |
+| 3 | Machine-readable evidence | `evidence/phase26/tck_run.log`, `evidence/phase26/compatibility.json`, `evidence/phase26/junitreport.xml` |
+| 4 | Phase 19 results (historical, preserved) | `history/evidence/phase19/` |
 | 5 | TCK failure analysis (Phase 21) | `AUDIT-TCK-FAILURE-ANALYSIS.md` |
-| 6 | TCK base-path revalidation (Phase 22) | `AUDIT-TCK-BASE-PATH-REVALIDATION.md` |
-| 7 | TCK test environment stabilization (Phase 23) | `AUDIT-TCK-TEST-ENVIRONMENT.md` |
-| 8 | TCK failure inventory (Phase 24) | `AUDIT-TCK-FAILURE-INVENTORY.md` |
+| 6 | TCK base-path revalidation (Phase 22) | `history/AUDIT-TCK-BASE-PATH-REVALIDATION.md` |
+| 7 | TCK test environment stabilization (Phase 23) | `history/AUDIT-TCK-TEST-ENVIRONMENT.md` |
+| 8 | TCK failure inventory (Phase 24) | `history/AUDIT-TCK-FAILURE-INVENTORY.md` |
 | 9 | TCK remediation plan (Phase 24) | `AUDIT-TCK-REMEDIATION-PLAN.md` |
-| 10 | TCK skipped-test inventory (Phase 24.1) | `AUDIT-TCK-SKIPPED-TESTS.md` |
+| 10 | TCK skipped-test inventory (Phase 24.1) | `history/AUDIT-TCK-SKIPPED-TESTS.md` |
+| 11 | MUST requirement matrix (Phase 26, authoritative) | `AUDIT-TCK-MUST-MATRIX.md` |
+| 12 | Streaming semantics investigation (Phase 26) | `../streaming/AUDIT-STREAMING-SEMANTICS.md` |
+| 13 | Phase 26 fresh baseline + RC-1/RC-6 verification (this doc §17) | `AUDIT-TCK-RESULTS.md` |
 
 ---
 

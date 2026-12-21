@@ -152,7 +152,7 @@ This confirms the official SDK treats Agent Card discovery as a **pre-negotiatio
 
 ### Discrepancy between transport table and aggregate counts
 
-Phase 19's `AUDIT-TCK-RESULTS.md` transport table shows:
+Phase 19's `../AUDIT-TCK-RESULTS.md` transport table shows:
 - jsonrpc: passed=1, failed=0, errors=null, blocked=null, total=1
 - http_json: passed=3, failed=0, errors=null, blocked=null, total=3
 
@@ -304,12 +304,12 @@ If the specification remains ambiguous (it does — §3.6.2 literal vs. §8.2 ex
 
 **TCK re-run (Phase 20):** `run_tck.py --sut-host http://127.0.0.1:8098 --transport jsonrpc,http_json --media-type-spec-version 1.0.0`
 
-Result: **57 passed, 52 failed, 154 skipped, 0 errors, 0 blocked; overall compatibility 27.4%** (was 4 passed / 252 errors / 3.2% in Phase 19). All 252 discovery errors resolved — server-interacting protocol tests now execute. Remaining failures are documented in `AUDIT-TCK-RESULTS.md` §Part 6 and classified per the Phase 19 scheme (JSON-RPC error-code mapping, HTTP+JSON content type/data model, discovery caching headers, and a base-path mismatch where the TCK posts JSON-RPC to root while Forge serves it at `/a2a`). None of these remaining failures were fixed in this phase; they are recommended follow-up work.
+Result: **57 passed, 52 failed, 154 skipped, 0 errors, 0 blocked; overall compatibility 27.4%** (was 4 passed / 252 errors / 3.2% in Phase 19). All 252 discovery errors resolved — server-interacting protocol tests now execute. Remaining failures are documented in `../AUDIT-TCK-RESULTS.md` §Part 6 and classified per the Phase 19 scheme (JSON-RPC error-code mapping, HTTP+JSON content type/data model, discovery caching headers, and a base-path mismatch where the TCK posts JSON-RPC to root while Forge serves it at `/a2a`). None of these remaining failures were fixed in this phase; they are recommended follow-up work.
 
 ### TCK results preserved
 
-- `tck-results/` — Phase 20 machine-readable reports (`compatibility.json`, `junitreport.xml`, HTML reports)
-- `tck-results-phase19/` — Phase 19 results preserved as historical evidence
+- `tck-results/` — Removed (stale Phase 20 `compatibility.json`; findings incorporated into `../AUDIT-TCK-FAILURE-ANALYSIS.md` §3–§11)
+- `evidence/phase19/` — Phase 19 results preserved as historical evidence
 
 ---
 
@@ -327,11 +327,11 @@ Result: **57 passed, 52 failed, 154 skipped, 0 errors, 0 blocked; overall compat
 | # | Deliverable | Location | Status |
 |---|---|---|---|
 | 1 | Agent Card / Version Negotiation audit | `AUDIT-AGENT-CARD-VERSION-NEGOTIATION.md` | Complete (this document) |
-| 2 | Phase 19 results factual correction | `AUDIT-TCK-RESULTS.md` | Updated with reconciliation note (§6) |
-| 3 | Phase 20 implementation + TCC results | `AUDIT-AGENT-CARD-VERSION-NEGOTIATION.md` (§9), `AUDIT-TCK-RESULTS.md` (Phase 20 section) | Complete |
+| 2 | Phase 19 results factual correction | `../AUDIT-TCK-RESULTS.md` | Updated with reconciliation note (§6) |
+| 3 | Phase 20 implementation + TCC results | `AUDIT-AGENT-CARD-VERSION-NEGOTIATION.md` (§9), `../AUDIT-TCK-RESULTS.md` (Phase 20 section) | Complete |
 | 4 | Production change | `packages/mezzio/src/Handler/AgentCardHandler.php` | Implemented |
 | 5 | Regression tests | `packages/mezzio/tests/Handler/{AgentCardHandler,JsonRpcHandler,RestHandler}Test.php` | Implemented |
-| 6 | Protocol matrix | `AUDIT-PROTOCOL-MATRIX.md` | Updated with Phase 20 TCK verification note |
+| 6 | Protocol matrix | `../../protocol/AUDIT-PROTOCOL-MATRIX.md` | Updated with Phase 20 TCK verification note |
 
 ---
 

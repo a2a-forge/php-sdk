@@ -104,7 +104,7 @@ final class JsonRpcHandlerTest extends TestCase
     }
 
     #[Test]
-    public function sendMessageHonoursAProvidedContextIdButNotAForeignTaskId(): void
+    public function sendMessageRejectsAForeignTaskIdWithTaskNotFound(): void
     {
         $response = $this->call('SendMessage', [
             'message' => self::userMessage('hi', [
@@ -113,14 +113,14 @@ final class JsonRpcHandlerTest extends TestCase
             ]),
         ]);
 
-        $message = Requests::body($response)['result']['message'];
+        $body = Requests::body($response);
 
-        self::assertSame('ctx-x', $message['contextId']);
-
-        // Task ids are server-generated (spec 3.1.1). A client-supplied id for
-        // a task the server has never seen is a correlation hint, not an
-        // instruction, so the server assigns its own.
-        self::assertNotSame('task-x', $message['taskId']);
+        // Spec 3.4.2 (CORE-MULTI-004): a client-supplied taskId that does
+        // not correspond to an existing task MUST yield TaskNotFoundError,
+        // not a silently created new task under that id.
+        self::assertSame(-32001, $body['error']['code']);
+        self::assertSame('TASK_NOT_FOUND', $body['error']['data'][0]['reason']);
+        self::assertSame('task-x', $body['error']['data'][0]['metadata']['taskId']);
     }
 
     #[Test]
@@ -179,7 +179,9 @@ final class JsonRpcHandlerTest extends TestCase
         self::assertSame('TASK_STATE_WORKING', $frames[1]['statusUpdate']['status']['state']);
         self::assertSame('answer: hi', $frames[2]['artifactUpdate']['artifact']['parts'][0]['text']);
         self::assertSame('TASK_STATE_COMPLETED', $frames[3]['statusUpdate']['status']['state']);
-        self::assertTrue($frames[3]['statusUpdate']['final']);
+        // No non-spec 'final' flag on statusUpdate (spec 4.2.1); the terminal
+        // state is conveyed by the status itself.
+        self::assertArrayNotHasKey('final', $frames[3]['statusUpdate']);
     }
 
     #[Test]
@@ -315,13 +317,17 @@ final class JsonRpcHandlerTest extends TestCase
     }
 
     #[Test]
-    public function extendedAgentCardIsNotConfigured(): void
+    public function extendedAgentCardNotSupportedReturnsUnsupportedOperation(): void
     {
         $response = $this->call('GetExtendedAgentCard');
         $body     = Requests::body($response);
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertSame(-32007, $body['error']['code']);
+        // Spec 3.3.4 (CORE-CAP-003): the harness card advertises
+        // extendedAgentCard=false, so GetExtendedAgentCard MUST return
+        // UnsupportedOperationError (-32004), not ExtendedAgentCardNotConfigured
+        // (-32007, which is reserved for "declared supported but not configured").
+        self::assertSame(-32004, $body['error']['code']);
     }
 
     #[Test]
@@ -507,13 +513,13 @@ final class JsonRpcHandlerTest extends TestCase
         $body     = Requests::body($response);
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertSame(-32007, $body['error']['code']);
+        self::assertSame(-32004, $body['error']['code']);
         self::assertIsArray($body['error']['data']);
         self::assertNotEmpty($body['error']['data']);
 
         $detail = $body['error']['data'][0];
         self::assertSame(A2aError::ERROR_INFO_TYPE, $detail['@type']);
-        self::assertSame('EXTENDED_AGENT_CARD_NOT_CONFIGURED', $detail['reason']);
+        self::assertSame('UNSUPPORTED_OPERATION', $detail['reason']);
         self::assertSame(A2aError::ERROR_DOMAIN, $detail['domain']);
     }
 
