@@ -386,3 +386,89 @@ envelope root cause (it concerns streaming event frames, not the unary message:s
 
 **End of MUST matrix.** 115 MUST requirements: 35 PASS, 19 FAIL, 38 SKIPPED, 7 MANUAL,
 16 NOT TESTED. This matrix is the authoritative MUST conformance source for Phase 26.
+
+---
+
+## 3. Post-fix verification (Phase 29.3)
+
+### 3.1 Historical baseline (preserved, unchanged)
+
+The Phase 26 `must_merged.json` (`audit/a2a-v1/tck/evidence/phase26/must_merged.json`)
+remains the authoritative pre-fix baseline: 19 distinct MUST requirements FAIL on at least one
+transport (HTTP+JSON 17, JSON-RPC 7; union 19). It has NOT been modified.
+
+### 3.2 Post-fix TCK results (committed evidence, Phase 27)
+
+Source: `audit/a2a-v1/tck/evidence/phase27/`. No TCK reruns were performed in this phase.
+
+| Transport | Media version | PASS | FAIL | SKIPPED | Evidence |
+|---|---|---:|---:|---:|---|
+| JSON-RPC | 1.0.1 | 62 | 8 | 193 | `evidence/phase27/jsonrpc_full_postfix.log` |
+| HTTP+JSON | 1.0.0 | 58 | 8 | 197 | `evidence/phase27/httpjson_full_postfix_1.0.0.log` |
+| HTTP+JSON | 1.0.1 | 56 | 10 | 197 | `evidence/phase27/httpjson_full_postfix_1.0.1.log` |
+
+The 8/8/10 FAIL counts include SHOULD-level failures (CARD-CACHE-001, CARD-CACHE-002 on all
+runs; HTTP_JSON-SVC-001 only on @1.0.1). The MUST-level failures are only:
+
+- DM-ART-001 (FAIL on jsonrpc and http_json)
+- DM-MSG-001 (FAIL on jsonrpc and http_json)
+
+### 3.3 Post-fix requirement-level status (19 original MUST failures)
+
+Post-fix aggregation: `audit/a2a-v1/tck/evidence/phase27/must_merged_postfix.json`.
+
+| Requirement ID | Post-fix http_json | Post-fix jsonrpc | TCK outcome | Forge assessment |
+|---|---|---|---|---|
+| CORE-CAP-001 | PASS | PASS | PASS | Resolved (RC-8) |
+| CORE-CAP-003 | ? | PASS | PASS | Resolved (RC-9) |
+| CORE-EXECUTION-MODE-001 | PASS | PASS | PASS | Resolved (RC-13) |
+| CORE-EXECUTION-MODE-002 | PASS | PASS | PASS | Resolved (RC-13) |
+| CORE-MULTI-004 | PASS | PASS | PASS | Resolved (RC-7) |
+| CORE-SEND-001 | PASS | PASS | PASS | Resolved (RC-13) |
+| DM-ART-001 | FAIL | FAIL | FAIL | NON-FORGE ISSUE (probable TCK/spec interpretation conflict) |
+| DM-MSG-001 | FAIL | FAIL | FAIL | NON-FORGE ISSUE (probable TCK fixture mismatch) |
+| DM-MSG-002 | PASS | PASS | PASS | Resolved (RC-13) |
+| DM-PART-001 | PASS | PASS | PASS | Resolved (RC-13) |
+| DM-SERIAL-004 | PASS | PASS | PASS | Resolved (RC-13) |
+| DM-STATUS-001 | PASS | PASS | PASS | Resolved (RC-13) |
+| DM-TASK-001 | PASS | PASS | PASS | Resolved (RC-13) |
+| DM-TASK-002 | PASS | PASS | PASS | Resolved (RC-13) |
+| HTTP_JSON-FMT-001 | PASS | ? | PASS | Resolved (RC-13) |
+| HTTP_JSON-STATUS-001 | PASS | ? | PASS | Resolved (RC-8) |
+| JSONRPC-SSE-002 | ? | PASS | PASS | Resolved (RC-8) |
+| STREAM-ORDER-001 | PASS | PASS | PASS | Resolved (streaming investigation) |
+| STREAM-SUB-004 | PASS | PASS | PASS | Resolved (RC-10) |
+
+### 3.4 DM-ART-001 (NON-FORGE ISSUE, probable)
+
+- Actual failing test IDs: `TestTextArtifact.test_task_has_text_artifact`,
+  `TestFileArtifact.test_task_has_file_artifact`,
+  `TestFileUrlArtifact.test_task_has_file_url_artifact`,
+  `TestDataArtifact.test_task_has_data_artifact`,
+  `TestMessageResponse.test_returns_message_with_text_part` (jsonrpc and http_json).
+- TCK `extract_artifacts()` only inspects `result.task.artifacts`; Forge returns the artifact
+  via the immediate `Message` (RC-6 behavior). A2A v1.0.0 §4.1.6 permits a `Message` response
+  containing parts, so this is a TCK/specification interpretation conflict, not a Forge defect.
+- Whether `GetTask` resolves it is NOT verified; no claim made.
+- Confidence: probable, not confirmed. External clarification pending.
+
+### 3.5 DM-MSG-001 (NON-FORGE ISSUE, probable)
+
+- Exact TCK expected literal: `'Direct message response'`.
+- Actual ResearcherExecutor response: `'research: TCK artifact test'`.
+- Forge returns the executor's response verbatim; the mismatch is a TCK fixture/harness
+  expectation, not a Forge defect.
+- Confidence: probable, not confirmed. External clarification pending.
+
+### 3.6 Remaining unverified
+
+- RC-11 (CORE-SEND-002) and RC-12 (CORE-MULTI-006) remain SKIPPED/unverified; not fixed,
+  not classified as Forge defects in this phase.
+- CARD-CACHE-001/002 (SHOULD) and HTTP_JSON-SVC-001 (SHOULD, @1.0.1 only) are out of the
+  19-requirement MUST set.
+
+### 3.7 Important distinction
+
+TCK test outcomes (PASS/FAIL/SKIPPED) and Forge defect assessments (Resolved / NON-FORGE ISSUE)
+are different things. A requirement can have a TCK FAIL result while being assessed as a
+non-Forge issue. This matrix records both separately.
