@@ -183,5 +183,8 @@ final class AgentCardHandlerTest extends TestCase
         self::assertSame(404, $response->getStatusCode());
         self::assertSame('', $response->getHeaderLine('Cache-Control'));
         self::assertSame('', $response->getHeaderLine('ETag'));
+
+        $body = Requests::body($response);
+        self::assertSame('AGENT_NOT_FOUND', $body['error']['details'][0]['reason']);
     }
 }
