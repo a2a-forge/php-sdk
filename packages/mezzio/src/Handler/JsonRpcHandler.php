@@ -225,6 +225,18 @@ final readonly class JsonRpcHandler implements RequestHandlerInterface
             throw A2aError::invalidParams('"id" is required for SubscribeToTask.');
         }
 
+        // Spec 3.1.6 / 3.4.2 (STREAM-SUB-004, CORE-MULTI-004): subscribing to
+        // a non-existent task MUST return TaskNotFound (-32001), not a stream
+        // or a generic 400. Check existence explicitly before attempting to
+        // establish the subscription, matching the REST binding's behaviour
+        // (RestHandler::subscribeTask()). The subsequent snapshotWithCursor()
+        // call is the authoritative re-check against the store, so a task
+        // deleted between this check and the snapshot read still surfaces as
+        // TASK_NOT_FOUND (TOCTOU-safe).
+        if (!$this->tasks->has($taskId)) {
+            throw A2aError::taskNotFound($taskId);
+        }
+
         $stream = $this->streaming->startForSubscribe(
             $taskId,
             fn (array $frame): string => $this->jsonRpcFrame($frame, $id),
