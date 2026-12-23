@@ -75,9 +75,22 @@ final readonly class AgentCardHandler implements RequestHandlerInterface
             return $this->errorResponse($e);
         }
 
-        return $this->jsonResponse($card->toArray())
+        $body = json_encode(
+            $card->toArray(),
+            JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+                | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
+        );
+
+        // Spec 8.6.1: Agent Card HTTP endpoints SHOULD include Cache-Control
+        // with a max-age directive and an ETag derived from the card content.
+        $etag = '"' . hash('sha256', $body) . '"';
+
+        return $this->responses->createResponse(200)
+            ->withBody($this->streams->createStream($body))
             ->withHeader('Content-Type', A2aProtocol::MEDIA_TYPE)
-            ->withHeader(A2aProtocol::HEADER_VERSION, A2aProtocol::VERSION);
+            ->withHeader(A2aProtocol::HEADER_VERSION, A2aProtocol::VERSION)
+            ->withHeader('Cache-Control', 'max-age=300, public')
+            ->withHeader('ETag', $etag);
     }
 
     private function error(int $status, string $message): ResponseInterface
