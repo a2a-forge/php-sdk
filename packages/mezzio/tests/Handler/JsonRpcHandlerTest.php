@@ -201,6 +201,47 @@ final class JsonRpcHandlerTest extends TestCase
     }
 
     #[Test]
+    public function subscribeToMissingTaskReturnsCanonicalJsonRpcErrorStructure(): void
+    {
+        // Spec 3.1.6 / 3.4.2 (STREAM-SUB-004): the JSON-RPC binding must
+        // return the canonical TaskNotFoundError shape (-32001, ErrorInfo
+        // detail with reason TASK_NOT_FOUND) and must not establish an SSE
+        // stream for a non-existent task.
+        $response = $this->call('SubscribeToTask', ['id' => 'no-such-task'], 'sub-req-1');
+        $body     = Requests::body($response);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('application/json', $response->getHeaderLine('Content-Type'));
+        self::assertNotSame('text/event-stream', $response->getHeaderLine('Content-Type'));
+        self::assertSame('2.0', $body['jsonrpc']);
+        self::assertSame('sub-req-1', $body['id']);
+        self::assertSame(-32001, $body['error']['code']);
+        self::assertIsString($body['error']['message']);
+        self::assertNotEmpty($body['error']['message']);
+        self::assertIsArray($body['error']['data']);
+        self::assertNotEmpty($body['error']['data']);
+
+        $detail = $body['error']['data'][0];
+        self::assertSame(A2aError::ERROR_INFO_TYPE, $detail['@type']);
+        self::assertSame('TASK_NOT_FOUND', $detail['reason']);
+        self::assertSame(A2aError::ERROR_DOMAIN, $detail['domain']);
+        self::assertSame(['taskId' => 'no-such-task'], $detail['metadata']);
+    }
+
+    #[Test]
+    public function subscribeToMissingTaskEstablishesNoSubscription(): void
+    {
+        // No task should be created or modified by a failed subscription.
+        $countBefore = count($this->tasks->all());
+
+        $response = $this->call('SubscribeToTask', ['id' => 'ghost-task']);
+        Requests::body($response); // drain
+
+        self::assertSame($countBefore, count($this->tasks->all()));
+        self::assertFalse($this->tasks->has('ghost-task'));
+    }
+
+    #[Test]
     public function subscribeToTerminalTaskIsUnsupportedOperation(): void
     {
         $sent = Requests::body($this->call('SendMessage', ['message' => self::userMessage()]));
