@@ -34,27 +34,35 @@ package builds on it.
 
 ### Installation
 
-Packages are registered on Packagist under `a2a-forge/*`. The stable `1.0.0`
-release is tagged on GitHub; Packagist indexing is pending. Until Packagist
-exposes `1.0.0`, install directly from GitHub:
+Packages are registered on Packagist under `a2a-forge/*`. The stable `1.0.1`
+release is available on Packagist and tagged on GitHub:
 
 ```bash
-# From GitHub VCS (stable 1.0.0 tag)
-composer require "a2a-forge/core:1.0.0" \
-  "a2a-forge/client-http:1.0.0" \
-  "a2a-forge/client:1.0.0" \
-  "a2a-forge/storage-sqlite:1.0.0" \
-  "a2a-forge/mezzio:1.0.0"
+composer require a2a-forge/core:1.0.1 \
+  "a2a-forge/client-http:1.0.1" \
+  "a2a-forge/client:1.0.1" \
+  "a2a-forge/storage-sqlite:1.0.1" \
+  "a2a-forge/mezzio:1.0.1"
+```
 
-# Repositories
+Packages also install directly from GitHub VCS:
+
+```bash
+# From GitHub VCS (stable 1.0.1 tag)
 composer config repositories.a2a-forge-core vcs https://github.com/a2a-forge/core.git
 composer config repositories.a2a-forge-client-http vcs https://github.com/a2a-forge/client-http.git
 composer config repositories.a2a-forge-client vcs https://github.com/a2a-forge/client.git
 composer config repositories.a2a-forge-storage-sqlite vcs https://github.com/a2a-forge/storage-sqlite.git
 composer config repositories.a2a-forge-mezzio vcs https://github.com/a2a-forge/mezzio.git
+
+composer require a2a-forge/core:1.0.1 \
+  "a2a-forge/client-http:1.0.1" \
+  "a2a-forge/client:1.0.1" \
+  "a2a-forge/storage-sqlite:1.0.1" \
+  "a2a-forge/mezzio:1.0.1"
 ```
 
-Once Packagist indexes the `1.0.0` tags, packages install directly:
+Or install using semantic version constraints:
 
 ```bash
 composer require a2a-forge/core:^1.0

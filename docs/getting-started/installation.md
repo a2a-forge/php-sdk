@@ -63,7 +63,7 @@ client, no persistence layer. Every other package builds on Core only.
 ## Versioning
 
 All packages follow [Semantic Versioning](https://semver.org). The first
-stable release targets version **1.0.0** across all five packages. Stability
+stable release targets version **1.0.1** across all five packages. Stability
 guarantees:
 
 | Component | Stability |

@@ -404,23 +404,90 @@ push_to_github() {
         log "  destination ${DEFAULT_BRANCH} not reachable; will push as new branch"
     fi
 
-    # Create a git repo from the cleaned package tree, commit, and push.
-    # The cleaned tree (assembled by assemble_package_tree) has local path
-    # repositories removed from composer.json and all required files present.
+    # Two-parent distribution merge commit strategy:
+    #   parent1 = previous package repository HEAD (preserves package history)
+    #   parent2 = current monorepo subtree split commit (preserves subtree history)
+    #   tree    = assembled distribution tree (includes shared metadata)
+    #
+    # This ensures fast-forward pushes and preserves both histories.
+
+    # Fetch remote to obtain previous package HEAD.
+    local remote_name="a2a-forge-dist-${package_name}"
+    if ! git remote get-url "${remote_name}" >/dev/null 2>&1; then
+        git remote add "${remote_name}" "${github_url}" \
+            || die "failed to add remote ${remote_name} for ${package_name}"
+    fi
+
+    local prev_head=""
+    if git fetch "${remote_name}" "${DEFAULT_BRANCH}" 2>/dev/null; then
+        prev_head="$(git rev-parse FETCH_HEAD)"
+        log "  previous package HEAD: ${prev_head}"
+    else
+        log "  destination ${DEFAULT_BRANCH} not reachable; will create initial distribution commit"
+    fi
+
+    # Build the assembled tree in the monorepo object database using a
+    # temporary index (never touch the monorepo working index).
+    local tmp_index
+    tmp_index="$(mktemp)" || die "failed to create temp index"
+    rm -f "${tmp_index}"
+    export GIT_INDEX_FILE="${tmp_index}"
+
+    # Initialize empty index.
+    git --git-dir="${MONOREPO_ROOT}/.git" read-tree --empty \
+        || { unset GIT_INDEX_FILE; rm -f "${tmp_index}"; die "failed to initialize index"; }
+
+    # Populate index from assembled tree.
     (
         cd "${pkg_root}" || die "cannot cd to package tree ${pkg_root}"
-        git init
-        git add -A
-        git -c user.email="distribution@a2a-forge.local" \
-             -c user.name="A2A Forge Distribution" \
-             commit -m "Initial distribution of a2a-forge/${package_name}" \
-            || die "failed to commit cleaned package tree for ${package_name}"
-        git remote add "dist-push" "${github_url}"
-        git push "dist-push" HEAD:refs/heads/${DEFAULT_BRANCH} \
-            || die "failed to push ${package_name} to ${github_url}"
-    ) || die "failed to push ${package_name} to ${github_url}"
+        git --git-dir="${MONOREPO_ROOT}/.git" add -A
+    ) || { unset GIT_INDEX_FILE; rm -f "${tmp_index}"; die "failed to stage assembled tree"; }
 
-    log "  pushed ${package_name} cleaned tree to ${github_url}:${DEFAULT_BRANCH}"
+    local assembled_tree
+    assembled_tree="$(git --git-dir="${MONOREPO_ROOT}/.git" write-tree)" \
+        || { unset GIT_INDEX_FILE; rm -f "${tmp_index}"; die "failed to write assembled tree"; }
+    log "  assembled distribution tree: ${assembled_tree}"
+
+    unset GIT_INDEX_FILE
+    rm -f "${tmp_index}"
+
+    # Fetch the subtree split commit into monorepo (already there, but ensure ref).
+    # Create the distribution merge commit.
+    local parents=()
+    if [ -n "${prev_head}" ]; then
+        parents+=("-p" "${prev_head}")
+    fi
+    parents+=("-p" "${split_commit}")
+
+    local dist_commit
+    dist_commit="$(git -c user.email="distribution@a2a-forge.local" \
+                     -c user.name="A2A Forge Distribution" \
+                     commit-tree "${assembled_tree}" "${parents[@]}" \
+                     -m "Distribution of a2a-forge/${package_name} from monorepo" )" \
+        || die "failed to create distribution commit for ${package_name}"
+    log "  distribution commit: ${dist_commit}"
+
+    # Verify tree matches assembled.
+    local commit_tree
+    commit_tree="$(git rev-parse "${dist_commit}^{tree}")"
+    if [ "${commit_tree}" != "${assembled_tree}" ]; then
+        die "distribution commit tree (${commit_tree}) does not match assembled tree (${assembled_tree})"
+    fi
+    log "  tree verification: OK"
+
+    # Detect independent package repository commits: if prev_head exists and
+    # is not an ancestor of dist_commit's first parent lineage, stop.
+    if [ -n "${prev_head}" ]; then
+        # Check that prev_head is reachable as an ancestor of dist_commit.
+        if ! git merge-base --is-ancestor "${prev_head}" "${dist_commit}"; then
+            die "package repository has independent commits not in distribution history; aborting"
+        fi
+    fi
+
+    # Push as fast-forward.
+    git push "${remote_name}" "${dist_commit}:refs/heads/${DEFAULT_BRANCH}" \
+        || die "failed to push ${package_name} to ${github_url}"
+    log "  pushed ${package_name} distribution commit to ${github_url}:${DEFAULT_BRANCH}"
 }
 
 ###############################################################################
