@@ -93,4 +93,3 @@ final class BindingEquivalenceTest extends TestCase
         self::assertSame(200, $rr->getStatusCode());
     }
 }
-PHP_EOL;
