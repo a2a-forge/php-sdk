@@ -3,7 +3,7 @@
     "description": "A2A Forge monorepo development project — development-only, not published as a public SDK package.",
     "type": "project",
     "private": true,
-    "license": "MIT",
+    "license": "Apache-2.0",
     "keywords": ["a2a", "agent2agent", "ai-agents", "protocol", "sdk", "monorepo"],
     "authors": [
         {

@@ -183,4 +183,4 @@ graph, timeout model, and extraction mapping.
 
 ## License
 
-MIT — see `LICENSE` in the repository root.
+Apache-2.0 — see `LICENSE` in the repository root.

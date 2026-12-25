@@ -1,6 +1,6 @@
 # A2A Forge — PHP SDK for the Agent2Agent Protocol
 
-<span class="hero-badge">PHP SDK · Agent2Agent Protocol · MIT Licensed</span>
+<span class="hero-badge">PHP SDK · Agent2Agent Protocol · Apache-2.0 Licensed</span>
 
 A2A Forge is a modular, framework-independent PHP SDK for Google's
 [Agent2Agent (A2A)](https://a2a-protocol.org) protocol.
@@ -251,4 +251,4 @@ package.
 
 ---
 
-MIT — see [LICENSE](../LICENSE).
+Apache-2.0 — see [LICENSE](../LICENSE).

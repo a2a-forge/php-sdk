@@ -212,7 +212,7 @@ resolve.
 
 ## License and project policies
 
-- [LICENSE](LICENSE) — MIT
+- [LICENSE](LICENSE) — Apache-2.0
 - [CHANGELOG.md](CHANGELOG.md) — release notes
 - [CONTRIBUTING.md](CONTRIBUTING.md) — contributing guidelines
 - [SECURITY.md](SECURITY.md) — security policy

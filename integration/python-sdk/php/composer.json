@@ -2,7 +2,7 @@
     "name": "a2a-forge/python-sdk-interop",
     "description": "Part 4: A2A Forge client interoperability tests against the official A2A Python SDK server. Development/test scaffolding only.",
     "type": "project",
-    "license": "MIT",
+    "license": "Apache-2.0",
     "require": {
         "php": ">=8.3",
         "a2a-forge/client": "^1.0",

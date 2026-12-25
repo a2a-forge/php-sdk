@@ -89,7 +89,7 @@ Each distributed package contains:
 |---|---|---|
 | `composer.json` | `packages/<name>/composer.json` | Cleaned: local `repositories` path-repo section removed |
 | `README.md` | `packages/<name>/README.md` | Package-specific; required |
-| `LICENSE` | monorepo root `LICENSE` | MIT; copied into every package |
+| `LICENSE` | monorepo root `LICENSE` | Apache-2.0; copied into every package |
 | `CHANGELOG.md` | monorepo root `CHANGELOG.md` | Shared changelog |
 | `SECURITY.md` | monorepo root `SECURITY.md` | Shared security policy |
 | `CONTRIBUTING.md` | monorepo root `CONTRIBUTING.md` | Shared contributing guide |

@@ -52,4 +52,4 @@ Der Nutzung von im Rahmen der Impressumspflicht veröffentlichten Kontaktdaten d
 
 ## Hinweise zur Softwarelizenz
 
-Die A2A Forge PHP SDK wird unter der MIT-Lizenz bereitgestellt. Der vollständige Lizenztext finden Sie auf GitHub: [MIT License](https://github.com/a2a-forge/php-sdk/blob/main/LICENSE).
+Die A2A Forge PHP SDK wird unter der Apache-2.0-Lizenz bereitgestellt. Der vollständige Lizenztext finden Sie auf GitHub: [Apache-2.0 License](https://github.com/a2a-forge/php-sdk/blob/main/LICENSE).
