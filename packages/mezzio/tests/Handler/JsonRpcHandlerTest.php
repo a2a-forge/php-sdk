@@ -797,4 +797,32 @@ final class JsonRpcHandlerTest extends TestCase
         self::assertSame(200, $response->getStatusCode());
         self::assertSame(-32001, $body['error']['code']);
     }
+
+    #[Test]
+    public function pushNotificationConfigMethodsAreRejectedAsNotSupported(): void
+    {
+        // JSON-RPC binding: the four push-config operations are rejected with
+        // PushNotificationNotSupportedError (-32003) in the error object.
+        // JSON-RPC carries the error in a 200 response (binding convention);
+        // the REST binding maps the same error to HTTP 400.
+        $methods = [
+            'CreateTaskPushNotificationConfig',
+            'GetTaskPushNotificationConfig',
+            'ListTaskPushNotificationConfigs',
+            'DeleteTaskPushNotificationConfig',
+        ];
+
+        foreach ($methods as $method) {
+            $response = $this->call($method, ['taskId' => 'task-1', 'id' => 'cfg-1']);
+            $body     = Requests::body($response);
+
+            self::assertSame(200, $response->getStatusCode(), $method);
+            self::assertSame(-32003, $body['error']['code'], $method);
+            self::assertStringContainsString(
+                'PUSH_NOTIFICATION_NOT_SUPPORTED',
+                (string) json_encode($body),
+                $method,
+            );
+        }
+    }
 }

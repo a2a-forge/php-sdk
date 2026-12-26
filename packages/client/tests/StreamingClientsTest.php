@@ -466,7 +466,7 @@ final class StreamingClientsTest extends TestCase
     }
 
     #[Test]
-    public function restSubscribeUsesGetSubscribePath(): void
+    public function restSubscribeUsesPostSubscribePath(): void
     {
         $transport = new FakeStreamingTransport([
             self::streamed(self::restSse([
@@ -480,7 +480,7 @@ final class StreamingClientsTest extends TestCase
         self::assertSame(TaskState::Failed, $result->state);
 
         $request = $transport->requests[0];
-        self::assertSame('GET', $request->getMethod());
+        self::assertSame('POST', $request->getMethod());
         self::assertSame('http://127.0.0.1:8080/a2a/tasks/task-1:subscribe', (string) $request->getUri());
     }
 

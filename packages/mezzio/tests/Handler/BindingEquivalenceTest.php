@@ -92,4 +92,102 @@ final class BindingEquivalenceTest extends TestCase
         self::assertSame(200, $jr->getStatusCode());
         self::assertSame(200, $rr->getStatusCode());
     }
+
+    #[Test]
+    public function streamingFrameSequencesAreEquivalentAcrossBindings(): void
+    {
+        [$jsonRpc] = $this->handlers();
+        [, $rest] = $this->handlers();
+
+        $jsonRpcResponse = $jsonRpc->handle(Requests::jsonRpc(Requests::json([
+            'jsonrpc' => '2.0',
+            'id'      => 'parity-1',
+            'method'  => 'SendStreamingMessage',
+            'params'  => ['message' => ['role' => 'ROLE_USER', 'parts' => [['text' => 'hi']]]],
+        ])));
+
+        $restResponse = $rest->handle(Requests::rest('POST', A2aProtocol::BASE_PATH . A2aProtocol::PATH_MESSAGE_STREAM, Requests::json([
+            'message' => ['role' => 'ROLE_USER', 'parts' => [['text' => 'hi']]],
+        ])));
+
+        self::assertSame(200, $jsonRpcResponse->getStatusCode());
+        self::assertSame(200, $restResponse->getStatusCode());
+        self::assertSame('text/event-stream', $jsonRpcResponse->getHeaderLine('Content-Type'));
+        self::assertSame('text/event-stream', $restResponse->getHeaderLine('Content-Type'));
+
+        $jsonRpcEnvelopes = Requests::sseFrames($jsonRpcResponse);
+        $jsonRpcFrames    = array_map(
+            static fn (array $envelope): array => $envelope['result'],
+            $jsonRpcEnvelopes,
+        );
+        foreach ($jsonRpcEnvelopes as $envelope) {
+            self::assertSame('parity-1', $envelope['id']);
+            self::assertArrayNotHasKey('stream', $envelope['result']);
+        }
+
+        $restFrames = Requests::sseFrames($restResponse);
+
+        self::assertCount(4, $jsonRpcFrames);
+        self::assertCount(4, $restFrames);
+        self::assertSame(
+            array_map(fn (array $frame): array => $this->semantic($frame), $jsonRpcFrames),
+            array_map(fn (array $frame): array => $this->semantic($frame), $restFrames),
+        );
+        self::assertSame('TASK_STATE_COMPLETED', $restFrames[3]['statusUpdate']['status']['state']);
+        self::assertSame('answer: hi', $restFrames[2]['artifactUpdate']['artifact']['parts'][0]['text']);
+    }
+
+    /**
+     * @return array{JsonRpcHandler, RestHandler}
+     */
+    private function handlers(): array
+    {
+        $tasks    = new InMemoryTaskStore();
+        $executor = ScriptedExecutor::ok();
+        $service  = new TaskExecutionService($executor, $tasks, null, 'test-agent');
+
+        $objects    = new A2aObjectFactory();
+        $versions   = new VersionNegotiator();
+        $errors     = new ErrorResponseFactory();
+        $responses  = new ResponseFactory();
+        $streams    = new StreamFactory();
+        $translator = new StreamFrameTranslator();
+        $driver     = new SynchronousStreamingDriver();
+
+        return [
+            new JsonRpcHandler($service, $tasks, $objects, $versions, $errors, $responses, $streams, $translator, null, $driver, 1),
+            new RestHandler($service, $tasks, $objects, $versions, $errors, $responses, $streams, A2aProtocol::BASE_PATH, $translator, null, $driver, 1),
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function semantic(array $frame): array
+    {
+        if (isset($frame['task'])) {
+            return ['snapshot', $frame['task']['status']['state']];
+        }
+
+        if (isset($frame['statusUpdate'])) {
+            return ['statusUpdate', $frame['statusUpdate']['status']['state']];
+        }
+
+        if (isset($frame['artifactUpdate'])) {
+            $artifact = $frame['artifactUpdate']['artifact'];
+
+            return [
+                'artifactUpdate',
+                $artifact['name'],
+                array_column($artifact['parts'], 'text'),
+                $frame['artifactUpdate']['lastChunk'],
+            ];
+        }
+
+        if (isset($frame['message'])) {
+            return ['message', $frame['message']['role'], array_column($frame['message']['parts'], 'text')];
+        }
+
+        return ['unknown'];
+    }
 }

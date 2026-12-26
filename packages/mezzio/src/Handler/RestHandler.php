@@ -54,7 +54,9 @@ use const JSON_UNESCAPED_UNICODE;
  * HTTP+JSON/REST binding for the A2A protocol (spec section 11).
  *
  * Routes: POST /a2a/message:send, POST /a2a/message:stream,
- * GET /a2a/tasks/{id}, GET /a2a/tasks, POST /a2a/tasks/{id}:cancel.
+ * POST /a2a/tasks/{id}:subscribe, GET /a2a/tasks/{id}, GET /a2a/tasks,
+ * POST /a2a/tasks/{id}:cancel. The four pushNotificationConfigs paths are
+ * routed and rejected with PushNotificationNotSupportedError.
  */
 final readonly class RestHandler implements RequestHandlerInterface
 {
@@ -142,18 +144,29 @@ final readonly class RestHandler implements RequestHandlerInterface
 
         $taskId = $this->taskIdFromPath($path);
 
-        // SubscribeToTask is delivered over a streaming response; the HTTP+JSON
-        // binding uses POST (JSON-RPC and some bindings use GET). Support both.
-        if ($taskId !== null && ($method === 'GET' || $method === 'POST') && str_contains($path, ':subscribe')) {
+        // Suffix routes are matched before the plain GET /tasks/{id} so a GET
+        // on /tasks/{id}:subscribe or /tasks/{id}:cancel is rejected with 405
+        // instead of being absorbed by the generic task getter.
+        // SubscribeToTask and CancelTask are POST-only over HTTP+JSON
+        // (spec 3.1.6 / 3.1.5); GET is not a defined binding.
+        if ($taskId !== null && str_contains($path, ':subscribe')) {
+            if ($method !== 'POST') {
+                throw A2aError::unsupportedOperation('SubscribeToTask requires POST /tasks/{id}:subscribe.');
+            }
+
             return $this->subscribeTask($taskId);
+        }
+
+        if ($taskId !== null && str_contains($path, ':cancel')) {
+            if ($method !== 'POST') {
+                throw A2aError::unsupportedOperation('CancelTask requires POST /tasks/{id}:cancel.');
+            }
+
+            return $this->cancelTask($taskId);
         }
 
         if ($taskId !== null && $method === 'GET') {
             return $this->getTask($taskId);
-        }
-
-        if ($taskId !== null && str_contains($path, ':cancel')) {
-            return $this->cancelTask($taskId);
         }
 
         if ($path === A2aProtocol::PATH_EXTENDED_AGENT_CARD && $method === 'GET') {

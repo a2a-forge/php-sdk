@@ -27,8 +27,9 @@ use function trim;
  * Mezzio route registration for the A2A server surfaces.
  *
  * This is the Mezzio integration boundary for routes: the host application
- * calls {@see register()} once from its routes definition and the ten A2A
- * routes are registered explicitly and predictably — no scanning, no
+ * calls {@see register()} once from its routes definition and the A2A
+ * routes plus the four push-notification stubs are registered explicitly
+ * and predictably — no scanning, no
  * duplicate registration (guarded). The base path is configurable so a host
  * can mount the protocol endpoints under a prefix; the discovery path is
  * independently configurable (default: the well-known agent-card URI) and
@@ -95,17 +96,11 @@ final class A2aRouteRegistrar
                 'handler' => RestHandler::class,
                 'name'    => $namePrefix . '.tasks.list',
             ],
-            // POST on the tasks collection is reserved for
-            // push-notification configuration, which this agent does not
-            // support; the handler reports that as an error.
+            // SubscribeToTask over HTTP+JSON is POST /tasks/{id}:subscribe
+            // (spec 3.1.6). GET is not a defined binding for this operation;
+            // only POST is registered, so a GET is rejected with 405.
             [
                 'methods' => ['POST'],
-                'path'    => $base . A2aProtocol::PATH_TASKS,
-                'handler' => RestHandler::class,
-                'name'    => $namePrefix . '.tasks.subscribe',
-            ],
-            [
-                'methods' => ['GET'],
                 'path'    => $base . A2aProtocol::PATH_TASKS . '/:id:subscribe',
                 'handler' => RestHandler::class,
                 'name'    => $namePrefix . '.task.subscribe',
@@ -128,11 +123,40 @@ final class A2aRouteRegistrar
                 'handler' => RestHandler::class,
                 'name'    => $namePrefix . '.extended_card',
             ],
+            // Push-notification configuration operations (spec 3.4). This agent
+            // advertises pushNotifications=false, so all four routes are
+            // registered and rejected with PushNotificationNotSupportedError
+            // (-32003 / HTTP 400) by RestHandler::route() instead of 404.
+            [
+                'methods' => ['POST'],
+                'path'    => $base . A2aProtocol::PATH_TASKS . '/:id/pushNotificationConfigs',
+                'handler' => RestHandler::class,
+                'name'    => $namePrefix . '.task.pushNotificationConfig.create',
+            ],
+            [
+                'methods' => ['GET'],
+                'path'    => $base . A2aProtocol::PATH_TASKS . '/:id/pushNotificationConfigs',
+                'handler' => RestHandler::class,
+                'name'    => $namePrefix . '.task.pushNotificationConfig.list',
+            ],
+            [
+                'methods' => ['GET'],
+                'path'    => $base . A2aProtocol::PATH_TASKS . '/:id/pushNotificationConfigs/:configId',
+                'handler' => RestHandler::class,
+                'name'    => $namePrefix . '.task.pushNotificationConfig.get',
+            ],
+            [
+                'methods' => ['DELETE'],
+                'path'    => $base . A2aProtocol::PATH_TASKS . '/:id/pushNotificationConfigs/:configId',
+                'handler' => RestHandler::class,
+                'name'    => $namePrefix . '.task.pushNotificationConfig.delete',
+            ],
         ];
     }
 
     /**
-     * Registers the ten A2A routes on the application exactly once.
+     * Registers the A2A routes and the four push-notification stubs on the
+     * application exactly once.
      *
      * @throws InvalidArgumentException When $basePath or $discoveryPath is not an absolute path.
      * @throws LogicException           When any route name is already registered.

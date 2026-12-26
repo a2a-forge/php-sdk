@@ -19,7 +19,7 @@ use const JSON_UNESCAPED_UNICODE;
 
 /**
  * Streaming REST (HTTP+JSON) client: `POST {endpoint}/message:stream`
- * and `GET {endpoint}/tasks/{id}:subscribe` per
+ * and `POST {endpoint}/tasks/{id}:subscribe` per
  * {@see A2aProtocol}; each SSE `data:` payload is a bare
  * StreamResponse.
  *
@@ -51,7 +51,7 @@ final class RestStreamingA2aClient extends AbstractStreamingA2aClient
     protected function buildSubscribeRequest(string $taskId): RequestInterface
     {
         return $this->requests
-            ->createRequest('GET', $this->base() . A2aProtocol::PATH_TASKS . '/' . rawurlencode($taskId) . ':subscribe')
+            ->createRequest('POST', $this->base() . A2aProtocol::PATH_TASKS . '/' . rawurlencode($taskId) . ':subscribe')
             ->withHeader('Accept', 'text/event-stream')
             ->withHeader(A2aProtocol::HEADER_VERSION, $this->config->protocolVersion);
     }

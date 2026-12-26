@@ -347,7 +347,7 @@ final class StreamAuthorizationBoundaryTest extends TestCase
 
         $response = $this->pipe(
             true,
-            $this->restRequest('GET', '/tasks/sub-9:subscribe'),
+            $this->restRequest('POST', '/tasks/sub-9:subscribe'),
             'rest',
         );
 
@@ -365,7 +365,7 @@ final class StreamAuthorizationBoundaryTest extends TestCase
     {
         $response = $this->pipe(
             false,
-            $this->restRequest('GET', '/tasks/sub-9:subscribe'),
+            $this->restRequest('POST', '/tasks/sub-9:subscribe'),
             'rest',
         );
 

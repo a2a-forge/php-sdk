@@ -81,6 +81,11 @@ final class RestHandlerTest extends TestCase
         return $this->handler()->handle(Requests::rest('GET', $path, '', $version));
     }
 
+    private function delete(string $path, string $version = A2aProtocol::VERSION): ResponseInterface
+    {
+        return $this->handler()->handle(Requests::rest('DELETE', $path, '', $version));
+    }
+
     #[Test]
     public function sendMessageReturnsAgentMessageForImmediateCompletion(): void
     {
@@ -167,7 +172,7 @@ final class RestHandlerTest extends TestCase
     #[Test]
     public function subscribeToMissingTaskReturnsNotFound(): void
     {
-        $response = $this->get(A2aProtocol::BASE_PATH . A2aProtocol::PATH_TASKS . '/nope:subscribe');
+        $response = $this->post(A2aProtocol::BASE_PATH . A2aProtocol::PATH_TASKS . '/nope:subscribe');
 
         self::assertSame(404, $response->getStatusCode());
         self::assertStringContainsString('TASK_NOT_FOUND', (string) $response->getBody());
@@ -180,7 +185,7 @@ final class RestHandlerTest extends TestCase
             $this->post(A2aProtocol::BASE_PATH . A2aProtocol::PATH_MESSAGE_SEND, self::sendBody()),
         );
 
-        $response = $this->get(A2aProtocol::BASE_PATH . A2aProtocol::PATH_TASKS . '/' . $sent['message']['taskId'] . ':subscribe');
+        $response = $this->post(A2aProtocol::BASE_PATH . A2aProtocol::PATH_TASKS . '/' . $sent['message']['taskId'] . ':subscribe');
 
         self::assertStringContainsString('UNSUPPORTED_OPERATION', (string) $response->getBody());
         self::assertStringNotContainsString('text/event-stream', $response->getHeaderLine('Content-Type'));
@@ -198,7 +203,7 @@ final class RestHandlerTest extends TestCase
         ));
         $this->tasks->transition('sub-9', \A2aForge\Core\TaskState::Working);
 
-        $response = $this->get(A2aProtocol::BASE_PATH . A2aProtocol::PATH_TASKS . '/sub-9:subscribe');
+        $response = $this->post(A2aProtocol::BASE_PATH . A2aProtocol::PATH_TASKS . '/sub-9:subscribe');
         self::assertSame('text/event-stream', $response->getHeaderLine('Content-Type'));
 
         $first = $response->getBody()->read(8192);
@@ -221,6 +226,41 @@ final class RestHandlerTest extends TestCase
         $rest = $response->getBody()->getContents();
         self::assertStringContainsString('rest live tick', $rest);
         self::assertStringContainsString('TASK_STATE_COMPLETED', $rest);
+    }
+
+    #[Test]
+    public function subscribeViaGetIsRejectedWith405AndNeverAStream(): void
+    {
+        // GET is not a defined binding for SubscribeToTask (spec 3.1.6); the
+        // route is POST-only. A GET on the subscribe path must be rejected
+        // with 405 and must not open a stream.
+        $response = $this->get(A2aProtocol::BASE_PATH . A2aProtocol::PATH_TASKS . '/whatever:subscribe');
+
+        self::assertSame(405, $response->getStatusCode());
+        self::assertStringNotContainsString('text/event-stream', $response->getHeaderLine('Content-Type'));
+        self::assertSame('UNSUPPORTED_OPERATION', Requests::body($response)['error']['details'][0]['reason']);
+    }
+
+    #[Test]
+    public function pushConfigEndpointsAreRoutedAndRejectedAsNotSupported(): void
+    {
+        $base = A2aProtocol::BASE_PATH . A2aProtocol::PATH_TASKS . '/task-1/pushNotificationConfigs';
+
+        $cases = [
+            'POST create' => $this->post($base, '{}'),
+            'GET list'    => $this->get($base),
+            'GET one'     => $this->get($base . '/cfg-1'),
+            'DELETE one'  => $this->delete($base . '/cfg-1'),
+        ];
+
+        foreach ($cases as $label => $response) {
+            self::assertSame(400, $response->getStatusCode(), $label);
+            self::assertStringNotContainsString('text/event-stream', $response->getHeaderLine('Content-Type'), $label);
+
+            $body = Requests::body($response);
+            self::assertSame(400, $body['error']['code'], $label);
+            self::assertSame('PUSH_NOTIFICATION_NOT_SUPPORTED', $body['error']['details'][0]['reason'], $label);
+        }
     }
 
     #[Test]

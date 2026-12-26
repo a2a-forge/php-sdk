@@ -39,11 +39,11 @@ use function array_values;
 final class A2aRouteRegistrarTest extends TestCase
 {
     #[Test]
-    public function defaultDefinitionsAreTheTenA2aRoutesExactlyOnce(): void
+    public function defaultDefinitionsCoverAllRoutesExactlyOnce(): void
     {
         $definitions = A2aRouteRegistrar::definitions();
 
-        self::assertCount(10, $definitions);
+        self::assertCount(13, $definitions);
 
         $names = array_column($definitions, 'name');
         self::assertSame($names, array_values(array_unique($names)));
@@ -54,11 +54,14 @@ final class A2aRouteRegistrarTest extends TestCase
             ['POST', '/a2a/message:send', RestHandler::class, 'a2aforge.a2a.message.send'],
             ['POST', '/a2a/message:stream', RestHandler::class, 'a2aforge.a2a.message.stream'],
             ['GET', '/a2a/tasks', RestHandler::class, 'a2aforge.a2a.tasks.list'],
-            ['POST', '/a2a/tasks', RestHandler::class, 'a2aforge.a2a.tasks.subscribe'],
-            ['GET', '/a2a/tasks/:id:subscribe', RestHandler::class, 'a2aforge.a2a.task.subscribe'],
+            ['POST', '/a2a/tasks/:id:subscribe', RestHandler::class, 'a2aforge.a2a.task.subscribe'],
             ['GET', '/a2a/tasks/:id', RestHandler::class, 'a2aforge.a2a.task'],
             ['POST', '/a2a/tasks/:id:cancel', RestHandler::class, 'a2aforge.a2a.task.cancel'],
             ['GET', '/a2a/extendedAgentCard', RestHandler::class, 'a2aforge.a2a.extended_card'],
+            ['POST', '/a2a/tasks/:id/pushNotificationConfigs', RestHandler::class, 'a2aforge.a2a.task.pushNotificationConfig.create'],
+            ['GET', '/a2a/tasks/:id/pushNotificationConfigs', RestHandler::class, 'a2aforge.a2a.task.pushNotificationConfig.list'],
+            ['GET', '/a2a/tasks/:id/pushNotificationConfigs/:configId', RestHandler::class, 'a2aforge.a2a.task.pushNotificationConfig.get'],
+            ['DELETE', '/a2a/tasks/:id/pushNotificationConfigs/:configId', RestHandler::class, 'a2aforge.a2a.task.pushNotificationConfig.delete'],
         ];
 
         foreach ($expected as $index => [$method, $path, $handler, $name]) {
@@ -77,8 +80,9 @@ final class A2aRouteRegistrarTest extends TestCase
         self::assertSame(A2aProtocol::AGENT_CARD_PATH, $definitions[0]['path']);
         self::assertSame('/custom', $definitions[1]['path']);
         self::assertSame('/custom/message:send', $definitions[2]['path']);
-        self::assertSame('/custom/tasks/:id:subscribe', $definitions[6]['path']);
-        self::assertSame('/custom/tasks/:id:cancel', $definitions[8]['path']);
+        self::assertSame(['POST'], $definitions[5]['methods']);
+        self::assertSame('/custom/tasks/:id:subscribe', $definitions[5]['path']);
+        self::assertSame('/custom/tasks/:id:cancel', $definitions[7]['path']);
         self::assertSame('custom.a2a.card', $definitions[0]['name']);
         self::assertSame('custom.a2a.rpc', $definitions[1]['name']);
     }
@@ -142,20 +146,61 @@ final class A2aRouteRegistrarTest extends TestCase
     }
 
     #[Test]
-    public function registerAddsTheNineRoutesToAMezzioApplication(): void
+    public function registerAddsAllRoutesToAMezzioApplication(): void
     {
         $app = $this->application();
 
         (new A2aRouteRegistrar())->register($app);
 
         $routes = $app->getRoutes();
-        self::assertCount(10, $routes);
+        self::assertCount(13, $routes);
 
         $names = array_map(static fn ($route): string => $route->getName(), $routes);
         self::assertContains('a2aforge.a2a.card', $names);
         self::assertContains('a2aforge.a2a.rpc', $names);
         self::assertContains('a2aforge.a2a.task.cancel', $names);
         self::assertContains('a2aforge.a2a.task.subscribe', $names);
+        self::assertContains('a2aforge.a2a.task.pushNotificationConfig.create', $names);
+        self::assertContains('a2aforge.a2a.task.pushNotificationConfig.delete', $names);
+    }
+
+    #[Test]
+    public function subscribeIsPostOnlyAndPushStubsAreRoutedWithCorrectMethods(): void
+    {
+        $definitions = A2aRouteRegistrar::definitions();
+
+        $subscribe = array_values(array_filter(
+            $definitions,
+            static fn (array $d): bool => str_contains($d['path'], ':subscribe'),
+        ));
+        self::assertCount(1, $subscribe);
+        self::assertSame(['POST'], $subscribe[0]['methods']);
+
+        // Regression: the old stray POST /tasks "subscribe" and the old GET
+        // /tasks/:id:subscribe must not exist; /tasks is GET-only and every
+        // :subscribe route is POST-only.
+        foreach ($definitions as $definition) {
+            if ($definition['path'] === '/a2a/tasks') {
+                self::assertSame(['GET'], $definition['methods']);
+            }
+            if (str_contains($definition['path'], ':subscribe')) {
+                self::assertSame(['POST'], $definition['methods']);
+            }
+        }
+
+        $expected = [
+            ['POST', '/a2a/tasks/:id/pushNotificationConfigs'],
+            ['GET', '/a2a/tasks/:id/pushNotificationConfigs'],
+            ['GET', '/a2a/tasks/:id/pushNotificationConfigs/:configId'],
+            ['DELETE', '/a2a/tasks/:id/pushNotificationConfigs/:configId'],
+        ];
+        foreach ($expected as [$method, $path]) {
+            $matching = array_values(array_filter(
+                $definitions,
+                static fn (array $d): bool => $d['path'] === $path && $d['methods'] === [$method],
+            ));
+            self::assertCount(1, $matching, "missing {$method} {$path}");
+        }
     }
 
     #[Test]
