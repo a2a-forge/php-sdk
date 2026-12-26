@@ -20,3 +20,5 @@ dist/
 
 # Integration Python lockfile is intentionally committed
 !integration/python-sdk/python/requirements.txt
+# Internal audit reports (not published)
+audit/
