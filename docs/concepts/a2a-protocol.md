@@ -48,11 +48,11 @@ A2A Forge implements these JSON-RPC 2.0 methods:
 
 | Method | Direction | Description |
 |---|---|---|
-| `message/send` | Client → Agent | Send a message and start/receive a task |
-| `tasks/get` | Client → Agent | Retrieve task state by ID |
-| `tasks/cancel` | Client → Agent | Request task cancellation |
-| `message/stream` | Client → Agent | Streaming message delivery (HTTP+JSON) |
-| `tasks/pushNotification/set` | Client → Agent | Configure push notifications *(not implemented)* |
+| `SendMessage` | Client → Agent | Send a message and start/receive a task |
+| `GetTask` | Client → Agent | Retrieve task state by ID |
+| `CancelTask` | Client → Agent | Request task cancellation |
+| `SendStreamingMessage` | Client → Agent | Streaming message delivery (SSE) |
+| `CreateTaskPushNotificationConfig`, `GetTaskPushNotificationConfig`, `ListTaskPushNotificationConfigs`, `DeleteTaskPushNotificationConfig` | Client → Agent | Configure push notifications *(not implemented; rejected with -32003 PUSH_NOTIFICATION_NOT_SUPPORTED)* |
 
 Protocol handshake uses an `AgentCard` endpoint (`/.well-known/agent-card`
 by default).
