@@ -6,7 +6,7 @@ namespace A2aForge\Mezzio\Tests\Handler;
 
 use A2aForge\Core\A2aError;
 use A2aForge\Core\A2aProtocol;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\InMemoryTaskStore;
 use A2aForge\Core\TaskExecutionService;
 use A2aForge\Core\TaskRecord;
@@ -127,8 +127,8 @@ final class JsonRpcHandlerTest extends TestCase
     public function sendMessageReusesATaskIdThatAlreadyExists(): void
     {
         $this->tasks->create('task-known', 'ctx-x', 'test-agent', 'hi');
-        $this->tasks->transition('task-known', A2aTaskState::Working);
-        $this->tasks->transition('task-known', A2aTaskState::InputRequired);
+        $this->tasks->transition('task-known', TaskState::Working);
+        $this->tasks->transition('task-known', TaskState::InputRequired);
 
         $response = $this->call('SendMessage', [
             'message' => self::userMessage('more', [
@@ -262,9 +262,9 @@ final class JsonRpcHandlerTest extends TestCase
             'sub-1',
             'ctx-sub',
             \A2aForge\Core\ExecutionEventType::StateChanged,
-            state: A2aTaskState::Working,
+            state: TaskState::Working,
         ));
-        $this->tasks->transition('sub-1', A2aTaskState::Working);
+        $this->tasks->transition('sub-1', TaskState::Working);
 
         $response = $this->call('SubscribeToTask', ['id' => 'sub-1'], 7);
         self::assertSame('text/event-stream', $response->getHeaderLine('Content-Type'));
@@ -277,15 +277,15 @@ final class JsonRpcHandlerTest extends TestCase
             'sub-1',
             'ctx-sub',
             \A2aForge\Core\ExecutionEventType::Message,
-            message: \A2aForge\Core\A2aMessage::text('live tick', 'ctx-sub'),
+            message: \A2aForge\Core\Message::text('live tick', 'ctx-sub'),
         ));
         $this->tasks->appendEvent('sub-1', new \A2aForge\Core\ExecutionEvent(
             'sub-1',
             'ctx-sub',
             \A2aForge\Core\ExecutionEventType::StateChanged,
-            state: A2aTaskState::Completed,
+            state: TaskState::Completed,
         ));
-        $this->tasks->transition('sub-1', A2aTaskState::Completed);
+        $this->tasks->transition('sub-1', TaskState::Completed);
 
         $rest = $response->getBody()->getContents();
         self::assertStringContainsString('live tick', $rest);

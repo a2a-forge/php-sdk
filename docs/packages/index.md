@@ -72,7 +72,7 @@ client, no persistence layer.
 | Runtime dependencies | None (PHP ≥ 8.3 only) |
 | Installed by | Every integration |
 | Key interfaces | `AgentExecutorInterface`, `TaskStoreInterface`, `A2aClientInterface` |
-| Key classes | `TaskExecutionService`, `TaskWorker`, `A2aMessage`, `A2aTaskState` |
+| Key classes | `TaskExecutionService`, `TaskWorker`, `Message`, `TaskState` |
 | Key DTOs | `ExecutionRequest`, `ExecutionResult`, `ExecutionEvent`, `AgentCardData`, `SkillData` |
 | Typical use | Protocol types, task lifecycle, execution contracts |
 

@@ -10,9 +10,9 @@ use A2aForge\Client\Http\SseParser;
 use A2aForge\Client\Http\StreamTransportException;
 use A2aForge\Client\Http\StreamingHttpTransportInterface;
 use A2aForge\Core\A2aError;
-use A2aForge\Core\A2aMessage;
 use A2aForge\Core\A2aProtocol;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\Message;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\ExecutionEventSink;
 use A2aForge\Core\ExecutionRequest;
 use A2aForge\Core\ExecutionResult;
@@ -130,7 +130,7 @@ abstract class AbstractStreamingA2aClient implements StreamingA2aClientInterface
         $wire = [
             'messageId' => $message->messageId,
             'contextId' => $message->contextId,
-            'role'      => self::wireRole($message->role),
+            'role'      => self::wireRole($message->role->value),
             'parts'     => array_values($message->parts),
         ];
 
@@ -240,7 +240,7 @@ abstract class AbstractStreamingA2aClient implements StreamingA2aClientInterface
                 $last = new ExecutionResult(
                     $decoder->taskId !== '' ? $decoder->taskId : $fallbackTaskId,
                     $decoder->contextId !== '' ? $decoder->contextId : $fallbackContextId,
-                    A2aTaskState::Submitted,
+                    TaskState::Submitted,
                 );
             }
 
@@ -320,7 +320,7 @@ abstract class AbstractStreamingA2aClient implements StreamingA2aClientInterface
                 // attached for diagnosis. The response is closed by the
                 // enclosing finally block.
                 $last = $decoder->lastResult()
-                    ?? new ExecutionResult($decoder->taskId, $decoder->contextId, A2aTaskState::Submitted);
+                    ?? new ExecutionResult($decoder->taskId, $decoder->contextId, TaskState::Submitted);
 
                 $sinkMetadata = array_merge($last->metadata, [
                     JsonRpcA2aClient::META_TRANSPORT_ERROR => JsonRpcA2aClient::TRANSPORT_SINK_FAILURE,
@@ -343,7 +343,7 @@ abstract class AbstractStreamingA2aClient implements StreamingA2aClientInterface
 
             if ($sink->isCancelRequested() && ! $decoder->isTerminal()) {
                 $last = $decoder->lastResult()
-                    ?? new ExecutionResult($decoder->taskId, $decoder->contextId, A2aTaskState::Submitted);
+                    ?? new ExecutionResult($decoder->taskId, $decoder->contextId, TaskState::Submitted);
 
                 return $this->stillRunningResult($last, null);
             }
@@ -351,7 +351,7 @@ abstract class AbstractStreamingA2aClient implements StreamingA2aClientInterface
 
         if ($decoder->isTerminal()) {
             return $decoder->lastResult()
-                ?? new ExecutionResult($decoder->taskId, $decoder->contextId, A2aTaskState::Submitted);
+                ?? new ExecutionResult($decoder->taskId, $decoder->contextId, TaskState::Submitted);
         }
 
         return null;
@@ -451,8 +451,8 @@ abstract class AbstractStreamingA2aClient implements StreamingA2aClientInterface
         return new ExecutionResult(
             $fallbackTaskId,
             $fallbackContextId,
-            A2aTaskState::Failed,
-            [A2aMessage::text($message, $fallbackContextId)],
+            TaskState::Failed,
+            [Message::text($message, $fallbackContextId)],
             [],
             A2aError::internalError($message),
             $metadata,
@@ -527,8 +527,8 @@ abstract class AbstractStreamingA2aClient implements StreamingA2aClientInterface
         return new ExecutionResult(
             $taskId,
             $contextId,
-            A2aTaskState::Failed,
-            [A2aMessage::text($message, $contextId)],
+            TaskState::Failed,
+            [Message::text($message, $contextId)],
             [],
             A2aError::internalError($message),
             $metadata,
@@ -547,7 +547,7 @@ abstract class AbstractStreamingA2aClient implements StreamingA2aClientInterface
         $messages = $last->messages;
 
         if ($messages === []) {
-            $messages[] = A2aMessage::text(
+            $messages[] = Message::text(
                 sprintf(
                     'Remote task "%s" is still running (last state "%s"); it was not cancelled.',
                     $last->taskId,

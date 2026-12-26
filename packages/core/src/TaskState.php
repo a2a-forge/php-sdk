@@ -15,7 +15,7 @@ use function sprintf;
  * types. The native->host mapping lives in host adapter layers;
  * REJECTED and AUTH_REQUIRED exist only here.
  */
-enum A2aTaskState: string
+enum TaskState: string
 {
     case Submitted     = 'TASK_STATE_SUBMITTED';
     case Working       = 'TASK_STATE_WORKING';

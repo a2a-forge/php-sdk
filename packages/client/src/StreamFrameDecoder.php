@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace A2aForge\Client\Protocol;
 
-use A2aForge\Core\A2aMessage;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\Artifact;
+use A2aForge\Core\ArtifactJsonCodec;
 use A2aForge\Core\ExecutionEvent;
 use A2aForge\Core\ExecutionEventType;
 use A2aForge\Core\ExecutionResult;
+use A2aForge\Core\Message;
+use A2aForge\Core\MessageJsonCodec;
+use A2aForge\Core\TaskState;
+use A2aForge\Core\TextPart;
 use InvalidArgumentException;
 
 use function array_values;
@@ -45,15 +49,15 @@ final class StreamFrameDecoder
 
     public string $contextId = '';
 
-    /** @var list<A2aMessage> */
+    /** @var list<Message> */
     private array $messages = [];
 
-    /** @var list<array<string, mixed>> */
+    /** @var list<Artifact> */
     private array $artifacts = [];
 
     private ?ExecutionResult $snapshotResult = null;
 
-    private ?A2aTaskState $lastState = null;
+    private ?TaskState $lastState = null;
 
     /** @var array<string, mixed> */
     private array $stateMetadata = [];
@@ -134,7 +138,7 @@ final class StreamFrameDecoder
      */
     private function applyMessage(array $message): ExecutionEvent
     {
-        $msg                 = A2aMessage::fromArray($message);
+        $msg                 = MessageJsonCodec::decode($message);
         $this->messages[]    = $msg;
         $this->snapshotResult = null;
         $rawTaskId           = $message['taskId'] ?? null;
@@ -165,7 +169,7 @@ final class StreamFrameDecoder
 
         $message = null;
         if (is_array($status['message'] ?? null)) {
-            $message          = A2aMessage::fromArray($status['message']);
+            $message          = MessageJsonCodec::decode($status['message']);
             $this->messages[] = $message;
         }
         $this->snapshotResult = null;
@@ -204,7 +208,8 @@ final class StreamFrameDecoder
         }
 
         $append = ($update['append'] ?? false) === true;
-        $this->mergeArtifact($artifact, $append);
+        $decodedArtifact = ArtifactJsonCodec::decode($artifact);
+        $this->mergeArtifact($decodedArtifact, $append);
         $this->snapshotResult = null;
 
         return new ExecutionEvent(
@@ -212,27 +217,30 @@ final class StreamFrameDecoder
             $this->contextId,
             ExecutionEventType::ArtifactUpdate,
             sequence: ++$this->sequence,
-            artifact: $artifact,
+            artifact: $decodedArtifact,
         );
     }
 
     /**
-     * @param array<string, mixed> $artifact
-     * @param bool                 $append
+     * @param Artifact $artifact
+     * @param bool     $append
      */
-    private function mergeArtifact(array $artifact, bool $append): void
+    private function mergeArtifact(Artifact $artifact, bool $append): void
     {
-        $id = is_string($artifact['artifactId'] ?? null) ? $artifact['artifactId'] : '';
+        $id = $artifact->artifactId;
 
         if ($id !== '') {
             foreach ($this->artifacts as $index => $existing) {
-                if (($existing['artifactId'] ?? null) === $id) {
+                if ($existing->artifactId === $id) {
                     if ($append) {
-                        $existing['parts'] = [
-                            ...(is_array($existing['parts'] ?? null) ? $existing['parts'] : []),
-                            ...(is_array($artifact['parts'] ?? null) ? $artifact['parts'] : []),
-                        ];
-                        $this->artifacts[$index] = $existing;
+                        $this->artifacts[$index] = new Artifact(
+                            artifactId: $existing->artifactId,
+                            parts: [...$existing->parts, ...$artifact->parts],
+                            name: $existing->name,
+                            description: $existing->description,
+                            metadata: $existing->metadata,
+                            extensions: $existing->extensions,
+                        );
                     } else {
                         $this->artifacts[$index] = $artifact;
                     }
@@ -247,20 +255,13 @@ final class StreamFrameDecoder
 
     /**
      * Concatenated text of an artifact's text parts ('' when none).
-     *
-     * @param array<string, mixed> $artifact
      */
-    private function artifactText(array $artifact): string
+    private function artifactText(Artifact $artifact): string
     {
-        $parts = $artifact['parts'] ?? null;
-        if (! is_array($parts)) {
-            return '';
-        }
-
         $text = '';
-        foreach ($parts as $part) {
-            if (is_array($part) && is_string($part['text'] ?? null)) {
-                $text .= $part['text'];
+        foreach ($artifact->parts as $part) {
+            if ($part instanceof TextPart && is_string($part->text)) {
+                $text .= $part->text;
             }
         }
 
@@ -274,7 +275,7 @@ final class StreamFrameDecoder
      * replacing artifact supersedes its predecessor's text instead
      * of accumulating stale chunks as separate messages.
      *
-     * @return list<A2aMessage>
+     * @return list<Message>
      */
     private function artifactMessages(): array
     {
@@ -282,7 +283,7 @@ final class StreamFrameDecoder
         foreach ($this->artifacts as $artifact) {
             $text = $this->artifactText($artifact);
             if ($text !== '') {
-                $messages[] = A2aMessage::text($text, $this->contextId);
+                $messages[] = Message::text($text, $this->contextId);
             }
         }
 
@@ -298,7 +299,7 @@ final class StreamFrameDecoder
         return new ExecutionResult(
             $this->taskId,
             $this->contextId,
-            $this->lastState ?? A2aTaskState::Submitted,
+            $this->lastState ?? TaskState::Submitted,
             [...$this->messages, ...$this->artifactMessages()],
             array_values($this->artifacts),
             null,
@@ -322,12 +323,12 @@ final class StreamFrameDecoder
 
         $messages = [];
         if (is_array($status['message'] ?? null)) {
-            $messages[] = A2aMessage::fromArray($status['message']);
+            $messages[] = MessageJsonCodec::decode($status['message']);
         }
         if (is_array($task['history'] ?? null)) {
             foreach ($task['history'] as $entry) {
                 if (is_array($entry)) {
-                    $messages[] = A2aMessage::fromArray($entry);
+                    $messages[] = MessageJsonCodec::decode($entry);
                 }
             }
         }
@@ -335,8 +336,8 @@ final class StreamFrameDecoder
         $artifacts = [];
         if (is_array($task['artifacts'] ?? null)) {
             foreach ($task['artifacts'] as $artifact) {
-                if (is_array($artifact)) {
-                    $artifacts[] = $artifact;
+                if (is_array($artifact) && is_array($artifact['parts'] ?? null) && $artifact['parts'] !== []) {
+                    $artifacts[] = ArtifactJsonCodec::decode($artifact);
                 }
             }
         }
@@ -355,15 +356,15 @@ final class StreamFrameDecoder
      * result is never null: {@see ExecutionResult} requires a state.
      *
      * @param array<array-key, mixed> $status
-     * @return array{0: A2aTaskState, 1: array<string, mixed>}
+     * @return array{0: TaskState, 1: array<string, mixed>}
      */
     private function mapState(array $status): array
     {
         $raw = $status['state'] ?? null;
 
         if (is_string($raw) && $raw !== '') {
-            $state = A2aTaskState::tryFrom($raw);
-            if ($state !== null && $state !== A2aTaskState::Unspecified) {
+            $state = TaskState::tryFrom($raw);
+            if ($state !== null && $state !== TaskState::Unspecified) {
                 return [$state, []];
             }
 
@@ -372,7 +373,7 @@ final class StreamFrameDecoder
             $rawForMeta = '<missing>';
         }
 
-        return [A2aTaskState::Failed, [
+        return [TaskState::Failed, [
             'a2a.state_unmapped'   => true,
             'a2a.remote_state_raw' => $rawForMeta,
         ]];

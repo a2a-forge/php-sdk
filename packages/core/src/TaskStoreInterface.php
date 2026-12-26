@@ -10,7 +10,7 @@ namespace A2aForge\Core;
  * Same operational shape as the legacy store port (claim/lease/heartbeat/
  * cancel/purge, transactional claiming, at-least-once worker semantics) but
  * speaks native types on the way in: {@see ExecutionResult} and
- * {@see A2aTaskState}, and returns the grouped native {@see TaskRecord}.
+ * {@see TaskState}, and returns the grouped native {@see TaskRecord}.
  * It does not extend any host-specific store contract.
  */
 interface TaskStoreInterface
@@ -40,7 +40,7 @@ interface TaskStoreInterface
 
     public function findByMessageId(string $messageId): ?TaskRecord;
 
-    public function transition(string $taskId, A2aTaskState $next, string $text = '', ?string $error = null): TaskRecord;
+    public function transition(string $taskId, TaskState $next, string $text = '', ?string $error = null): TaskRecord;
 
     public function appendEvent(string $taskId, ExecutionEvent $event): void;
 

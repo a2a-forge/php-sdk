@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace A2aForge\Mezzio\Tests;
 
 use A2aForge\Core\A2aError;
-use A2aForge\Core\A2aMessage;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\Message;
+use A2aForge\Core\Role;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\ExecutionResult;
 use A2aForge\Core\TaskRecord;
 use A2aForge\Mezzio\A2aObjectFactory;
@@ -30,8 +31,8 @@ final class A2aObjectFactoryTest extends TestCase
         return new ExecutionResult(
             'task-1',
             'ctx-1',
-            A2aTaskState::Completed,
-            messages: [A2aMessage::text($text, 'ctx-1')],
+            TaskState::Completed,
+            messages: [Message::text($text, 'ctx-1', role: 'agent')],
         );
     }
 
@@ -78,7 +79,7 @@ final class A2aObjectFactoryTest extends TestCase
         $result = new ExecutionResult(
             'task-1',
             'ctx-1',
-            A2aTaskState::Failed,
+            TaskState::Failed,
             error: A2aError::internalError('kaputt'),
         );
 
@@ -92,7 +93,7 @@ final class A2aObjectFactoryTest extends TestCase
     #[Test]
     public function failedResultWithoutMessageFallsBackToGenericText(): void
     {
-        $result = new ExecutionResult('task-1', 'ctx-1', A2aTaskState::Failed);
+        $result = new ExecutionResult('task-1', 'ctx-1', TaskState::Failed);
 
         $task = $this->factory->taskFromExecutionResult($result);
 
@@ -105,7 +106,7 @@ final class A2aObjectFactoryTest extends TestCase
         $record = new TaskRecord(
             taskId: 'task-7',
             contextId: 'ctx-7',
-            state: A2aTaskState::Completed,
+            state: TaskState::Completed,
             agentId: 'test-agent',
             input: 'hello',
             text: 'the stored answer',
@@ -135,7 +136,7 @@ final class A2aObjectFactoryTest extends TestCase
     #[Test]
     public function statusUpdateCarriesTaskAndContext(): void
     {
-        $update = $this->factory->statusUpdate('t', 'c', A2aTaskState::Working);
+        $update = $this->factory->statusUpdate('t', 'c', TaskState::Working);
 
         self::assertSame('t', $update['taskId']);
         self::assertSame('c', $update['contextId']);
@@ -151,7 +152,7 @@ final class A2aObjectFactoryTest extends TestCase
         $update = $this->factory->statusUpdate(
             't',
             'c',
-            A2aTaskState::Working,
+            TaskState::Working,
             new DateTimeImmutable('2026-02-03T04:05:06Z'),
         );
 

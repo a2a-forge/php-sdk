@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `a2a-forge/core` — framework-independent A2A protocol core: nine-state task
-  lifecycle (`A2aTaskState`), protocol types (`A2aMessage`, `AgentCardData`,
+  lifecycle (`TaskState`), protocol types (`Message`, `AgentCardData`,
   `ExecutionRequest`, `ExecutionResult`, `ExecutionEvent`, `TaskRecord`,
   `A2aError`), `TaskExecutionService` lifecycle owner, `TaskStoreInterface`
   persistence port with `InMemoryTaskStore` reference implementation,

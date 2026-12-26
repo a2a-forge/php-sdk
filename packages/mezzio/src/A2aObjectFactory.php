@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace A2aForge\Mezzio;
 
 use DateTimeImmutable;
-use A2aForge\Core\A2aMessage;
+use A2aForge\Core\ArtifactJsonCodec;
+use A2aForge\Core\Message;
+use A2aForge\Core\MessageJsonCodec;
 use A2aForge\Core\A2aProtocol;
 use A2aForge\Core\A2aError;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\ExecutionResult;
 use A2aForge\Core\TaskRecord;
+use A2aForge\Core\Role;
 use Throwable;
 
 use function is_array;
@@ -49,30 +52,67 @@ final readonly class A2aObjectFactory
             ],
         ];
 
-        $error = $result->error?->getMessage();
-
-        $message = $state === A2aTaskState::Failed
-            ? $this->agentMessage(
+        if ($result->messages !== null && $result->messages !== []) {
+            $task['status']['message'] = MessageJsonCodec::encode($result->messages[0]);
+        } elseif ($state === TaskState::Failed) {
+            $error = $result->error?->getMessage();
+            $task['status']['message'] = $this->agentMessage(
                 $result->contextId,
                 $result->taskId,
                 $error !== null && $error !== '' ? $error : 'Task failed.',
-            )
-            : $this->agentMessage($result->contextId, $result->taskId, $result->text());
+            );
+        } else {
+            $task['status']['message'] = $this->agentMessage($result->contextId, $result->taskId, $result->text());
+        }
 
-        $task['status']['message'] = $message;
+        if ($result->artifacts !== null && $result->artifacts !== []) {
+            $task['artifacts'] = array_map([ArtifactJsonCodec::class, 'encode'], $result->artifacts);
+        } elseif ($state === TaskState::Completed && $result->text() !== '') {
+            $task['artifacts'] = [[
+                'artifactId' => $result->taskId,
+                'name'       => 'result',
+                'parts'      => [$this->textPart($result->text())],
+            ]];
+        }
 
-        if ($state === A2aTaskState::Completed) {
-            $task['artifacts'] = $result->artifacts !== []
-                ? $result->artifacts
-                : [[
-                    'artifactId' => $result->taskId,
-                    'name'       => 'result',
-                    'parts'      => [$this->textPart($result->text())],
-                ]];
+        if ($result->metadata !== []) {
+            $task['metadata'] = $result->metadata;
         }
 
         return $task;
     }
+
+    /**
+     * Serialize the first result Message for immediate SendMessage responses.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function messageFromExecutionResult(ExecutionResult $result, string $taskId): ?array
+    {
+        if ($result->messages === null) {
+            return null;
+        }
+
+    if ($result->messages === []) {
+        return null;
+    }
+
+    $message = $result->messages[0];
+    // Immediate agent response: the wire role is always ROLE_AGENT
+    // (mirrors the original A2aObjectFactory behaviour).
+    $agentMessage = new Message(
+        messageId: $message->messageId,
+        role: Role::Agent,
+        parts: $message->parts,
+        contextId: $message->contextId,
+        taskId: $result->taskId,
+        metadata: $message->metadata,
+        extensions: $message->extensions,
+        referenceTaskIds: $message->referenceTaskIds,
+    );
+
+    return MessageJsonCodec::encode($agentMessage);
+}
 
     /**
      * Task snapshot for a durable task, per spec 4.1.1.
@@ -106,12 +146,18 @@ final readonly class A2aObjectFactory
             $task['status']['message'] = $this->agentMessage($record->contextId, $record->taskId, $text);
         }
 
-        if ($state === A2aTaskState::Completed) {
+        if ($record->artifacts !== null && $record->artifacts !== []) {
+            $task['artifacts'] = $record->artifacts;
+        } elseif ($state === TaskState::Completed && $record->text !== '') {
             $task['artifacts'] = [[
                 'artifactId' => $record->taskId,
                 'name'       => 'result',
                 'parts'      => [$this->textPart($record->text)],
             ]];
+        }
+
+        if ($record->metadata instanceof \stdClass || (is_array($record->metadata) && $record->metadata !== [])) {
+            $task['metadata'] = $record->metadata;
         }
 
         return $task;
@@ -140,7 +186,7 @@ final readonly class A2aObjectFactory
      *
      * @return array<string, mixed>
      */
-    public function wireMessage(A2aMessage $message, string $taskId): array
+    public function wireMessage(Message $message, string $taskId): array
     {
         $wire = [
             'messageId' => $message->messageId,
@@ -188,7 +234,7 @@ final readonly class A2aObjectFactory
             'id'        => $taskId,
             'contextId' => $contextId,
             'status'    => [
-                'state'     => A2aTaskState::Submitted->value,
+                'state'     => TaskState::Submitted->value,
                 'timestamp' => (new DateTimeImmutable())->format('Y-m-d\TH:i:s.v\Z'),
             ],
         ];
@@ -209,7 +255,7 @@ final readonly class A2aObjectFactory
     public function statusUpdate(
         string $taskId,
         string $contextId,
-        A2aTaskState $state,
+        TaskState $state,
         ?DateTimeImmutable $timestamp = null,
     ): array {
         return [
@@ -267,7 +313,7 @@ final readonly class A2aObjectFactory
 
     private function messageId(): string
     {
-        return A2aMessage::newId();
+        return Message::newId();
     }
 
     /**

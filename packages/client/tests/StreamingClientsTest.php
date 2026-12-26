@@ -13,12 +13,12 @@ use A2aForge\Client\Protocol\StreamingJsonRpcA2aClient;
 use A2aForge\Client\Protocol\Tests\Support\CollectingSink;
 use A2aForge\Client\Protocol\Tests\Support\FakeStreamingTransport;
 use A2aForge\Client\Protocol\Tests\Support\FakeTransportException;
-use A2aForge\Core\A2aMessage;
-use A2aForge\Core\A2aTaskState;
 use A2aForge\Core\ExecutionEvent;
 use A2aForge\Core\ExecutionEventSink;
 use A2aForge\Core\ExecutionEventType;
 use A2aForge\Core\ExecutionRequest;
+use A2aForge\Core\Message;
+use A2aForge\Core\TaskState;
 use Laminas\Diactoros\RequestFactory;
 use Laminas\Diactoros\ResponseFactory;
 use Laminas\Diactoros\StreamFactory;
@@ -71,7 +71,7 @@ final class StreamingClientsTest extends TestCase
 
     private static function request(string $text = 'do the thing'): ExecutionRequest
     {
-        return new ExecutionRequest(A2aMessage::text($text, 'ctx-1', 'msg-1'));
+        return new ExecutionRequest(Message::text($text, 'ctx-1', 'msg-1'));
     }
 
     /**
@@ -161,7 +161,7 @@ final class StreamingClientsTest extends TestCase
 
         $result = self::jsonRpcClient($transport)->streamMessage(self::request(), $sink);
 
-        self::assertSame(A2aTaskState::Completed, $result->state);
+        self::assertSame(TaskState::Completed, $result->state);
         self::assertSame('task-1', $result->taskId);
         self::assertSame('ctx-1', $result->contextId);
         self::assertSame('Hello', $result->text());
@@ -169,10 +169,10 @@ final class StreamingClientsTest extends TestCase
 
         self::assertCount(3, $sink->events);
         self::assertSame(ExecutionEventType::StateChanged, $sink->events[0]->type);
-        self::assertSame(A2aTaskState::Working, $sink->events[0]->state);
+        self::assertSame(TaskState::Working, $sink->events[0]->state);
         self::assertSame(ExecutionEventType::ArtifactUpdate, $sink->events[1]->type);
         self::assertSame(ExecutionEventType::StateChanged, $sink->events[2]->type);
-        self::assertSame(A2aTaskState::Completed, $sink->events[2]->state);
+        self::assertSame(TaskState::Completed, $sink->events[2]->state);
 
         $request = $transport->requests[0];
         self::assertSame('POST', $request->getMethod());
@@ -204,7 +204,7 @@ final class StreamingClientsTest extends TestCase
 
         self::assertSame('Hello', $result->text());
         self::assertCount(1, $result->artifacts);
-        self::assertCount(2, $result->artifacts[0]['parts']);
+        self::assertCount(2, $result->artifacts[0]->parts);
     }
 
     #[Test]
@@ -239,7 +239,7 @@ final class StreamingClientsTest extends TestCase
 
         $result = self::jsonRpcClient($transport)->streamMessage(self::request(), $sink);
 
-        self::assertSame(A2aTaskState::Working, $result->state);
+        self::assertSame(TaskState::Working, $result->state);
         self::assertTrue($result->metadata[JsonRpcA2aClient::META_STILL_RUNNING]);
         self::assertCount(1, $sink->events);
         self::assertTrue($transport->issued[0]->isClosed());
@@ -254,7 +254,7 @@ final class StreamingClientsTest extends TestCase
 
         $result = self::jsonRpcClient($transport)->streamMessage(self::request(), new CollectingSink());
 
-        self::assertSame(A2aTaskState::Submitted, $result->state);
+        self::assertSame(TaskState::Submitted, $result->state);
         self::assertTrue($result->metadata[JsonRpcA2aClient::META_STILL_RUNNING]);
     }
 
@@ -270,7 +270,7 @@ final class StreamingClientsTest extends TestCase
 
         $result = self::jsonRpcClient($transport)->streamMessage(self::request(), new CollectingSink());
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertTrue($result->metadata[JsonRpcA2aClient::META_STATE_UNMAPPED]);
         self::assertSame('TASK_STATE_FROM_THE_FUTURE', $result->metadata[JsonRpcA2aClient::META_REMOTE_STATE_RAW]);
     }
@@ -298,7 +298,7 @@ final class StreamingClientsTest extends TestCase
 
         $result = self::jsonRpcClient($transport)->streamMessage(self::request(), new CollectingSink());
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame('task-1', $result->taskId);
         self::assertSame(-32004, $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE]);
         self::assertSame('UNSUPPORTED_OPERATION', $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_REASON]);
@@ -313,7 +313,7 @@ final class StreamingClientsTest extends TestCase
 
         $result = self::jsonRpcClient($transport)->streamMessage(self::request(), new CollectingSink());
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(
             JsonRpcA2aClient::TRANSPORT_INVALID_RESPONSE,
             $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR],
@@ -329,7 +329,7 @@ final class StreamingClientsTest extends TestCase
 
         $result = self::jsonRpcClient($transport)->streamMessage(self::request(), new CollectingSink());
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(
             JsonRpcA2aClient::TRANSPORT_INVALID_RESPONSE,
             $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR],
@@ -343,7 +343,7 @@ final class StreamingClientsTest extends TestCase
 
         $result = self::jsonRpcClient($transport)->streamMessage(self::request(), new CollectingSink());
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(
             JsonRpcA2aClient::TRANSPORT_TIMEOUT,
             $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR],
@@ -363,9 +363,9 @@ final class StreamingClientsTest extends TestCase
 
         $result = self::jsonRpcClient($transport)->subscribeToTask('task-1', 'ctx-1', $sink);
 
-        self::assertSame(A2aTaskState::Completed, $result->state);
+        self::assertSame(TaskState::Completed, $result->state);
         self::assertCount(1, $sink->events);
-        self::assertSame(A2aTaskState::Completed, $sink->events[0]->state);
+        self::assertSame(TaskState::Completed, $sink->events[0]->state);
 
         /** @var array<string, mixed> $envelope */
         $envelope = json_decode((string) $transport->requests[0]->getBody(), true, 512, JSON_THROW_ON_ERROR);
@@ -400,7 +400,7 @@ final class StreamingClientsTest extends TestCase
 
         $result = self::jsonRpcClient($transport)->subscribeToTask('task-1', 'ctx-1', new CollectingSink());
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(-32004, $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE]);
         self::assertSame('UNSUPPORTED_OPERATION', $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_REASON]);
     }
@@ -429,7 +429,7 @@ final class StreamingClientsTest extends TestCase
 
         $result = self::jsonRpcClient($transport)->subscribeToTask('task-9', 'ctx-1', new CollectingSink());
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame('task-9', $result->taskId);
         self::assertSame(-32001, $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE]);
         self::assertSame('TASK_NOT_FOUND', $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_REASON]);
@@ -450,7 +450,7 @@ final class StreamingClientsTest extends TestCase
 
         $result = self::restClient($transport)->streamMessage(self::request(), $sink);
 
-        self::assertSame(A2aTaskState::Completed, $result->state);
+        self::assertSame(TaskState::Completed, $result->state);
         self::assertSame('rest answer', $result->text());
         self::assertCount(2, $sink->events);
 
@@ -477,7 +477,7 @@ final class StreamingClientsTest extends TestCase
 
         $result = self::restClient($transport)->subscribeToTask('task-1', 'ctx-1', new CollectingSink());
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
 
         $request = $transport->requests[0];
         self::assertSame('GET', $request->getMethod());
@@ -500,7 +500,7 @@ final class StreamingClientsTest extends TestCase
 
         $result = self::restClient($transport)->subscribeToTask('task-9', 'ctx-1', new CollectingSink());
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame('TASK_NOT_FOUND', $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_REASON]);
         self::assertSame(404, $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE]);
         self::assertSame(404, $result->metadata[JsonRpcA2aClient::META_HTTP_STATUS]);
@@ -522,7 +522,7 @@ final class StreamingClientsTest extends TestCase
 
         $result = self::restClient($transport)->subscribeToTask('task-1', 'ctx-1', new CollectingSink());
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame('UNSUPPORTED_OPERATION', $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_REASON]);
     }
 
@@ -578,7 +578,7 @@ final class StreamingClientsTest extends TestCase
             JsonRpcA2aClient::TRANSPORT_SINK_FAILURE,
             $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR] ?? null,
         );
-        self::assertNotSame(A2aTaskState::Failed, $result->state, 'remote task must not be misrepresented as failed');
+        self::assertNotSame(TaskState::Failed, $result->state, 'remote task must not be misrepresented as failed');
         self::assertSame('task-1', $result->taskId);
         self::assertSame(1, $sink->delivered);
     }
@@ -606,7 +606,7 @@ final class StreamingClientsTest extends TestCase
             JsonRpcA2aClient::TRANSPORT_SINK_FAILURE,
             $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR] ?? null,
         );
-        self::assertSame(A2aTaskState::Completed, $result->state, 'last observed remote state preserved');
+        self::assertSame(TaskState::Completed, $result->state, 'last observed remote state preserved');
         self::assertSame(3, $sink->delivered);
         self::assertStringContainsString('sink failure', $result->metadata['a2a.sink_exception_message'] ?? '');
         self::assertStringContainsString('RuntimeException', $result->metadata['a2a.sink_exception_class'] ?? '');
@@ -653,8 +653,8 @@ final class StreamingClientsTest extends TestCase
             JsonRpcA2aClient::TRANSPORT_SINK_FAILURE,
             $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR] ?? null,
         );
-        self::assertNotSame(A2aTaskState::Failed, $result->state, 'remote task must not be misrepresented as failed');
-        self::assertSame(A2aTaskState::Working, $result->state);
+        self::assertNotSame(TaskState::Failed, $result->state, 'remote task must not be misrepresented as failed');
+        self::assertSame(TaskState::Working, $result->state);
     }
 
     #[Test]
@@ -678,7 +678,7 @@ final class StreamingClientsTest extends TestCase
             JsonRpcA2aClient::TRANSPORT_SINK_FAILURE,
             $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR] ?? null,
         );
-        self::assertSame(A2aTaskState::Completed, $result->state, 'last observed remote state preserved');
+        self::assertSame(TaskState::Completed, $result->state, 'last observed remote state preserved');
         self::assertStringContainsString('sink failure', $result->metadata['a2a.sink_exception_message'] ?? '');
         self::assertStringContainsString('RuntimeException', $result->metadata['a2a.sink_exception_class'] ?? '');
     }
@@ -691,7 +691,7 @@ final class StreamingClientsTest extends TestCase
 
         $result = self::jsonRpcClient($transport)->streamMessage(self::request(), new CollectingSink());
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(
             JsonRpcA2aClient::TRANSPORT_TIMEOUT,
             $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR],
@@ -712,7 +712,7 @@ final class StreamingClientsTest extends TestCase
 
         $result = self::jsonRpcClient($transport)->streamMessage(self::request(), new CollectingSink());
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(
             JsonRpcA2aClient::TRANSPORT_TIMEOUT,
             $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR],
@@ -733,7 +733,7 @@ final class StreamingClientsTest extends TestCase
 
         $result = self::jsonRpcClient($transport)->streamMessage(self::request(), new CollectingSink());
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(
             JsonRpcA2aClient::TRANSPORT_TIMEOUT,
             $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR],
@@ -751,7 +751,7 @@ final class StreamingClientsTest extends TestCase
 
         $result = self::jsonRpcClient($transport)->streamMessage(self::request(), new CollectingSink());
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(
             JsonRpcA2aClient::TRANSPORT_CONNECTION,
             $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR],

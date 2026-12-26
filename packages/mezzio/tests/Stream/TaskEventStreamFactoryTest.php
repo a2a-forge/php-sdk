@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace A2aForge\Mezzio\Tests\Stream;
 
-use A2aForge\Core\A2aMessage;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\Message;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\ExecutionEvent;
 use A2aForge\Core\ExecutionEventType;
 use A2aForge\Core\InMemoryTaskStore;
@@ -43,7 +43,7 @@ final class TaskEventStreamFactoryTest extends TestCase
             $this->taskId,
             'ctx-1',
             ExecutionEventType::StateChanged,
-            state: A2aTaskState::Working,
+            state: TaskState::Working,
         ));
     }
 
@@ -53,7 +53,7 @@ final class TaskEventStreamFactoryTest extends TestCase
             $this->taskId,
             'ctx-1',
             ExecutionEventType::Message,
-            message: A2aMessage::text($text, 'ctx-1'),
+            message: Message::text($text, 'ctx-1'),
         ));
     }
 
@@ -63,12 +63,12 @@ final class TaskEventStreamFactoryTest extends TestCase
             $this->taskId,
             'ctx-1',
             ExecutionEventType::StateChanged,
-            state: A2aTaskState::Completed,
+            state: TaskState::Completed,
         ));
-        if ($this->store->get($this->taskId)->state === A2aTaskState::Submitted) {
-            $this->store->transition($this->taskId, A2aTaskState::Working);
+        if ($this->store->get($this->taskId)->state === TaskState::Submitted) {
+            $this->store->transition($this->taskId, TaskState::Working);
         }
-        $this->store->transition($this->taskId, A2aTaskState::Completed, 'done');
+        $this->store->transition($this->taskId, TaskState::Completed, 'done');
     }
 
     /**

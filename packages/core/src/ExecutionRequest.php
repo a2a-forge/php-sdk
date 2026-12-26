@@ -18,7 +18,7 @@ final readonly class ExecutionRequest
      * @param array<string, mixed> $metadata            Opaque caller metadata passthrough.
      */
     public function __construct(
-        public A2aMessage $message,
+        public Message $message,
         public ?string $taskId = null,
         public array $acceptedOutputModes = [],
         public bool $blocking = true,

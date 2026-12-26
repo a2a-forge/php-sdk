@@ -9,7 +9,7 @@ Everything in this package lives under the `A2aForge\Core\` namespace.
 
 ## What CORE provides
 
-- **Protocol types** — `A2aMessage`, `A2aError`, `A2aTaskState`, `A2aProtocol`
+- **Protocol types** — `Message`, `A2aError`, `TaskState`, `A2aProtocol`
 - **Task lifecycle** — `TaskStoreInterface`, `TaskRecord`, `TaskSnapshot`,
   `TaskEventPage`, `TaskEventCursorReaderInterface`, `TaskWorker`,
   `TaskExecutionService`, `TaskLifecycleListener`, `ResumableAgentExecutorInterface`

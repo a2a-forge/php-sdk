@@ -9,8 +9,8 @@ use A2aForge\Client\Http\GuzzleBoundedHttpClient;
 use A2aForge\Client\Protocol\AgentCardDiscovery;
 use A2aForge\Client\Protocol\ClientConfig;
 use A2aForge\Client\Protocol\JsonRpcA2aClient;
-use A2aForge\Core\A2aMessage;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\Message;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\ExecutionRequest;
 use GuzzleHttp\Client as GuzzleClient;
 use Laminas\Diactoros\RequestFactory;
@@ -93,10 +93,10 @@ final class PythonSdkAsServerTest extends TestCase
         $client = $this->client();
 
         $result = $client->sendMessage(
-            new ExecutionRequest(A2aMessage::text('hello from forge', 'ctx-block')),
+            new ExecutionRequest(Message::text('hello from forge', 'ctx-block')),
         );
 
-        self::assertSame(A2aTaskState::Completed, $result->state, $result->text());
+        self::assertSame(TaskState::Completed, $result->state, $result->text());
         self::assertStringContainsString(
             'Python SDK server echo:',
             $result->artifacts[0]['parts'][0]['text'] ?? '',
@@ -109,16 +109,16 @@ final class PythonSdkAsServerTest extends TestCase
     {
         $client = $this->client();
 
-        $request = new ExecutionRequest(A2aMessage::text('delay 2 research', 'ctx-async', 'msg-async-1'));
+        $request = new ExecutionRequest(Message::text('delay 2 research', 'ctx-async', 'msg-async-1'));
 
         $submitted = $client->submitTask($request);
 
-        self::assertSame(A2aTaskState::Submitted, $submitted->state);
+        self::assertSame(TaskState::Submitted, $submitted->state);
         self::assertNotSame('', $submitted->taskId);
 
         $final = $client->waitForTask($submitted->taskId, 'ctx-async', 20.0, 100);
 
-        self::assertSame(A2aTaskState::Completed, $final->state);
+        self::assertSame(TaskState::Completed, $final->state);
         self::assertStringContainsString('delay 2 research', $final->text());
     }
 
@@ -128,10 +128,10 @@ final class PythonSdkAsServerTest extends TestCase
         $client = $this->client();
 
         $submitted = $client->submitTask(
-            new ExecutionRequest(A2aMessage::text('hold research', 'ctx-hold')),
+            new ExecutionRequest(Message::text('hold research', 'ctx-hold')),
         );
 
-        self::assertSame(A2aTaskState::Submitted, $submitted->state);
+        self::assertSame(TaskState::Submitted, $submitted->state);
 
         // Wait for WORKING state before canceling
         $deadline = microtime(true) + 10.0;
@@ -139,13 +139,13 @@ final class PythonSdkAsServerTest extends TestCase
         do {
             $polled = $client->getTask($submitted->taskId, 'ctx-hold');
             usleep(100_000);
-        } while ($polled->state !== A2aTaskState::Working && microtime(true) < $deadline);
+        } while ($polled->state !== TaskState::Working && microtime(true) < $deadline);
 
-        self::assertSame(A2aTaskState::Working, $polled->state);
+        self::assertSame(TaskState::Working, $polled->state);
 
         $canceled = $client->cancelTask($submitted->taskId, 'ctx-hold');
 
-        self::assertSame(A2aTaskState::Canceled, $canceled->state);
+        self::assertSame(TaskState::Canceled, $canceled->state);
     }
 
     #[Test]
@@ -154,14 +154,14 @@ final class PythonSdkAsServerTest extends TestCase
         $client = $this->client();
 
         $completed = $client->sendMessage(
-            new ExecutionRequest(A2aMessage::text('research quick', 'ctx-done')),
+            new ExecutionRequest(Message::text('research quick', 'ctx-done')),
         );
 
-        self::assertSame(A2aTaskState::Completed, $completed->state);
+        self::assertSame(TaskState::Completed, $completed->state);
 
         $cancel = $client->cancelTask($completed->taskId, 'ctx-done');
 
-        self::assertSame(A2aTaskState::Failed, $cancel->state);
+        self::assertSame(TaskState::Failed, $cancel->state);
         self::assertSame(
             -32002,
             $cancel->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE] ?? null,
@@ -178,10 +178,10 @@ final class PythonSdkAsServerTest extends TestCase
         $client = $this->client();
 
         $result = $client->sendMessage(
-            new ExecutionRequest(A2aMessage::text('crash now', 'ctx-crash')),
+            new ExecutionRequest(Message::text('crash now', 'ctx-crash')),
         );
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertFalse(isset($result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR]));
     }
 
@@ -192,7 +192,7 @@ final class PythonSdkAsServerTest extends TestCase
 
         $result = $client->getTask('nonexistent-task-12345', 'ctx-fake');
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(
             -32001,
             $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE] ?? null,
@@ -211,7 +211,7 @@ final class PythonSdkAsServerTest extends TestCase
         );
 
         $early = $client->sendMessage(
-            new ExecutionRequest(A2aMessage::text('delay 5 research', 'ctx-budget')),
+            new ExecutionRequest(Message::text('delay 5 research', 'ctx-budget')),
             0.5,
         );
 
@@ -221,7 +221,7 @@ final class PythonSdkAsServerTest extends TestCase
 
         $final = $client->waitForTask($early->taskId, 'ctx-budget', 20.0, 100);
 
-        self::assertSame(A2aTaskState::Completed, $final->state);
+        self::assertSame(TaskState::Completed, $final->state);
         self::assertStringContainsString('delay 5 research', $final->text());
     }
 }

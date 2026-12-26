@@ -16,7 +16,7 @@ and communicate with each other through a standardized HTTP-based interface.
 
 ## Task lifecycle states
 
-Nine states are defined (`A2aTaskState`):
+Nine states are defined (`TaskState`):
 
 | State | Meaning |
 |---|---|

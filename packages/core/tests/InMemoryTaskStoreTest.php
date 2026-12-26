@@ -6,8 +6,10 @@ namespace A2aForge\Core\Tests;
 
 use DateTimeImmutable;
 use A2aForge\Core\A2aError;
-use A2aForge\Core\A2aMessage;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\Message;
+use A2aForge\Core\Role;
+use A2aForge\Core\TextPart;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\ExecutionEvent;
 use A2aForge\Core\ExecutionEventType;
 use A2aForge\Core\ExecutionResult;
@@ -37,7 +39,7 @@ final class InMemoryTaskStoreTest extends TestCase
         return new TaskRecord(
             $taskId,
             'ctx',
-            A2aTaskState::Submitted,
+            TaskState::Submitted,
             'chat-agent',
             'hi',
             createdAt: $createdAt,
@@ -69,7 +71,7 @@ final class InMemoryTaskStoreTest extends TestCase
 
         self::assertTrue($this->store->has('t1'));
         self::assertSame('t1', $this->store->get('t1')->taskId);
-        self::assertSame(A2aTaskState::Submitted, $this->store->get('t1')->state);
+        self::assertSame(TaskState::Submitted, $this->store->get('t1')->state);
     }
 
     #[Test]
@@ -131,11 +133,11 @@ final class InMemoryTaskStoreTest extends TestCase
     {
         $this->seed($this->submitted('t1'));
 
-        $working = $this->store->transition('t1', A2aTaskState::Working);
-        self::assertSame(A2aTaskState::Working, $working->state);
+        $working = $this->store->transition('t1', TaskState::Working);
+        self::assertSame(TaskState::Working, $working->state);
 
-        $done = $this->store->transition('t1', A2aTaskState::Completed, 'answer');
-        self::assertSame(A2aTaskState::Completed, $done->state);
+        $done = $this->store->transition('t1', TaskState::Completed, 'answer');
+        self::assertSame(TaskState::Completed, $done->state);
         self::assertSame('answer', $done->text);
     }
 
@@ -143,11 +145,11 @@ final class InMemoryTaskStoreTest extends TestCase
     public function anIllegalTransitionIsRejected(): void
     {
         $this->seed($this->submitted('t1'));
-        $this->store->transition('t1', A2aTaskState::Working);
-        $this->store->transition('t1', A2aTaskState::Completed);
+        $this->store->transition('t1', TaskState::Working);
+        $this->store->transition('t1', TaskState::Completed);
 
         $this->expectExceptionMessage('TASK_STATE_COMPLETED');
-        $this->store->transition('t1', A2aTaskState::Working);
+        $this->store->transition('t1', TaskState::Working);
     }
 
     #[Test]
@@ -200,7 +202,7 @@ final class InMemoryTaskStoreTest extends TestCase
 
         $record = $this->store->requestCancel('t1');
 
-        self::assertSame(A2aTaskState::Canceled, $record->state);
+        self::assertSame(TaskState::Canceled, $record->state);
         self::assertTrue($this->store->isCancelRequested('t1'));
     }
 
@@ -213,7 +215,7 @@ final class InMemoryTaskStoreTest extends TestCase
         $record = $this->store->requestCancel('t1');
 
         // The worker may be mid-execution; the terminal transition is its job.
-        self::assertSame(A2aTaskState::Working, $record->state);
+        self::assertSame(TaskState::Working, $record->state);
         self::assertTrue($this->store->isCancelRequested('t1'));
     }
 
@@ -247,7 +249,7 @@ final class InMemoryTaskStoreTest extends TestCase
 
         self::assertSame(1, $claimed?->attempts);
         self::assertSame('w1', $claimed?->workerId);
-        self::assertSame(A2aTaskState::Working, $claimed?->state);
+        self::assertSame(TaskState::Working, $claimed?->state);
         self::assertNotNull($claimed?->leaseExpiresAt);
     }
 
@@ -287,7 +289,7 @@ final class InMemoryTaskStoreTest extends TestCase
     {
         $this->seed($this->submitted('t1'));
         $this->store->claimNext('w1', 60);
-        $this->store->transition('t1', A2aTaskState::Completed, 'done');
+        $this->store->transition('t1', TaskState::Completed, 'done');
 
         self::assertNull($this->store->claimNext('w2', 60));
     }
@@ -297,7 +299,7 @@ final class InMemoryTaskStoreTest extends TestCase
     {
         $this->seed($this->submitted('t1'));
         $this->store->claimNext('w1', 60);
-        $this->store->transition('t1', A2aTaskState::Completed, 'done');
+        $this->store->transition('t1', TaskState::Completed, 'done');
 
         $record = $this->store->get('t1');
 
@@ -311,14 +313,14 @@ final class InMemoryTaskStoreTest extends TestCase
         $result = new ExecutionResult(
             't1',
             'ctx',
-            A2aTaskState::Completed,
-            messages: [new A2aMessage('m1', 'ctx', [['text' => 'text']], 'agent')],
+            TaskState::Completed,
+            messages: [new Message('m1', Role::Agent, [new TextPart('text')], 'ctx')],
         );
 
         $record = $this->store->saveResult($result, 'chat-agent');
 
         self::assertSame('t1', $record->taskId);
-        self::assertSame(A2aTaskState::Completed, $record->state);
+        self::assertSame(TaskState::Completed, $record->state);
         self::assertSame('text', $record->text);
     }
 
@@ -330,11 +332,11 @@ final class InMemoryTaskStoreTest extends TestCase
         $record = $this->store->saveResult(new ExecutionResult(
             't1',
             'ctx',
-            A2aTaskState::Completed,
-            messages: [new A2aMessage('m1', 'ctx', [['text' => 'text']], 'agent')],
+            TaskState::Completed,
+            messages: [new Message('m1', Role::Agent, [new TextPart('text')], 'ctx')],
         ), 'chat-agent');
 
-        self::assertSame(A2aTaskState::Completed, $record->state);
+        self::assertSame(TaskState::Completed, $record->state);
         self::assertSame('text', $record->text);
     }
 
@@ -342,8 +344,8 @@ final class InMemoryTaskStoreTest extends TestCase
     public function purgingRemovesExpiredTerminalTasksAndKeepsTheRest(): void
     {
         $this->seed($this->finished('old', $this->daysAgo(40)));
-        $this->seed($this->finished('old-failed', $this->daysAgo(40), A2aTaskState::Failed));
-        $this->seed($this->finished('old-canceled', $this->daysAgo(40), A2aTaskState::Canceled));
+        $this->seed($this->finished('old-failed', $this->daysAgo(40), TaskState::Failed));
+        $this->seed($this->finished('old-canceled', $this->daysAgo(40), TaskState::Canceled));
         $this->seed($this->finished('recent', $this->daysAgo(2)));
         $this->seed($this->active('running', $this->daysAgo(200)));
 
@@ -360,7 +362,7 @@ final class InMemoryTaskStoreTest extends TestCase
     public function purgingDropsTheHistoryOfTheTasksItRemoves(): void
     {
         $this->seed($this->finished('gone', $this->daysAgo(40)));
-        $this->store->appendEvent('gone', new ExecutionEvent('gone', 'ctx', ExecutionEventType::Completed, state: A2aTaskState::Completed));
+        $this->store->appendEvent('gone', new ExecutionEvent('gone', 'ctx', ExecutionEventType::Completed, state: TaskState::Completed));
 
         self::assertSame(1, $this->store->purgeExpiredTerminalTasks(30));
 
@@ -383,11 +385,11 @@ final class InMemoryTaskStoreTest extends TestCase
 
         self::assertNull($this->store->get('stamped')->completedAt);
 
-        $this->store->transition('stamped', A2aTaskState::Working);
+        $this->store->transition('stamped', TaskState::Working);
 
         self::assertNull($this->store->get('stamped')->completedAt);
 
-        $done = $this->store->transition('stamped', A2aTaskState::Completed, 'ok');
+        $done = $this->store->transition('stamped', TaskState::Completed, 'ok');
 
         self::assertNotNull($done->completedAt);
     }
@@ -400,7 +402,7 @@ final class InMemoryTaskStoreTest extends TestCase
     private function finished(
         string $taskId,
         string $completedAt,
-        A2aTaskState $state = A2aTaskState::Completed,
+        TaskState $state = TaskState::Completed,
     ): TaskRecord {
         return new TaskRecord($taskId, 'ctx', $state, 'chat-agent', 'hi', completedAt: $completedAt);
     }
@@ -410,7 +412,7 @@ final class InMemoryTaskStoreTest extends TestCase
         return new TaskRecord(
             $taskId,
             'ctx',
-            A2aTaskState::Working,
+            TaskState::Working,
             'chat-agent',
             'hi',
             createdAt: $createdAt,

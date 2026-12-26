@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace A2aForge\Client\Tests;
 
-use A2aForge\Core\A2aMessage;
-use A2aForge\Core\A2aTaskState;
 use A2aForge\Core\ExecutionEvent;
 use A2aForge\Core\ExecutionEventType;
 use A2aForge\Core\ExecutionResult;
+use A2aForge\Core\Message;
+use A2aForge\Core\TaskState;
 use A2aForge\Client\Protocol\StreamFrameDecoder;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\Test;
@@ -44,11 +44,11 @@ final class StreamFrameDecoderTest extends TestCase
     public function taskFrameUpdatesSnapshotOnlyNoSinkEvent(): void
     {
         $decoder = new StreamFrameDecoder();
-        $event   = $decoder->apply($this->taskFrame(A2aTaskState::Submitted->value));
+        $event   = $decoder->apply($this->taskFrame(TaskState::Submitted->value));
 
         self::assertNull($event);
         self::assertFalse($decoder->isTerminal());
-        self::assertSame(A2aTaskState::Submitted, $decoder->lastResult()->state);
+        self::assertSame(TaskState::Submitted, $decoder->lastResult()->state);
         self::assertFalse($decoder->lastResult()->isTerminal());
     }
 
@@ -56,12 +56,12 @@ final class StreamFrameDecoderTest extends TestCase
     public function terminalTaskFrameMarksDecoderTerminal(): void
     {
         $decoder = new StreamFrameDecoder();
-        $decoder->apply($this->taskFrame(A2aTaskState::Submitted->value));
-        $event   = $decoder->apply($this->statusFrame(A2aTaskState::Completed->value));
+        $decoder->apply($this->taskFrame(TaskState::Submitted->value));
+        $event   = $decoder->apply($this->statusFrame(TaskState::Completed->value));
 
         self::assertInstanceOf(ExecutionEvent::class, $event);
         self::assertSame(ExecutionEventType::StateChanged, $event->type);
-        self::assertSame(A2aTaskState::Completed, $event->state);
+        self::assertSame(TaskState::Completed, $event->state);
         self::assertTrue($decoder->isTerminal());
         self::assertTrue($decoder->lastResult()->isTerminal());
     }
@@ -72,28 +72,28 @@ final class StreamFrameDecoderTest extends TestCase
         // `final=true` on a non-terminal state is contradictory: it must
         // not be misclassified as completion.
         $decoder = new StreamFrameDecoder();
-        $event   = $decoder->apply($this->statusFrame(A2aTaskState::Working->value, final: true));
+        $event   = $decoder->apply($this->statusFrame(TaskState::Working->value, final: true));
 
         self::assertInstanceOf(ExecutionEvent::class, $event);
-        self::assertSame(A2aTaskState::Working, $event->state);
+        self::assertSame(TaskState::Working, $event->state);
         self::assertFalse($decoder->isTerminal());
-        self::assertSame(A2aTaskState::Working, $decoder->lastResult()->state);
+        self::assertSame(TaskState::Working, $decoder->lastResult()->state);
     }
 
     #[Test]
     public function nonTerminalStateDoesNotMarkTerminal(): void
     {
         $decoder = new StreamFrameDecoder();
-        $decoder->apply($this->statusFrame(A2aTaskState::Working->value));
+        $decoder->apply($this->statusFrame(TaskState::Working->value));
 
         self::assertFalse($decoder->isTerminal());
-        self::assertSame(A2aTaskState::Working, $decoder->lastResult()->state);
+        self::assertSame(TaskState::Working, $decoder->lastResult()->state);
     }
 
     #[Test]
     public function failedAndCanceledAreDistinctTerminalStates(): void
     {
-        foreach ([A2aTaskState::Failed->value, A2aTaskState::Canceled->value] as $state) {
+        foreach ([TaskState::Failed->value, TaskState::Canceled->value] as $state) {
             $decoder = new StreamFrameDecoder();
             $event   = $decoder->apply($this->statusFrame($state));
 
@@ -108,8 +108,8 @@ final class StreamFrameDecoderTest extends TestCase
     {
         $decoder = new StreamFrameDecoder();
         $frame   = [
-            'task'         => ['id' => 't-1', 'contextId' => 'c-1', 'status' => ['state' => A2aTaskState::Submitted->value]],
-            'statusUpdate' => ['taskId' => 't-1', 'contextId' => 'c-1', 'status' => ['state' => A2aTaskState::Working->value]],
+            'task'         => ['id' => 't-1', 'contextId' => 'c-1', 'status' => ['state' => TaskState::Submitted->value]],
+            'statusUpdate' => ['taskId' => 't-1', 'contextId' => 'c-1', 'status' => ['state' => TaskState::Working->value]],
         ];
 
         $this->expectException(InvalidArgumentException::class);
@@ -151,10 +151,10 @@ final class StreamFrameDecoderTest extends TestCase
     public function streamEndingWithoutTerminalStateIsStillRunning(): void
     {
         $decoder = new StreamFrameDecoder();
-        $decoder->apply($this->statusFrame(A2aTaskState::Working->value));
+        $decoder->apply($this->statusFrame(TaskState::Working->value));
 
         self::assertFalse($decoder->isTerminal());
-        self::assertSame(A2aTaskState::Working, $decoder->lastResult()->state);
+        self::assertSame(TaskState::Working, $decoder->lastResult()->state);
     }
 
     #[Test]
@@ -181,7 +181,7 @@ final class StreamFrameDecoderTest extends TestCase
         self::assertInstanceOf(ExecutionEvent::class, $event);
         $result = $decoder->lastResult();
         self::assertSame(['chunk1chunk2'], array_map(
-            static fn (A2aMessage $m): string => $m->plainText(),
+            static fn (Message $m): string => $m->plainText(),
             $result->messages,
         ));
     }
@@ -213,7 +213,7 @@ final class StreamFrameDecoderTest extends TestCase
         self::assertInstanceOf(ExecutionEvent::class, $event);
         self::assertSame(ExecutionEventType::Message, $event->type);
         self::assertSame('hi', $event->message->plainText());
-        self::assertSame('ROLE_AGENT', $event->message->role);
+        self::assertSame('ROLE_AGENT', $event->message->role->value);
         self::assertSame('t-1', $decoder->taskId);
     }
 
@@ -223,7 +223,7 @@ final class StreamFrameDecoderTest extends TestCase
         $decoder = new StreamFrameDecoder();
         $event   = $decoder->apply($this->statusFrame('bogus-state'));
 
-        self::assertSame(A2aTaskState::Failed, $event->state);
+        self::assertSame(TaskState::Failed, $event->state);
         self::assertSame(true, ($event->metadata['a2a.state_unmapped'] ?? false));
         self::assertStringContainsString('bogus', $event->metadata['a2a.remote_state_raw'] ?? '');
     }
@@ -236,7 +236,7 @@ final class StreamFrameDecoderTest extends TestCase
             'statusUpdate' => ['taskId' => 't-1', 'contextId' => 'c-1', 'status' => []],
         ]);
 
-        self::assertSame(A2aTaskState::Failed, $event->state);
+        self::assertSame(TaskState::Failed, $event->state);
         self::assertSame('<missing>', $event->metadata['a2a.remote_state_raw']);
     }
 }

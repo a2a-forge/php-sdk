@@ -8,9 +8,10 @@ use A2aForge\Client\Http\BoundedHttpClientInterface;
 use A2aForge\Client\Http\ResponseSizeExceededException;
 use A2aForge\Core\A2aClientInterface;
 use A2aForge\Core\A2aError;
-use A2aForge\Core\A2aMessage;
 use A2aForge\Core\A2aProtocol;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\Message;
+use A2aForge\Core\MessageJsonCodec;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\ExecutionRequest;
 use A2aForge\Core\ExecutionResult;
 use InvalidArgumentException;
@@ -121,7 +122,7 @@ final class JsonRpcA2aClient implements A2aClientInterface
                     new ExecutionResult(
                         $request->taskId,
                         $request->message->contextId,
-                        A2aTaskState::Working,
+                        TaskState::Working,
                     ),
                     self::TRANSPORT_TIMEOUT,
                 );
@@ -204,7 +205,7 @@ final class JsonRpcA2aClient implements A2aClientInterface
             throw new InvalidArgumentException('Poll interval must be a positive number of milliseconds.');
         }
 
-        $initial = new ExecutionResult($taskId, $contextId, A2aTaskState::Submitted);
+        $initial = new ExecutionResult($taskId, $contextId, TaskState::Submitted);
 
         return $this->pollUntilTerminalOrDeadline(
             $taskId,
@@ -479,13 +480,13 @@ final class JsonRpcA2aClient implements A2aClientInterface
         $messages = [];
 
         if (is_array($status['message'] ?? null)) {
-            $messages[] = A2aMessage::fromArray($status['message']);
+            $messages[] = MessageJsonCodec::decode($status['message']);
         }
 
         if (is_array($task['history'] ?? null)) {
             foreach ($task['history'] as $entry) {
                 if (is_array($entry)) {
-                    $messages[] = A2aMessage::fromArray($entry);
+                    $messages[] = MessageJsonCodec::decode($entry);
                 }
             }
         }
@@ -524,7 +525,7 @@ final class JsonRpcA2aClient implements A2aClientInterface
      * immediately completed ExecutionResult.
      *
      * The wire-level `taskId` is read from the original message payload and
-     * passed explicitly into ExecutionResult, since A2aMessage does not
+     * passed explicitly into ExecutionResult, since Message does not
      * retain taskId.
      *
      * @param array<string, mixed> $message
@@ -539,7 +540,7 @@ final class JsonRpcA2aClient implements A2aClientInterface
             ? $message['contextId']
             : $fallbackContextId;
 
-        $a2aMessage = A2aMessage::fromArray($message);
+        $a2aMessage = MessageJsonCodec::decode($message);
 
         $metadata = [];
         if ($httpStatus < 200 || $httpStatus >= 300) {
@@ -549,7 +550,7 @@ final class JsonRpcA2aClient implements A2aClientInterface
         return new ExecutionResult(
             $taskId,
             $contextId,
-            A2aTaskState::Completed,
+            TaskState::Completed,
             [$a2aMessage],
             [],
             null,
@@ -564,7 +565,7 @@ final class JsonRpcA2aClient implements A2aClientInterface
      *
      * @param array<array-key, mixed> $status
      *
-     * @return array{0: A2aTaskState, 1: array<string, mixed>}
+     * @return array{0: TaskState, 1: array<string, mixed>}
      */
     private static function mapState(array $status): array
     {
@@ -575,9 +576,9 @@ final class JsonRpcA2aClient implements A2aClientInterface
         $raw = $status['state'];
 
         if (is_string($raw)) {
-            $state = A2aTaskState::tryFrom($raw);
+            $state = TaskState::tryFrom($raw);
 
-            if ($state !== null && $state !== A2aTaskState::Unspecified) {
+            if ($state !== null && $state !== TaskState::Unspecified) {
                 return [$state, []];
             }
 
@@ -590,12 +591,12 @@ final class JsonRpcA2aClient implements A2aClientInterface
     }
 
     /**
-     * @return array{0: A2aTaskState, 1: array<string, mixed>}
+     * @return array{0: TaskState, 1: array<string, mixed>}
      */
     private static function lossyState(string $raw): array
     {
         return [
-            A2aTaskState::Failed,
+            TaskState::Failed,
             [
                 self::META_STATE_UNMAPPED  => true,
                 self::META_REMOTE_STATE_RAW => $raw,
@@ -634,8 +635,8 @@ final class JsonRpcA2aClient implements A2aClientInterface
         return new ExecutionResult(
             $fallbackTaskId,
             $fallbackContextId,
-            A2aTaskState::Failed,
-            [A2aMessage::text($message, $fallbackContextId)],
+            TaskState::Failed,
+            [Message::text($message, $fallbackContextId)],
             [],
             A2aError::internalError($message),
             $metadata,
@@ -724,8 +725,8 @@ final class JsonRpcA2aClient implements A2aClientInterface
         return new ExecutionResult(
             $taskId,
             $contextId,
-            A2aTaskState::Failed,
-            [A2aMessage::text($message, $contextId)],
+            TaskState::Failed,
+            [Message::text($message, $contextId)],
             [],
             A2aError::internalError($message),
             $metadata,
@@ -744,7 +745,7 @@ final class JsonRpcA2aClient implements A2aClientInterface
         $messages = $last->messages;
 
         if ($messages === []) {
-            $messages[] = A2aMessage::text(
+            $messages[] = Message::text(
                 sprintf(
                     'Remote task "%s" is still running (last state "%s"); it was not cancelled.',
                     $last->taskId,
@@ -803,7 +804,7 @@ final class JsonRpcA2aClient implements A2aClientInterface
         $wire = [
             'messageId' => $messageIdOverride ?? $message->messageId,
             'contextId' => $message->contextId,
-            'role'      => self::wireRole($message->role),
+            'role'      => self::wireRole($message->role->value),
             'parts'     => array_values($message->parts),
         ];
 

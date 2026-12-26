@@ -14,12 +14,12 @@ composer require a2a-forge/core:^1.0
 ```php
 <?php
 
-use A2aForge\Core\A2aMessage;
+use A2aForge\Core\Message;
 use A2aForge\Core\AgentExecutorInterface;
 use A2aForge\Core\ExecutionRequest;
 use A2aForge\Core\ExecutionResult;
 use A2aForge\Core\TaskExecutionService;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\InMemoryTaskStore;
 use A2aForge\Core\TaskWorker;
 
@@ -33,11 +33,11 @@ $executor = new class implements AgentExecutorInterface {
         ?callable $sink = null
     ): ExecutionResult {
         $text = $request->getMessage()->text() ?? '';
-        $message = A2aMessage::text("Echo: $text", $request->contextId());
+        $message = Message::text("Echo: $text", $request->contextId());
         return new ExecutionResult(
             taskId: $request->taskId(),
             contextId: $request->contextId(),
-            state: A2aTaskState::Completed,
+            state: TaskState::Completed,
             messages: [$message],
         );
     }
@@ -53,7 +53,7 @@ $service = new TaskExecutionService(
 
 // 4. Submit a task
 $request = new ExecutionRequest(
-    message: A2aMessage::text('Hello, A2A', 'ctx-1'),
+    message: Message::text('Hello, A2A', 'ctx-1'),
     taskId: 'task-1',
 );
 $result = $service->submit($request);
@@ -67,7 +67,7 @@ echo $task->state()->value; // 'completed'
 
 ## What this demonstrates
 
-- Protocol message creation via `A2aMessage::text()`
+- Protocol message creation via `Message::text()`
 - Task lifecycle transition (submitted → completed)
 - `TaskExecutionService` coordinating execution and store writes
 - `TaskWorker` single-tick poll

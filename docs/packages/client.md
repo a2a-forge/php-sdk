@@ -55,13 +55,13 @@ Config keys:
 ```php
 use A2aForge\Client\JsonRpcA2aClient;
 use A2aForge\Client\ClientConfig;
-use A2aForge\Core\A2aMessage;
+use A2aForge\Core\Message;
 
 $config = ClientConfig::fromArray(['endpoint' => 'https://agent.example.com/a2a']);
 $client = new JsonRpcA2aClient($config, $httpClient, $requestFactory, $streamFactory);
 
 $response = $client->sendMessage(
-    A2aMessage::text('Hello, remote agent', 'ctx-1'),
+    Message::text('Hello, remote agent', 'ctx-1'),
     'task-1'
 );
 ```

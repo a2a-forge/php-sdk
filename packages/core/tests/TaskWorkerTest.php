@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace A2aForge\Core\Tests;
 
 use A2aForge\Core\AgentExecutorInterface;
-use A2aForge\Core\A2aMessage;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\Message;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\ExecutionEvent;
 use A2aForge\Core\ExecutionEventSink;
 use A2aForge\Core\ExecutionRequest;
@@ -50,8 +50,8 @@ final class TaskWorkerTest extends TestCase
                 return new ExecutionResult(
                     taskId: $request->taskId ?? '',
                     contextId: $request->message->contextId,
-                    state: A2aTaskState::Completed,
-                    messages: [A2aMessage::text('done', $request->message->contextId)],
+                    state: TaskState::Completed,
+                    messages: [Message::text('done', $request->message->contextId)],
                 );
             }
         };
@@ -80,7 +80,7 @@ final class TaskWorkerTest extends TestCase
         self::assertTrue($worker->runOnce());
 
         $record = $store->get('task-1');
-        self::assertSame(A2aTaskState::Completed, $record->state);
+        self::assertSame(TaskState::Completed, $record->state);
         self::assertNotSame([], array_filter($lines, static fn (string $l): bool => str_contains($l, 'claimed')));
         self::assertNotSame([], array_filter($lines, static fn (string $l): bool => str_contains($l, 'finished')));
     }
@@ -123,7 +123,7 @@ final class TaskWorkerTest extends TestCase
                 return new ExecutionResult(
                     taskId: (string) $request->taskId,
                     contextId: $request->message->contextId,
-                    state: A2aTaskState::Completed,
+                    state: TaskState::Completed,
                 );
             }
 
@@ -135,8 +135,8 @@ final class TaskWorkerTest extends TestCase
                 return new ExecutionResult(
                     taskId: (string) $request->taskId,
                     contextId: $request->message->contextId,
-                    state: A2aTaskState::Completed,
-                    messages: [A2aMessage::text('resumed', $request->message->contextId)],
+                    state: TaskState::Completed,
+                    messages: [Message::text('resumed', $request->message->contextId)],
                 );
             }
         };
@@ -152,7 +152,7 @@ final class TaskWorkerTest extends TestCase
         self::assertTrue($worker->runOnce());
         self::assertTrue($executor->resumeCalled);
         self::assertFalse($executor->executeCalled);
-        self::assertSame(A2aTaskState::Completed, $store->get('t-resume')->state);
+        self::assertSame(TaskState::Completed, $store->get('t-resume')->state);
     }
 
     #[Test]
@@ -166,8 +166,8 @@ final class TaskWorkerTest extends TestCase
         $store->saveResult(new ExecutionResult(
             taskId: 't-orphan',
             contextId: 'ctx-1',
-            state: A2aTaskState::Working,
-            messages: [A2aMessage::text('partial', 'ctx-1')],
+            state: TaskState::Working,
+            messages: [Message::text('partial', 'ctx-1')],
         ), 'echo-agent');
 
         $worker = new TaskWorker($store, $service, 'worker-1', verbose: false);
@@ -175,7 +175,7 @@ final class TaskWorkerTest extends TestCase
         self::assertTrue($worker->runOnce());
 
         $record = $store->get('t-orphan');
-        self::assertSame(A2aTaskState::Completed, $record->state);
+        self::assertSame(TaskState::Completed, $record->state);
         // The reclaiming claim is the first attempt; the terminal
         // transition releases worker/lease again.
         self::assertSame(1, $record->attempts);
@@ -208,7 +208,7 @@ final class TaskWorkerTest extends TestCase
         );
 
         self::assertTrue($worker->runOnce());
-        self::assertSame(A2aTaskState::Failed, $store->get('t-fail')->state);
+        self::assertSame(TaskState::Failed, $store->get('t-fail')->state);
         self::assertNotSame([], array_filter(
             $lines,
             static fn (string $l): bool => str_contains($l, 'TASK_STATE_FAILED'),
@@ -235,7 +235,7 @@ final class TaskWorkerTest extends TestCase
         );
 
         self::assertSame(1, $worker->run(stopAtSeconds: 0.25));
-        self::assertSame(A2aTaskState::Completed, $inner->get('t-1')->state);
+        self::assertSame(TaskState::Completed, $inner->get('t-1')->state);
         self::assertNotSame([], array_filter(
             $lines,
             static fn (string $l): bool => str_contains($l, 'loop error'),
@@ -282,7 +282,7 @@ final class TaskWorkerTest extends TestCase
         );
 
         self::assertTrue($worker->runOnce());
-        self::assertSame(A2aTaskState::Completed, $store->get('t-1')->state);
+        self::assertSame(TaskState::Completed, $store->get('t-1')->state);
         self::assertSame(0, $worker->run(maxTasks: 1));
     }
 
@@ -305,7 +305,7 @@ final class TaskWorkerTest extends TestCase
                     return new \A2aForge\Core\ExecutionResult(
                         taskId: (string) $request->taskId,
                         contextId: $request->message->contextId,
-                        state: \A2aForge\Core\A2aTaskState::Completed,
+                        state: \A2aForge\Core\TaskState::Completed,
                     );
                 }
             };
@@ -415,7 +415,7 @@ final class FlakyClaimStore implements TaskStoreInterface
     }
 
     #[Override]
-    public function transition(string $taskId, A2aTaskState $next, string $text = '', ?string $error = null): TaskRecord
+    public function transition(string $taskId, TaskState $next, string $text = '', ?string $error = null): TaskRecord
     {
         return $this->inner->transition($taskId, $next, $text, $error);
     }

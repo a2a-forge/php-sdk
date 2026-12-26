@@ -20,8 +20,8 @@ You also need a PSR-7/PSR-15 implementation to run Mezzio (see
 use A2aForge\Core\AgentExecutorInterface;
 use A2aForge\Core\ExecutionRequest;
 use A2aForge\Core\ExecutionResult;
-use A2aForge\Core\A2aMessage;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\Message;
+use A2aForge\Core\TaskState;
 
 final class HelloAgentExecutor implements AgentExecutorInterface
 {
@@ -35,15 +35,15 @@ final class HelloAgentExecutor implements AgentExecutorInterface
             $sink(new ExecutionResult(
                 taskId: $request->taskId(),
                 contextId: $request->contextId(),
-                state: A2aTaskState::Working,
+                state: TaskState::Working,
             ));
         }
 
         return new ExecutionResult(
             taskId: $request->taskId(),
             contextId: $request->contextId(),
-            state: A2aTaskState::Completed,
-            messages: [A2aMessage::text("Hello, $input", $request->contextId())],
+            state: TaskState::Completed,
+            messages: [Message::text("Hello, $input", $request->contextId())],
         );
     }
 }

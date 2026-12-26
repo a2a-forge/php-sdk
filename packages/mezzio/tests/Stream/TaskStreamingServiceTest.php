@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace A2aForge\Mezzio\Tests\Stream;
 
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\ExecutionEvent;
 use A2aForge\Core\ExecutionEventType;
 use A2aForge\Core\InMemoryTaskStore;
@@ -65,7 +65,7 @@ final class TaskStreamingServiceTest extends TestCase
             't-1',
             'ctx-1',
             ExecutionEventType::Working,
-            state: A2aTaskState::Working,
+            state: TaskState::Working,
         ));
 
         $service  = new TaskExecutionService(ScriptedExecutor::ok(), $tasks, null, 'test-agent');

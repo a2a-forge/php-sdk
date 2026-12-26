@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace A2aForge\Core;
 
+use A2aForge\Core\ArtifactJsonCodec;
 use DateTimeImmutable;
 use InvalidArgumentException;
 
@@ -26,7 +27,7 @@ use function sprintf;
  * Lease/work group (persistence mechanics, never protocol-serialized):
  * agentId/workerId/leaseExpiresAt/attempts/cancelRequestedAt/completedAt/model.
  * `history`/`metadata` are retained passthroughs. State is the native
- * {@see A2aTaskState}; transitions are enforced against the §2 matrix.
+ * {@see TaskState}; transitions are enforced against the §2 matrix.
  * Kernel conversions live in host adapter layers.
  *
  * Timestamps are ISO 8601 strings rather than DateTimeImmutable so a record can
@@ -38,12 +39,12 @@ final readonly class TaskRecord
 
     /**
      * @param list<array{type: string, data: array<string, mixed>|object, at: string}> $history
-     * @param array<string, mixed> $metadata
+     * @param array<string, mixed>|stdClass $metadata
      */
     public function __construct(
         public string $taskId,
         public string $contextId,
-        public A2aTaskState $state,
+        public TaskState $state,
         public string $agentId,
         public string $input,
         public string $text = '',
@@ -57,7 +58,7 @@ final readonly class TaskRecord
         public ?string $cancelRequestedAt = null,
         public ?string $messageId = null,
         public array $history = [],
-        public array $metadata = [],
+        public mixed $metadata = [],
         public readonly ?string $completedAt = null,
         /** @var list<array<string, mixed>> Protocol artifacts carried by the latest result. */
         public array $artifacts = [],
@@ -95,7 +96,7 @@ final readonly class TaskRecord
     /**
      * Whether $next is a legal transition from the current state (§2 matrix).
      */
-    public function canTransitionTo(A2aTaskState $next): bool
+    public function canTransitionTo(TaskState $next): bool
     {
         return $this->state->canTransitionTo($next);
     }
@@ -110,7 +111,7 @@ final readonly class TaskRecord
      * caller may only move a task along a transition the domain allows.
      */
     public function withState(
-        A2aTaskState $next,
+        TaskState $next,
         string $text = '',
         ?string $error = null,
     ): self {
@@ -147,7 +148,7 @@ final readonly class TaskRecord
      * @param list<array{type: string, data: array<string, mixed>|object, at: string}>|null $history
      */
     public function with(
-        ?A2aTaskState $state = null,
+        ?TaskState $state = null,
         ?string $text = null,
         ?string $error = self::UNSET,
         ?string $model = self::UNSET,
@@ -209,7 +210,7 @@ final readonly class TaskRecord
      * submitted record can reach a terminal state without knowing the graph.
      * A no-op when the task is already terminal.
      */
-    public function advanceTo(A2aTaskState $target, string $text = '', ?string $error = null): self
+    public function advanceTo(TaskState $target, string $text = '', ?string $error = null): self
     {
         if ($this->state === $target) {
             return $this;
@@ -220,8 +221,8 @@ final readonly class TaskRecord
         // The state machine has no direct submitted/input_required -> completed
         // edge; both route through working. Step there first when a direct
         // transition is not allowed.
-        if (! $this->state->canTransitionTo($target) && $this->state->canTransitionTo(A2aTaskState::Working)) {
-            $record = $record->withState(A2aTaskState::Working);
+        if (! $this->state->canTransitionTo($target) && $this->state->canTransitionTo(TaskState::Working)) {
+            $record = $record->withState(TaskState::Working);
         }
 
         return $record->withState($target, $text, $error);
@@ -292,6 +293,7 @@ final readonly class TaskRecord
             [],
             self::decodeMetadata($row['metadata'] ?? null),
             self::nullableString($completedAt),
+            self::decodeArtifacts($row['artifacts'] ?? null),
         );
     }
 
@@ -305,21 +307,21 @@ final readonly class TaskRecord
      *
      * @throws InvalidArgumentException
      */
-    private static function parsePersistedState(mixed $state, string $taskId): A2aTaskState
+    private static function parsePersistedState(mixed $state, string $taskId): TaskState
     {
         if (is_string($state) && $state !== '') {
-            $native = A2aTaskState::tryFrom($state);
+            $native = TaskState::tryFrom($state);
             if ($native !== null) {
                 return $native;
             }
 
             $legacy = match ($state) {
-                'submitted'      => A2aTaskState::Submitted,
-                'working'        => A2aTaskState::Working,
-                'input_required' => A2aTaskState::InputRequired,
-                'completed'      => A2aTaskState::Completed,
-                'failed'         => A2aTaskState::Failed,
-                'canceled'       => A2aTaskState::Canceled,
+                'submitted'      => TaskState::Submitted,
+                'working'        => TaskState::Working,
+                'input_required' => TaskState::InputRequired,
+                'completed'      => TaskState::Completed,
+                'failed'         => TaskState::Failed,
+                'canceled'       => TaskState::Canceled,
                 default          => null,
             };
 
@@ -348,8 +350,38 @@ final readonly class TaskRecord
      */
     private static function decodeMetadata(mixed $raw): array
     {
+        if ($raw instanceof \stdClass) {
+            return (array) $raw;
+        }
+
         if (is_array($raw)) {
-            return self::stringKeys($raw);
+            return $raw;
+        }
+
+        if (! is_string($raw) || $raw === '') {
+            return [];
+        }
+
+        $decoded = json_decode($raw, true);
+
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private static function decodeArtifacts(mixed $raw): array
+    {
+        if (is_array($raw)) {
+            $decoded = [];
+            foreach ($raw as $item) {
+                if ($item instanceof Artifact) {
+                    $decoded[] = $item;
+                } elseif (is_array($item)) {
+                    $decoded[] = ArtifactJsonCodec::decode($item);
+                }
+            }
+            return array_values($decoded);
         }
 
         if (! is_string($raw) || $raw === '') {
@@ -359,7 +391,17 @@ final readonly class TaskRecord
         /** @var mixed $decoded */
         $decoded = json_decode($raw, true);
 
-        return is_array($decoded) ? self::stringKeys($decoded) : [];
+        if (! is_array($decoded)) {
+            return [];
+        }
+
+        $artifacts = [];
+        foreach ($decoded as $item) {
+            if (is_array($item)) {
+                $artifacts[] = ArtifactJsonCodec::decode($item);
+            }
+        }
+        return array_values($artifacts);
     }
 
     /**
@@ -371,12 +413,11 @@ final readonly class TaskRecord
      */
     private static function stringKeys(array $map): array
     {
-        $stringKeys = array_filter(array_keys($map), 'is_string');
-
-        /** @var array<string, mixed> $stringKeyed */
-        $stringKeyed = array_intersect_key($map, array_flip($stringKeys));
-
-        return $stringKeyed;
+        $result = [];
+        foreach ($map as $key => $value) {
+            $result[(string) $key] = $value;
+        }
+        return $result;
     }
 
     /**
@@ -385,6 +426,8 @@ final readonly class TaskRecord
     public function toRow(): array
     {
         $metadata = $this->metadata;
+
+        $isEmpty = is_array($metadata) ? $metadata === [] : ($metadata instanceof \stdClass && count(get_object_vars($metadata)) === 0);
 
         return [
             'task_id'             => $this->taskId,
@@ -403,7 +446,8 @@ final readonly class TaskRecord
             'cancel_requested_at' => $this->cancelRequestedAt,
             'message_id'          => $this->messageId,
             'completed_at'        => $this->completedAt,
-            'metadata'            => $metadata === [] ? null : json_encode($metadata),
+            'metadata'            => $isEmpty ? null : json_encode($metadata),
+            'artifacts'           => $this->artifacts === [] ? null : json_encode($this->artifacts),
         ];
     }
 }

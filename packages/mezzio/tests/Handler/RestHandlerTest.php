@@ -194,9 +194,9 @@ final class RestHandlerTest extends TestCase
             'sub-9',
             'ctx-9',
             \A2aForge\Core\ExecutionEventType::StateChanged,
-            state: \A2aForge\Core\A2aTaskState::Working,
+            state: \A2aForge\Core\TaskState::Working,
         ));
-        $this->tasks->transition('sub-9', \A2aForge\Core\A2aTaskState::Working);
+        $this->tasks->transition('sub-9', \A2aForge\Core\TaskState::Working);
 
         $response = $this->get(A2aProtocol::BASE_PATH . A2aProtocol::PATH_TASKS . '/sub-9:subscribe');
         self::assertSame('text/event-stream', $response->getHeaderLine('Content-Type'));
@@ -208,15 +208,15 @@ final class RestHandlerTest extends TestCase
             'sub-9',
             'ctx-9',
             \A2aForge\Core\ExecutionEventType::Message,
-            message: \A2aForge\Core\A2aMessage::text('rest live tick', 'ctx-9'),
+            message: \A2aForge\Core\Message::text('rest live tick', 'ctx-9'),
         ));
         $this->tasks->appendEvent('sub-9', new \A2aForge\Core\ExecutionEvent(
             'sub-9',
             'ctx-9',
             \A2aForge\Core\ExecutionEventType::StateChanged,
-            state: \A2aForge\Core\A2aTaskState::Completed,
+            state: \A2aForge\Core\TaskState::Completed,
         ));
-        $this->tasks->transition('sub-9', \A2aForge\Core\A2aTaskState::Completed);
+        $this->tasks->transition('sub-9', \A2aForge\Core\TaskState::Completed);
 
         $rest = $response->getBody()->getContents();
         self::assertStringContainsString('rest live tick', $rest);

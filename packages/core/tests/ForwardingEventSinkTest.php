@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace A2aForge\Core\Tests;
 
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\ExecutionEvent;
 use A2aForge\Core\ExecutionEventSink;
 use A2aForge\Core\ExecutionEventType;
@@ -183,12 +183,12 @@ final class ForwardingEventSinkTest extends TestCase
 
     private function workingEvent(): ExecutionEvent
     {
-        return new ExecutionEvent('t-1', 'ctx-1', ExecutionEventType::Working, state: A2aTaskState::Working);
+        return new ExecutionEvent('t-1', 'ctx-1', ExecutionEventType::Working, state: TaskState::Working);
     }
 
     private function completedEvent(): ExecutionEvent
     {
-        return new ExecutionEvent('t-1', 'ctx-1', ExecutionEventType::Completed, state: A2aTaskState::Completed);
+        return new ExecutionEvent('t-1', 'ctx-1', ExecutionEventType::Completed, state: TaskState::Completed);
     }
 
     /**
@@ -350,7 +350,7 @@ final class SabotageStore implements TaskStoreInterface
     }
 
     #[Override]
-    public function transition(string $taskId, A2aTaskState $next, string $text = '', ?string $error = null): TaskRecord
+    public function transition(string $taskId, TaskState $next, string $text = '', ?string $error = null): TaskRecord
     {
         return $this->inner->transition($taskId, $next, $text, $error);
     }

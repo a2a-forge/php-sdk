@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace A2aForge\Core\Tests;
 
 use A2aForge\Core\A2aError;
-use A2aForge\Core\A2aMessage;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\Message;
+use A2aForge\Core\Role;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\ExecutionEvent;
 use A2aForge\Core\ExecutionEventType;
 use A2aForge\Core\InMemoryTaskStore;
@@ -37,7 +38,7 @@ final class TaskEventCursorReaderTest extends TestCase
             't-1',
             'ctx-1',
             ExecutionEventType::Working,
-            state: A2aTaskState::Working,
+            state: TaskState::Working,
             sequence: 7,
             metadata: ['phase' => 'retrieve'],
         ));
@@ -45,21 +46,21 @@ final class TaskEventCursorReaderTest extends TestCase
             't-1',
             'ctx-1',
             ExecutionEventType::Message,
-            message: A2aMessage::text('hello world', 'ctx-1'),
+            message: Message::text('hello world', 'ctx-1'),
             sequence: 8,
         ));
         $this->store->appendEvent('t-1', new ExecutionEvent(
             't-1',
             'ctx-1',
             ExecutionEventType::ArtifactUpdate,
-            artifact: ['artifactId' => 'a-1', 'name' => 'report', 'parts' => [['text' => 'body']]],
+            artifact: new \A2aForge\Core\Artifact('a-1', [new \A2aForge\Core\TextPart('body')], 'report'),
             sequence: 9,
         ));
         $this->store->appendEvent('t-1', new ExecutionEvent(
             't-1',
             'ctx-1',
             ExecutionEventType::Completed,
-            state: A2aTaskState::Completed,
+            state: TaskState::Completed,
             sequence: 10,
         ));
 
@@ -71,15 +72,15 @@ final class TaskEventCursorReaderTest extends TestCase
         self::assertSame(ExecutionEventType::Working, $page->events[0]->type);
         self::assertSame('t-1', $page->events[0]->taskId);
         self::assertSame('ctx-1', $page->events[0]->contextId);
-        self::assertSame(A2aTaskState::Working, $page->events[0]->state);
+        self::assertSame(TaskState::Working, $page->events[0]->state);
         self::assertSame(7, $page->events[0]->sequence);
         self::assertSame(['phase' => 'retrieve'], $page->events[0]->metadata);
 
         self::assertSame('hello world', $page->events[1]->message?->plainText());
         self::assertSame('ctx-1', $page->events[1]->message?->contextId);
 
-        self::assertSame('report', $page->events[2]->artifact['name']);
-        self::assertSame(A2aTaskState::Completed, $page->events[3]->state);
+        self::assertSame('report', $page->events[2]->artifact?->name);
+        self::assertSame(TaskState::Completed, $page->events[3]->state);
     }
 
     #[Test]
@@ -92,7 +93,7 @@ final class TaskEventCursorReaderTest extends TestCase
                 't-1',
                 'ctx-1',
                 ExecutionEventType::Working,
-                state: A2aTaskState::Working,
+                state: TaskState::Working,
                 sequence: $execSeq,
             ));
         }
@@ -249,7 +250,7 @@ final class TaskEventCursorReaderTest extends TestCase
 
         $snapshot = $this->store->snapshotWithCursor('t-1');
         self::assertSame(2, $snapshot->databaseCursor);
-        self::assertSame(A2aTaskState::Submitted, $snapshot->task->state);
+        self::assertSame(TaskState::Submitted, $snapshot->task->state);
 
         $this->appendWorking(3);
         $this->store->appendDiagnostic('t-1', 'listener_failure', ['hook' => 'event']);
@@ -305,16 +306,16 @@ final class TaskEventCursorReaderTest extends TestCase
     public function fileAndDataMessagePartsSurvivePersistedRoundTrip(): void
     {
         $parts = [
-            ['text' => 'see attachments'],
-            ['file' => ['bytes' => 'aGVsbG8=', 'mimeType' => 'text/plain', 'name' => 'hello.txt']],
-            ['data' => ['key' => 'value', 'count' => 3]],
+            new \A2aForge\Core\TextPart('see attachments'),
+            new \A2aForge\Core\RawFilePart(base64_decode('aGVsbG8=', true), null, 'hello.txt', 'text/plain'),
+            new \A2aForge\Core\DataPart(['key' => 'value', 'count' => 3]),
         ];
 
         $this->store->appendEvent('t-1', new ExecutionEvent(
             't-1',
             'ctx-1',
             ExecutionEventType::Message,
-            message: new A2aMessage('msg-1', 'ctx-1', $parts, 'agent', ['origin' => 'test']),
+            message: new Message('msg-1', Role::Agent, $parts, 'ctx-1', null, ['origin' => 'test']),
             sequence: 3,
         ));
 
@@ -323,9 +324,9 @@ final class TaskEventCursorReaderTest extends TestCase
         self::assertCount(1, $page->events);
         $message = $page->events[0]->message;
         self::assertNotNull($message);
-        self::assertSame($parts, $message->parts);
+        self::assertEquals($parts, $message->parts);
         self::assertSame('msg-1', $message->messageId);
-        self::assertSame('agent', $message->role);
+        self::assertSame('ROLE_AGENT', $message->role->value);
         self::assertSame(['origin' => 'test'], $message->metadata);
     }
 
@@ -349,7 +350,7 @@ final class TaskEventCursorReaderTest extends TestCase
             't-1',
             'ctx-1',
             ExecutionEventType::ArtifactUpdate,
-            artifact: ['artifactId' => 'a-1', 'parts' => [['text' => 'chunk-1']]],
+            artifact: new \A2aForge\Core\Artifact('a-1', [new \A2aForge\Core\TextPart('chunk-1')]),
             sequence: 1,
             artifactAppend: true,
             artifactLastChunk: false,
@@ -358,7 +359,7 @@ final class TaskEventCursorReaderTest extends TestCase
             't-1',
             'ctx-1',
             ExecutionEventType::ArtifactUpdate,
-            artifact: ['artifactId' => 'a-1', 'parts' => [['text' => 'chunk-2']]],
+            artifact: new \A2aForge\Core\Artifact('a-1', [new \A2aForge\Core\TextPart('chunk-2')]),
             sequence: 2,
             artifactAppend: true,
             artifactLastChunk: true,
@@ -367,7 +368,7 @@ final class TaskEventCursorReaderTest extends TestCase
             't-1',
             'ctx-1',
             ExecutionEventType::ArtifactUpdate,
-            artifact: ['artifactId' => 'a-2', 'parts' => [['text' => 'whole']]],
+            artifact: new \A2aForge\Core\Artifact('a-2', [new \A2aForge\Core\TextPart('whole')]),
             sequence: 3,
         ));
 
@@ -387,7 +388,7 @@ final class TaskEventCursorReaderTest extends TestCase
         $this->store->appendDiagnostic('t-1', 'artifact_update', [
             'sequence' => 1,
             'metadata' => [],
-            'artifact' => ['artifactId' => 'a-1'],
+            'artifact' => ['artifactId' => 'a-1', 'parts' => [['text' => 'x']]],
             'artifactAppend' => 'yes',
         ]);
 
@@ -424,7 +425,7 @@ final class TaskEventCursorReaderTest extends TestCase
             't-1',
             'ctx-1',
             ExecutionEventType::Working,
-            state: A2aTaskState::Working,
+            state: TaskState::Working,
             sequence: $sequence,
         ));
     }

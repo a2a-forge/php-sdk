@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace A2aForge\Core;
 
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\MessageJsonCodec;
+use A2aForge\Core\TaskState;
 
 use function is_array;
 use function is_int;
@@ -19,7 +20,7 @@ use function sprintf;
 final readonly class ExecutionEvent
 {
     /**
-     * @param array<string, mixed> $artifact Spec Artifact array for ArtifactUpdate events.
+     * @param Artifact|null $artifact Typed protocol Artifact for ArtifactUpdate events.
      * @param array<string, mixed> $metadata
      * @param bool                 $artifactAppend when true, `$artifact` is an append chunk of the artifact identified by its artifactId (A2A TaskArtifactUpdateEvent.append); meaningless for other event types
      * @param bool|null            $artifactLastChunk explicit lastChunk flag for ArtifactUpdate events; null (default) lets the wire translator derive it (`true` for a complete artifact, `false` for an append chunk)
@@ -28,9 +29,9 @@ final readonly class ExecutionEvent
         public string $taskId,
         public string $contextId,
         public ExecutionEventType $type,
-        public ?A2aTaskState $state = null,
-        public ?A2aMessage $message = null,
-        public ?array $artifact = null,
+        public ?TaskState $state = null,
+        public ?Message $message = null,
+        public ?Artifact $artifact = null,
         public int $sequence = 0,
         public array $metadata = [],
         public bool $artifactAppend = false,
@@ -107,7 +108,7 @@ final readonly class ExecutionEvent
             }
 
             try {
-                $state = A2aTaskState::fromProtocolValue($data['state']);
+                $state = TaskState::fromProtocolValue($data['state']);
             } catch (\InvalidArgumentException $e) {
                 throw A2aError::invalidAgentResponse(sprintf(
                     'Persisted "%s" event for task "%s" has an unparseable state: %s',
@@ -128,7 +129,7 @@ final readonly class ExecutionEvent
                 ));
             }
 
-            $message = A2aMessage::fromArray($data['message']);
+            $message = MessageJsonCodec::decode($data['message']);
         } elseif (isset($data['text'])) {
             if (! is_string($data['text'])) {
                 throw A2aError::invalidAgentResponse(sprintf(
@@ -138,7 +139,7 @@ final readonly class ExecutionEvent
                 ));
             }
 
-            $message = A2aMessage::text($data['text'], $contextId);
+            $message = Message::text($data['text'], $contextId);
         }
 
         $artifact = null;
@@ -151,7 +152,7 @@ final readonly class ExecutionEvent
                 ));
             }
 
-            $artifact = $data['artifact'];
+            $artifact = ArtifactJsonCodec::decode($data['artifact']);
         }
 
         $artifactAppend = $data['artifactAppend'] ?? false;

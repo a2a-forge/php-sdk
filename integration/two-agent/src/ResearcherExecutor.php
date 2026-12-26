@@ -5,14 +5,16 @@ declare(strict_types=1);
 namespace A2aForge\Harness;
 
 use A2aForge\Core\A2aError;
-use A2aForge\Core\A2aMessage;
-use A2aForge\Core\A2aTaskState;
 use A2aForge\Core\AgentExecutorInterface;
+use A2aForge\Core\Artifact;
 use A2aForge\Core\ExecutionEvent;
 use A2aForge\Core\ExecutionEventSink;
 use A2aForge\Core\ExecutionEventType;
 use A2aForge\Core\ExecutionRequest;
 use A2aForge\Core\ExecutionResult;
+use A2aForge\Core\Message;
+use A2aForge\Core\TaskState;
+use A2aForge\Core\TextPart;
 use Override;
 use RuntimeException;
 
@@ -44,7 +46,7 @@ final class ResearcherExecutor implements AgentExecutorInterface
             $taskId,
             $contextId,
             ExecutionEventType::StateChanged,
-            state: A2aTaskState::Working,
+            state: TaskState::Working,
         ));
 
         if (str_contains($input, 'crash')) {
@@ -56,13 +58,13 @@ final class ResearcherExecutor implements AgentExecutorInterface
                 $taskId,
                 $contextId,
                 ExecutionEventType::StateChanged,
-                state: A2aTaskState::Failed,
+                state: TaskState::Failed,
             ));
             return new ExecutionResult(
                 $taskId,
                 $contextId,
-                A2aTaskState::Failed,
-                [A2aMessage::text('researcher refused (scripted failure)', $contextId)],
+                TaskState::Failed,
+                [Message::text('researcher refused (scripted failure)', $contextId)],
                 error: A2aError::internalError('researcher refused (scripted failure)'),
             );
         }
@@ -72,8 +74,8 @@ final class ResearcherExecutor implements AgentExecutorInterface
                 return new ExecutionResult(
                     $taskId,
                     $contextId,
-                    A2aTaskState::Canceled,
-                    [A2aMessage::text('research held and was canceled', $contextId)],
+                    TaskState::Canceled,
+                    [Message::text('research held and was canceled', $contextId)],
                 );
             }
         } else if (str_contains($input, 'delay')) {
@@ -83,27 +85,27 @@ final class ResearcherExecutor implements AgentExecutorInterface
                 $taskId,
                 $contextId,
                 ExecutionEventType::StateChanged,
-                state: A2aTaskState::Completed,
+                state: TaskState::Completed,
             ));
         } else {
             $events?->onEvent(new ExecutionEvent(
                 $taskId,
                 $contextId,
                 ExecutionEventType::StateChanged,
-                state: A2aTaskState::Completed,
+                state: TaskState::Completed,
             ));
         }
 
         return new ExecutionResult(
             $taskId,
             $contextId,
-            A2aTaskState::Completed,
-            [A2aMessage::text('research: ' . $input, $contextId)],
-            artifacts: [[
-                'artifactId' => $taskId,
-                'name' => 'result',
-                'parts' => [['text' => 'research: ' . $input]],
-            ]],
+            TaskState::Completed,
+            [Message::text('research: ' . $input, $contextId)],
+            artifacts: [new Artifact(
+                artifactId: $taskId,
+                parts: [new TextPart('research: ' . $input)],
+                name: 'result',
+            )],
         );
     }
 

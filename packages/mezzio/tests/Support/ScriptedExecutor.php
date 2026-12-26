@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace A2aForge\Mezzio\Tests\Support;
 
 use A2aForge\Core\A2aError;
-use A2aForge\Core\A2aMessage;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\Message;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\AgentExecutorInterface;
 use A2aForge\Core\ExecutionEvent;
 use A2aForge\Core\ExecutionEventSink;
@@ -66,8 +66,8 @@ final class ScriptedExecutor implements AgentExecutorInterface
             return new ExecutionResult(
                 $taskId,
                 $contextId,
-                A2aTaskState::Failed,
-                messages: [A2aMessage::text('boom', $contextId)],
+                TaskState::Failed,
+                messages: [Message::text('boom', $contextId)],
                 error: A2aError::internalError('boom'),
             );
         }
@@ -76,26 +76,26 @@ final class ScriptedExecutor implements AgentExecutorInterface
             $taskId,
             $contextId,
             ExecutionEventType::StateChanged,
-            state: A2aTaskState::Working,
+            state: TaskState::Working,
         ));
         $events?->onEvent(new ExecutionEvent(
             $taskId,
             $contextId,
             ExecutionEventType::Message,
-            message: A2aMessage::text($answer, $contextId),
+            message: Message::text($answer, $contextId),
         ));
         $events?->onEvent(new ExecutionEvent(
             $taskId,
             $contextId,
             ExecutionEventType::StateChanged,
-            state: A2aTaskState::Completed,
+            state: TaskState::Completed,
         ));
 
         return new ExecutionResult(
             $taskId,
             $contextId,
-            A2aTaskState::Completed,
-            messages: [A2aMessage::text($answer, $contextId)],
+            TaskState::Completed,
+            messages: [Message::text($answer, $contextId)],
         );
     }
 }

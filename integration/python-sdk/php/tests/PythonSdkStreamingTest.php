@@ -9,8 +9,8 @@ use A2aForge\Client\Http\GuzzleStreamingHttpTransport;
 use A2aForge\Client\Protocol\ClientConfig;
 use A2aForge\Client\Protocol\JsonRpcA2aClient;
 use A2aForge\Client\Protocol\StreamingJsonRpcA2aClient;
-use A2aForge\Core\A2aMessage;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\Message;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\ExecutionEvent;
 use A2aForge\Core\ExecutionEventSink;
 use A2aForge\Core\ExecutionRequest;
@@ -171,10 +171,10 @@ final class PythonSdkStreamingTest extends TestCase
     public function streamingSendMessageReturnsEventsAndCompletedTask(): void
     {
         $timing = $this->timedSinkResult(
-            new ExecutionRequest(A2aMessage::text('hello streaming', 'ctx-stream-1', 'msg-stream-1')),
+            new ExecutionRequest(Message::text('hello streaming', 'ctx-stream-1', 'msg-stream-1')),
         );
 
-        self::assertSame(A2aTaskState::Completed->value, $timing['state'], $timing['text']);
+        self::assertSame(TaskState::Completed->value, $timing['state'], $timing['text']);
         self::assertGreaterThan(0, $timing['events'], 'Expected at least one streaming event');
         self::assertNotSame('', $timing['taskId']);
 
@@ -186,11 +186,11 @@ final class PythonSdkStreamingTest extends TestCase
     public function streamingWithDelayProvesIncrementalDelivery(): void
     {
         $timing = $this->timedSinkResult(
-            new ExecutionRequest(A2aMessage::text('delay 2 research', 'ctx-stream-delay', 'msg-stream-delay')),
+            new ExecutionRequest(Message::text('delay 2 research', 'ctx-stream-delay', 'msg-stream-delay')),
             30.0,
         );
 
-        self::assertSame(A2aTaskState::Completed->value, $timing['state']);
+        self::assertSame(TaskState::Completed->value, $timing['state']);
 
         // Total time must reflect the executor delay (~2s).
         self::assertGreaterThanOrEqual(
@@ -207,7 +207,7 @@ final class PythonSdkStreamingTest extends TestCase
     public function streamingExecutorCrashIsProtocolFailureNotTransportFailure(): void
     {
         $result = $this->streamingClient()->streamMessage(
-            new ExecutionRequest(A2aMessage::text('crash now', 'ctx-stream-crash', 'msg-stream-crash')),
+            new ExecutionRequest(Message::text('crash now', 'ctx-stream-crash', 'msg-stream-crash')),
             new class implements ExecutionEventSink {
                 public array $events = [];
 
@@ -223,7 +223,7 @@ final class PythonSdkStreamingTest extends TestCase
             },
         );
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         $hasTransportError = array_key_exists(
             JsonRpcA2aClient::META_TRANSPORT_ERROR,
             $result->metadata,
@@ -242,7 +242,7 @@ final class PythonSdkStreamingTest extends TestCase
         // we subscribe, then completes within the idle timeout.
         $submitted = $this->boundedClient()->submitTask(
             new ExecutionRequest(
-                A2aMessage::text('delay 2 research', 'ctx-subscribe-1', 'msg-subscribe-1'),
+                Message::text('delay 2 research', 'ctx-subscribe-1', 'msg-subscribe-1'),
             ),
         );
 
@@ -302,7 +302,7 @@ final class PythonSdkStreamingTest extends TestCase
         // Step 1: Create a non-terminal task via submitTask (returnImmediately=true),
         // using 'delay 2' so we have time to subscribe before the agent completes.
         $submitted = $this->boundedClient()->submitTask(
-            new ExecutionRequest(A2aMessage::text('delay 2 terminal', 'ctx-subterm-1', 'msg-subterm-1')),
+            new ExecutionRequest(Message::text('delay 2 terminal', 'ctx-subterm-1', 'msg-subterm-1')),
         );
 
         self::assertNotSame('', $submitted->taskId);

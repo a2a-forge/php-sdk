@@ -91,8 +91,8 @@ use A2aForge\Core\AgentExecutorInterface;
 use A2aForge\Core\ExecutionEventSink;
 use A2aForge\Core\ExecutionRequest;
 use A2aForge\Core\ExecutionResult;
-use A2aForge\Core\A2aMessage;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\Message;
+use A2aForge\Core\TaskState;
 
 final class EchoExecutor implements AgentExecutorInterface
 {
@@ -101,8 +101,8 @@ final class EchoExecutor implements AgentExecutorInterface
         return new ExecutionResult(
             taskId: $request->taskId ?? '',
             contextId: $request->message->contextId,
-            state: A2aTaskState::Completed,
-            messages: [A2aMessage::text($request->message->plainText(), $request->message->contextId)],
+            state: TaskState::Completed,
+            messages: [Message::text($request->message->plainText(), $request->message->contextId)],
         );
     }
 }
@@ -122,7 +122,7 @@ $service = new TaskExecutionService(
 );
 
 $result = $service->run(new ExecutionRequest(
-    message: A2aMessage::text('hello', 'ctx-1'),
+    message: Message::text('hello', 'ctx-1'),
     taskId: null,
 ));
 ```

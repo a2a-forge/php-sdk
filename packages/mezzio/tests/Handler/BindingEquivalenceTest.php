@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace A2aForge\Mezzio\Tests\Handler;
 
 use A2aForge\Core\A2aProtocol;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\InMemoryTaskStore;
 use A2aForge\Core\TaskExecutionService;
 use A2aForge\Mezzio\A2aObjectFactory;

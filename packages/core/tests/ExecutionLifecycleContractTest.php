@@ -7,8 +7,8 @@ namespace A2aForge\Core\Tests;
 use A2aForge\Core\AgentExecutorInterface;
 use A2aForge\Core\AgentMismatchException;
 use A2aForge\Core\A2aError;
-use A2aForge\Core\A2aMessage;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\Message;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\ExecutionEventSink;
 use A2aForge\Core\ExecutionRequest;
 use A2aForge\Core\ExecutionResult;
@@ -57,7 +57,7 @@ final class ExecutionLifecycleContractTest extends TestCase
         }
 
         self::assertSame(0, $executor->calls);
-        self::assertSame(A2aTaskState::Working, $this->store->get('t-foreign')->state);
+        self::assertSame(TaskState::Working, $this->store->get('t-foreign')->state);
         self::assertSame([], $this->store->get('t-foreign')->history);
     }
 
@@ -69,7 +69,7 @@ final class ExecutionLifecycleContractTest extends TestCase
             new CountingExecutor(static fn (ExecutionRequest $r): ExecutionResult => new ExecutionResult(
                 $r->taskId ?? 't-1',
                 'ctx',
-                A2aTaskState::Rejected,
+                TaskState::Rejected,
                 error: A2aError::invalidRequest('nope'),
             )),
             $this->store,
@@ -79,14 +79,14 @@ final class ExecutionLifecycleContractTest extends TestCase
 
         $done = $service->executeRecord($record);
 
-        self::assertSame(A2aTaskState::Failed, $done->state);
+        self::assertSame(TaskState::Failed, $done->state);
         self::assertSame(['executor_result_invalid'], $this->historyTypes('t-1'));
     }
 
     #[Test]
     public function unspecifiedAndSubmittedResultsFailWithDiagnostic(): void
     {
-        foreach ([A2aTaskState::Unspecified, A2aTaskState::Submitted] as $index => $state) {
+        foreach ([TaskState::Unspecified, TaskState::Submitted] as $index => $state) {
             $this->setUp();
             $record  = $this->claimed();
             $service = new TaskExecutionService(
@@ -102,7 +102,7 @@ final class ExecutionLifecycleContractTest extends TestCase
 
             $done = $service->executeRecord($record);
 
-            self::assertSame(A2aTaskState::Failed, $done->state, 'case ' . $index);
+            self::assertSame(TaskState::Failed, $done->state, 'case ' . $index);
             self::assertSame(['executor_result_invalid'], $this->historyTypes('t-1'), 'case ' . $index);
         }
     }
@@ -114,15 +114,15 @@ final class ExecutionLifecycleContractTest extends TestCase
 
         $executor = new CountingExecutor(function (ExecutionRequest $r): ExecutionResult {
             // A concurrent writer finishes the task while we execute.
-            $this->store->transition('t-1', A2aTaskState::Completed, 'raced');
+            $this->store->transition('t-1', TaskState::Completed, 'raced');
 
-            return new ExecutionResult($r->taskId ?? 't-1', 'ctx', A2aTaskState::Failed, error: A2aError::internalError('late failure'));
+            return new ExecutionResult($r->taskId ?? 't-1', 'ctx', TaskState::Failed, error: A2aError::internalError('late failure'));
         });
         $service = new TaskExecutionService($executor, $this->store, null, 'chat-agent');
 
         $done = $service->executeRecord($record);
 
-        self::assertSame(A2aTaskState::Completed, $done->state);
+        self::assertSame(TaskState::Completed, $done->state);
         self::assertSame('raced', $done->text);
         self::assertSame(['state_transition_rejected'], $this->historyTypes('t-1'));
     }
@@ -135,8 +135,8 @@ final class ExecutionLifecycleContractTest extends TestCase
             new CountingExecutor(static fn (ExecutionRequest $r): ExecutionResult => new ExecutionResult(
                 $r->taskId ?? 't-1',
                 'ctx',
-                A2aTaskState::Working,
-                messages: [A2aMessage::text('still going', 'ctx')],
+                TaskState::Working,
+                messages: [Message::text('still going', 'ctx')],
                 metadata: ['delegation_id' => 'del-1'],
             )),
             $this->store,
@@ -146,7 +146,7 @@ final class ExecutionLifecycleContractTest extends TestCase
 
         $done = $service->executeRecord($record);
 
-        self::assertSame(A2aTaskState::Working, $done->state);
+        self::assertSame(TaskState::Working, $done->state);
         self::assertSame('del-1', $done->metadata['delegation_id'] ?? null);
         self::assertSame([], $this->historyTypes('t-1'));
     }
@@ -162,10 +162,10 @@ final class ExecutionLifecycleContractTest extends TestCase
         });
         $service = new TaskExecutionService($executor, $this->store, null, 'chat-agent');
 
-        $result = $service->run(new ExecutionRequest(A2aMessage::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
+        $result = $service->run(new ExecutionRequest(Message::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
 
-        self::assertSame(A2aTaskState::Working, $stateAtExecute);
-        self::assertSame(A2aTaskState::Completed, $result->state);
+        self::assertSame(TaskState::Working, $stateAtExecute);
+        self::assertSame(TaskState::Completed, $result->state);
         self::assertSame('answer', $result->text());
         // The hop itself writes no synthetic history entries.
         self::assertSame([], $this->historyTypes('t-1'));
@@ -179,11 +179,11 @@ final class ExecutionLifecycleContractTest extends TestCase
         });
         $service = new TaskExecutionService($executor, $this->store, null, 'chat-agent');
 
-        $result = $service->run(new ExecutionRequest(A2aMessage::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
+        $result = $service->run(new ExecutionRequest(Message::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame('boom', $result->error?->getMessage());
-        self::assertSame(A2aTaskState::Failed, $this->store->get('t-1')->state);
+        self::assertSame(TaskState::Failed, $this->store->get('t-1')->state);
         self::assertSame('boom', $this->store->get('t-1')->error);
     }
 
@@ -197,10 +197,10 @@ final class ExecutionLifecycleContractTest extends TestCase
         });
         $service = new TaskExecutionService($executor, $this->store, null, 'chat-agent');
 
-        $result = $service->run(new ExecutionRequest(A2aMessage::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
+        $result = $service->run(new ExecutionRequest(Message::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
 
-        self::assertSame(A2aTaskState::Canceled, $result->state);
-        self::assertSame(A2aTaskState::Canceled, $this->store->get('t-1')->state);
+        self::assertSame(TaskState::Canceled, $result->state);
+        self::assertSame(TaskState::Canceled, $this->store->get('t-1')->state);
     }
 
     #[Test]
@@ -208,13 +208,13 @@ final class ExecutionLifecycleContractTest extends TestCase
     {
         $executor = new CountingExecutor(fn (ExecutionRequest $r): ExecutionResult => $this->completed($r));
         $service  = new TaskExecutionService($executor, $this->store, null, 'chat-agent');
-        $request  = new ExecutionRequest(A2aMessage::text('hi', 'ctx', 'm-1'), taskId: 't-1');
+        $request  = new ExecutionRequest(Message::text('hi', 'ctx', 'm-1'), taskId: 't-1');
 
         $first  = $service->run($request);
         $second = $service->run($request);
 
         self::assertSame(1, $executor->calls);
-        self::assertSame(A2aTaskState::Completed, $second->state);
+        self::assertSame(TaskState::Completed, $second->state);
         self::assertSame($first->text(), $second->text());
         self::assertArrayNotHasKey('attempts', $second->metadata);
     }
@@ -224,16 +224,16 @@ final class ExecutionLifecycleContractTest extends TestCase
     {
         // The winner's record already exists in the inner store.
         $this->store->create('t-1', 'ctx', 'chat-agent', 'hi', 'm-1');
-        $this->store->transition('t-1', A2aTaskState::Working);
-        $this->store->transition('t-1', A2aTaskState::Completed, 'winner answer');
+        $this->store->transition('t-1', TaskState::Working);
+        $this->store->transition('t-1', TaskState::Completed, 'winner answer');
 
         $executor = new CountingExecutor(fn (ExecutionRequest $r): ExecutionResult => $this->completed($r));
         $service  = new TaskExecutionService($executor, $this->raceLosingStore(), null, 'chat-agent');
 
-        $result = $service->run(new ExecutionRequest(A2aMessage::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
+        $result = $service->run(new ExecutionRequest(Message::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
 
         self::assertSame(0, $executor->calls);
-        self::assertSame(A2aTaskState::Completed, $result->state);
+        self::assertSame(TaskState::Completed, $result->state);
         self::assertSame('winner answer', $result->text());
     }
 
@@ -249,10 +249,10 @@ final class ExecutionLifecycleContractTest extends TestCase
         );
 
         // Submitted: immediate cancel is an actual transition → notify.
-        $service->submit(new ExecutionRequest(A2aMessage::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
+        $service->submit(new ExecutionRequest(Message::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
         $listener->transitions = [];
         $canceled = $service->requestCancel('t-1');
-        self::assertSame(A2aTaskState::Canceled, $canceled->state);
+        self::assertSame(TaskState::Canceled, $canceled->state);
         self::assertCount(1, $listener->transitions);
 
         // Working: flag only → no state change, no notification.
@@ -267,7 +267,7 @@ final class ExecutionLifecycleContractTest extends TestCase
         $this->claimed();
         $listener2->transitions = [];
         $flagged = $service2->requestCancel('t-1');
-        self::assertSame(A2aTaskState::Working, $flagged->state);
+        self::assertSame(TaskState::Working, $flagged->state);
         self::assertTrue($this->store->isCancelRequested('t-1'));
         self::assertCount(0, $listener2->transitions);
     }
@@ -285,10 +285,10 @@ final class ExecutionLifecycleContractTest extends TestCase
             $handler,
         );
 
-        $result = $service->run(new ExecutionRequest(A2aMessage::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
+        $result = $service->run(new ExecutionRequest(Message::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
 
-        self::assertSame(A2aTaskState::Completed, $result->state);
-        self::assertSame(A2aTaskState::Completed, $this->store->get('t-1')->state);
+        self::assertSame(TaskState::Completed, $result->state);
+        self::assertSame(TaskState::Completed, $this->store->get('t-1')->state);
         self::assertNotSame([], $handler->failures);
         self::assertSame('transition', $handler->failures[0][1]);
         // §9 floor: the failure is also recorded durably on the record.
@@ -305,10 +305,10 @@ final class ExecutionLifecycleContractTest extends TestCase
             'chat-agent',
         );
 
-        $result = $service->run(new ExecutionRequest(A2aMessage::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
+        $result = $service->run(new ExecutionRequest(Message::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
 
-        self::assertSame(A2aTaskState::Completed, $result->state);
-        self::assertSame(A2aTaskState::Completed, $this->store->get('t-1')->state);
+        self::assertSame(TaskState::Completed, $result->state);
+        self::assertSame(TaskState::Completed, $this->store->get('t-1')->state);
         self::assertContains('listener_failure', $this->historyTypes('t-1'));
     }
 
@@ -322,10 +322,10 @@ final class ExecutionLifecycleContractTest extends TestCase
             'chat-agent',
         );
 
-        $result = $service->run(new ExecutionRequest(A2aMessage::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
+        $result = $service->run(new ExecutionRequest(Message::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
 
-        self::assertSame(A2aTaskState::Completed, $result->state);
-        self::assertSame(A2aTaskState::Completed, $this->store->get('t-1')->state);
+        self::assertSame(TaskState::Completed, $result->state);
+        self::assertSame(TaskState::Completed, $this->store->get('t-1')->state);
     }
 
     #[Test]
@@ -344,7 +344,7 @@ final class ExecutionLifecycleContractTest extends TestCase
 
         $done = $service->executeRecord($record, $downstream);
 
-        self::assertSame(A2aTaskState::Completed, $done->state);
+        self::assertSame(TaskState::Completed, $done->state);
         self::assertCount(2, $downstream->events);
         self::assertContains('listener_failure', $this->historyTypes('t-1'));
         $hooks = array_map(static fn (array $failure): string => $failure[1], $handler->failures);
@@ -369,10 +369,10 @@ final class ExecutionLifecycleContractTest extends TestCase
             $handler,
         );
 
-        $result = $service->run(new ExecutionRequest(A2aMessage::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
+        $result = $service->run(new ExecutionRequest(Message::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
 
-        self::assertSame(A2aTaskState::Completed, $result->state);
-        self::assertSame(A2aTaskState::Completed, $this->store->get('t-1')->state);
+        self::assertSame(TaskState::Completed, $result->state);
+        self::assertSame(TaskState::Completed, $this->store->get('t-1')->state);
     }
 
     #[Test]
@@ -385,7 +385,7 @@ final class ExecutionLifecycleContractTest extends TestCase
         $executor = new CountingExecutor(fn (ExecutionRequest $r): ExecutionResult => $this->completed($r));
         $service  = new TaskExecutionService($executor, $this->raceLosingStore(), null, 'chat-agent');
 
-        $record = $service->submit(new ExecutionRequest(A2aMessage::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
+        $record = $service->submit(new ExecutionRequest(Message::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
 
         self::assertSame('t-1', $record->taskId);
         self::assertSame(0, $executor->calls);
@@ -402,7 +402,7 @@ final class ExecutionLifecycleContractTest extends TestCase
             'chat-agent',
         );
 
-        $record = $service->submit(new ExecutionRequest(A2aMessage::text('hi again', 'ctx', 'm-1'), taskId: 't-other'));
+        $record = $service->submit(new ExecutionRequest(Message::text('hi again', 'ctx', 'm-1'), taskId: 't-other'));
 
         self::assertSame('t-1', $record->taskId);
     }
@@ -412,7 +412,7 @@ final class ExecutionLifecycleContractTest extends TestCase
     {
         $executor = new CountingExecutor(fn (ExecutionRequest $r): ExecutionResult => $this->completed($r));
         $service  = new TaskExecutionService($executor, new MissRacingStore($this->store), null, 'chat-agent');
-        $request  = new ExecutionRequest(A2aMessage::text('hi', 'ctx', 'm-1'), taskId: 't-1');
+        $request  = new ExecutionRequest(Message::text('hi', 'ctx', 'm-1'), taskId: 't-1');
 
         try {
             $service->submit($request);
@@ -441,7 +441,7 @@ final class ExecutionLifecycleContractTest extends TestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('create exploded');
-        $service->submit(new ExecutionRequest(A2aMessage::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
+        $service->submit(new ExecutionRequest(Message::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
     }
 
     #[Test]
@@ -456,7 +456,7 @@ final class ExecutionLifecycleContractTest extends TestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('save exploded');
-        $service->run(new ExecutionRequest(A2aMessage::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
+        $service->run(new ExecutionRequest(Message::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
     }
 
     #[Test]
@@ -489,7 +489,7 @@ final class ExecutionLifecycleContractTest extends TestCase
         );
 
         try {
-            $service->submit(new ExecutionRequest(A2aMessage::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
+            $service->submit(new ExecutionRequest(Message::text('hi', 'ctx', 'm-1'), taskId: 't-1'));
             self::fail('expected RuntimeException');
         } catch (RuntimeException) {
         }
@@ -511,8 +511,8 @@ final class ExecutionLifecycleContractTest extends TestCase
         return new ExecutionResult(
             $request->taskId ?? 't-1',
             $request->message->contextId,
-            A2aTaskState::Completed,
-            messages: [A2aMessage::text('answer', $request->message->contextId)],
+            TaskState::Completed,
+            messages: [Message::text('answer', $request->message->contextId)],
         );
     }
 
@@ -591,7 +591,7 @@ final class ExecutionLifecycleContractTest extends TestCase
             }
 
             #[Override]
-            public function transition(string $taskId, A2aTaskState $next, string $text = '', ?string $error = null): TaskRecord
+            public function transition(string $taskId, TaskState $next, string $text = '', ?string $error = null): TaskRecord
             {
                 return $this->inner->transition($taskId, $next, $text, $error);
             }
@@ -746,7 +746,7 @@ final class EventEmittingExecutor implements AgentExecutorInterface
             (string) $request->taskId,
             $request->message->contextId,
             \A2aForge\Core\ExecutionEventType::Message,
-            message: A2aMessage::text('step one', $request->message->contextId),
+            message: Message::text('step one', $request->message->contextId),
         ));
         $events?->onEvent(new \A2aForge\Core\ExecutionEvent(
             (string) $request->taskId,
@@ -757,8 +757,8 @@ final class EventEmittingExecutor implements AgentExecutorInterface
         return new ExecutionResult(
             (string) $request->taskId,
             $request->message->contextId,
-            A2aTaskState::Completed,
-            messages: [A2aMessage::text('answer', $request->message->contextId)],
+            TaskState::Completed,
+            messages: [Message::text('answer', $request->message->contextId)],
         );
     }
 }
@@ -831,7 +831,7 @@ abstract class DelegatingTaskStore implements TaskStoreInterface
     }
 
     #[Override]
-    public function transition(string $taskId, A2aTaskState $next, string $text = '', ?string $error = null): TaskRecord
+    public function transition(string $taskId, TaskState $next, string $text = '', ?string $error = null): TaskRecord
     {
         return $this->inner->transition($taskId, $next, $text, $error);
     }
@@ -941,7 +941,7 @@ final class ExplodingSaveStore extends DelegatingTaskStore
 final class ExplodingTransitionStore extends DelegatingTaskStore
 {
     #[Override]
-    public function transition(string $taskId, A2aTaskState $next, string $text = '', ?string $error = null): TaskRecord
+    public function transition(string $taskId, TaskState $next, string $text = '', ?string $error = null): TaskRecord
     {
         throw new RuntimeException('transition exploded');
     }

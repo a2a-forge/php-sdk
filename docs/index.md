@@ -144,7 +144,7 @@ graph TB
         Tasks["TaskExecutionService"]
         Worker["TaskWorker"]
         StoreIf["TaskStoreInterface"]
-        Messages["A2aMessage / A2aTaskState"]
+        Messages["Message / TaskState"]
     end
 
     App --> Mezzio

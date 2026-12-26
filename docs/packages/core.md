@@ -16,8 +16,8 @@ PSR, no HTTP client, and no persistence dependency. It requires only PHP ≥
 | `ExecutionEvent` | Streaming event DTO |
 | `TaskExecutionService` | Coordinates execution, store writes, state transitions |
 | `TaskWorker` | Claim/execute/release loop |
-| `A2aMessage` | Protocol message factory |
-| `A2aTaskState` | Nine-state task lifecycle enum |
+| `Message` | Protocol message factory |
+| `TaskState` | Nine-state task lifecycle enum |
 | `TaskStoreInterface` | Pluggable task persistence contract |
 | `InMemoryTaskStore` | Reference in-memory implementation |
 | `AgentCardData`, `SkillData` | Agent card and skill DTOs |
@@ -32,7 +32,7 @@ composer require a2a-forge/core:^1.0
 ## Usage example
 
 ```php
-use A2aForge\Core\A2aMessage;
+use A2aForge\Core\Message;
 use A2aForge\Core\ExecutionRequest;
 use A2aForge\Core\TaskExecutionService;
 use A2aForge\Core\InMemoryTaskStore;
@@ -46,7 +46,7 @@ $service = new TaskExecutionService(
 );
 
 $task = $service->submit(new ExecutionRequest(
-    message: A2aMessage::text('Hello', 'ctx-1'),
+    message: Message::text('Hello', 'ctx-1'),
     taskId: 'task-1',
 ));
 ```

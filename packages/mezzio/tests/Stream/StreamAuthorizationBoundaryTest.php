@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace A2aForge\Mezzio\Tests\Stream;
 
 use A2aForge\Core\A2aProtocol;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\ExecutionEvent;
 use A2aForge\Core\ExecutionEventType;
 use A2aForge\Core\InMemoryTaskStore;
@@ -341,9 +341,9 @@ final class StreamAuthorizationBoundaryTest extends TestCase
             'sub-9',
             'ctx-9',
             ExecutionEventType::StateChanged,
-            state: A2aTaskState::Working,
+            state: TaskState::Working,
         ));
-        $this->tasks->transition('sub-9', A2aTaskState::Working);
+        $this->tasks->transition('sub-9', TaskState::Working);
 
         $response = $this->pipe(
             true,
@@ -413,9 +413,9 @@ final class StreamAuthorizationBoundaryTest extends TestCase
             'sub-9',
             'ctx-9',
             ExecutionEventType::StateChanged,
-            state: A2aTaskState::Working,
+            state: TaskState::Working,
         ));
-        $this->tasks->transition('sub-9', A2aTaskState::Working);
+        $this->tasks->transition('sub-9', TaskState::Working);
 
         $response = $this->pipe(
             true,

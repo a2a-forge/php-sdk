@@ -8,12 +8,11 @@ use A2aForge\Client\Protocol\AgentCardDiscovery;
 use A2aForge\Client\Protocol\ClientConfig;
 use A2aForge\Client\Protocol\JsonRpcA2aClient;
 use A2aForge\Core\A2aError;
-use A2aForge\Core\A2aMessage;
-use A2aForge\Core\A2aTaskState;
 use A2aForge\Core\AgentExecutorInterface;
-use A2aForge\Core\ExecutionEventSink;
 use A2aForge\Core\ExecutionRequest;
 use A2aForge\Core\ExecutionResult;
+use A2aForge\Core\Message;
+use A2aForge\Core\TaskState;
 use Override;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
@@ -63,8 +62,8 @@ final class CoordinatorExecutor implements AgentExecutorInterface
             return new ExecutionResult(
                 $taskId,
                 $contextId,
-                A2aTaskState::Failed,
-                [A2aMessage::text($message, $contextId)],
+                TaskState::Failed,
+                [Message::text($message, $contextId)],
                 error: A2aError::internalError($message),
             );
         }
@@ -72,16 +71,16 @@ final class CoordinatorExecutor implements AgentExecutorInterface
         $client = new JsonRpcA2aClient($this->researcherConfig, $this->http, $this->requests, $this->streams);
 
         $remote = $client->sendMessage(
-            new ExecutionRequest(A2aMessage::text($input, $contextId)),
+            new ExecutionRequest(Message::text($input, $contextId)),
             self::BUDGET_SECONDS,
         );
 
-        if ($remote->state === A2aTaskState::Completed) {
+        if ($remote->state === TaskState::Completed) {
             return new ExecutionResult(
                 $taskId,
                 $contextId,
-                A2aTaskState::Completed,
-                [A2aMessage::text('coordinator via ' . $card->name . ': ' . $remote->text(), $contextId)],
+                TaskState::Completed,
+                [Message::text('coordinator via ' . $card->name . ': ' . $remote->text(), $contextId)],
             );
         }
 
@@ -90,8 +89,8 @@ final class CoordinatorExecutor implements AgentExecutorInterface
         return new ExecutionResult(
             $taskId,
             $contextId,
-            A2aTaskState::Failed,
-            [A2aMessage::text($message, $contextId)],
+            TaskState::Failed,
+            [Message::text($message, $contextId)],
             error: A2aError::internalError($message),
         );
     }

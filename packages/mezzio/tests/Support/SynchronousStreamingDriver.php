@@ -29,7 +29,7 @@ final class SynchronousStreamingDriver implements StreamingTaskDriverInterface
         // (run() would treat the submit as an idempotent hit and
         // return without executing). Continued turns go through
         // run(), whose duplicate-task path drives the new turn.
-        if ($record->state === \A2aForge\Core\A2aTaskState::Submitted) {
+        if ($record->state === \A2aForge\Core\TaskState::Submitted) {
             $service->executeRecord($record);
         } else {
             $service->run($request);

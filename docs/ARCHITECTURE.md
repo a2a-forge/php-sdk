@@ -38,8 +38,8 @@ integration, a framework, or a host. There are no cycles.
 
 ## What belongs in CORE
 
-- Protocol vocabulary: `A2aProtocol` constants, `A2aMessage`, `AgentCardData`,
-  `SkillData`, `A2aError`, `A2aTaskState` (nine states + transition matrix).
+- Protocol vocabulary: `A2aProtocol` constants, `Message`, `AgentCardData`,
+  `SkillData`, `A2aError`, `TaskState` (nine states + transition matrix).
 - Execution contracts: `ExecutionRequest`, `ExecutionResult`,
   `ExecutionEvent`/`ExecutionEventType`/`ExecutionEventSink`,
   `AgentExecutorInterface`, `ResumableAgentExecutorInterface`.

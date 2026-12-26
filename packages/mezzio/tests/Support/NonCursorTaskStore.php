@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace A2aForge\Mezzio\Tests\Support;
 
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\ExecutionEvent;
 use A2aForge\Core\ExecutionResult;
 use A2aForge\Core\InMemoryTaskStore;
@@ -73,7 +73,7 @@ final class NonCursorTaskStore implements TaskStoreInterface
     }
 
     #[Override]
-    public function transition(string $taskId, A2aTaskState $next, string $text = '', ?string $error = null): TaskRecord
+    public function transition(string $taskId, TaskState $next, string $text = '', ?string $error = null): TaskRecord
     {
         return $this->inner->transition($taskId, $next, $text, $error);
     }

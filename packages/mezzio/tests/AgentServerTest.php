@@ -8,7 +8,7 @@ use A2aForge\Core\AgentCardData;
 use A2aForge\Core\AgentCardProviderInterface;
 use A2aForge\Core\AgentExecutorInterface;
 use A2aForge\Core\AgentMismatchException;
-use A2aForge\Core\A2aMessage;
+use A2aForge\Core\Message;
 use A2aForge\Core\ExecutionRequest;
 use A2aForge\Core\InMemoryTaskStore;
 use A2aForge\Core\StaticAgentCardProvider;
@@ -100,7 +100,7 @@ final class AgentServerTest extends TestCase
         self::assertInstanceOf(AgentCardHandler::class, $server->agentCardHandler());
 
         $result = $server->executionService()->run(new ExecutionRequest(
-            A2aMessage::text('hi', 'ctx-1', 'm-1'),
+            Message::text('hi', 'ctx-1', 'm-1'),
             taskId: 'task-1',
         ));
 
@@ -118,7 +118,7 @@ final class AgentServerTest extends TestCase
         self::assertInstanceOf(AgentCardHandler::class, $server->agentCardHandler());
 
         $result = $server->executionService()->run(new ExecutionRequest(
-            A2aMessage::text('hi', 'ctx-1', 'm-1'),
+            Message::text('hi', 'ctx-1', 'm-1'),
             taskId: 'task-1',
         ));
 

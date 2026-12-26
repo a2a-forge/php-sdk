@@ -13,8 +13,8 @@ declare(strict_types=1);
 use A2aForge\Core\AgentExecutorInterface;
 use A2aForge\Core\ExecutionRequest;
 use A2aForge\Core\ExecutionResult;
-use A2aForge\Core\A2aMessage;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\Message;
+use A2aForge\Core\TaskState;
 
 final class MyAgentExecutor implements AgentExecutorInterface
 {
@@ -29,7 +29,7 @@ final class MyAgentExecutor implements AgentExecutorInterface
             $sink(new ExecutionResult(
                 taskId: $request->taskId(),
                 contextId: $request->contextId(),
-                state: A2aTaskState::Working,
+                state: TaskState::Working,
             ));
         }
 
@@ -39,8 +39,8 @@ final class MyAgentExecutor implements AgentExecutorInterface
         return new ExecutionResult(
             taskId: $request->taskId(),
             contextId: $request->contextId(),
-            state: A2aTaskState::Completed,
-            messages: [A2aMessage::text($output, $request->contextId())],
+            state: TaskState::Completed,
+            messages: [Message::text($output, $request->contextId())],
         );
     }
 
@@ -79,7 +79,7 @@ try {
     return new ExecutionResult(
         taskId: $request->taskId(),
         contextId: $request->contextId(),
-        state: A2aTaskState::Failed,
+        state: TaskState::Failed,
         error: $e->getMessage(),
     );
 }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace A2aForge\Mezzio\Tests\Support;
 
 use A2aForge\Core\A2aError;
-use A2aForge\Core\A2aMessage;
+use A2aForge\Core\Message;
 use A2aForge\Core\ExecutionEvent;
 use A2aForge\Core\ExecutionEventType;
 use A2aForge\Core\InMemoryTaskStore;
@@ -46,7 +46,7 @@ final class StubCursorReader implements TaskEventCursorReaderInterface
                     $taskId,
                     'ctx-1',
                     ExecutionEventType::Message,
-                    message: A2aMessage::text('tick ' . $cursor, 'ctx-1'),
+                    message: Message::text('tick ' . $cursor, 'ctx-1'),
                     sequence: $cursor,
                 ),
             ], $cursor);

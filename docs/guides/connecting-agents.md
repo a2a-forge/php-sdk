@@ -34,10 +34,10 @@ $card = $client->discoverAgentCard();
 ## Step 3: Send a message
 
 ```php
-use A2aForge\Core\A2aMessage;
+use A2aForge\Core\Message;
 
 $response = $client->sendMessage(
-    message: A2aMessage::text('Analyze this document', 'ctx-remote-1'),
+    message: Message::text('Analyze this document', 'ctx-remote-1'),
     taskId: 'task-remote-1',
 );
 ```

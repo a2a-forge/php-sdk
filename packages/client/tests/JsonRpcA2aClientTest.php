@@ -11,9 +11,9 @@ use A2aForge\Client\Protocol\Tests\Support\FakeBoundedClient;
 use A2aForge\Client\Protocol\Tests\Support\FakePsr18Client;
 use A2aForge\Client\Protocol\Tests\Support\FakeTransportException;
 use A2aForge\Client\Protocol\Tests\Support\Responses;
-use A2aForge\Core\A2aMessage;
-use A2aForge\Core\A2aTaskState;
 use A2aForge\Core\ExecutionRequest;
+use A2aForge\Core\Message;
+use A2aForge\Core\TaskState;
 use InvalidArgumentException;
 use Laminas\Diactoros\RequestFactory;
 use Laminas\Diactoros\ResponseFactory;
@@ -59,7 +59,7 @@ final class JsonRpcA2aClientTest extends TestCase
     private static function request(string $text = 'research fragmentation', ?string $taskId = null): ExecutionRequest
     {
         return new ExecutionRequest(
-            A2aMessage::text($text, 'ctx-1', 'msg-1'),
+            Message::text($text, 'ctx-1', 'msg-1'),
             taskId: $taskId,
         );
     }
@@ -116,7 +116,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->sendMessage(self::request());
 
-        self::assertSame(A2aTaskState::Completed, $result->state);
+        self::assertSame(TaskState::Completed, $result->state);
         self::assertSame('task-1', $result->taskId);
         self::assertSame('ctx-1', $result->contextId);
         self::assertSame('fragmentation report', $result->text());
@@ -149,7 +149,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->sendMessage(self::request(), 30.0);
 
-        self::assertSame(A2aTaskState::Completed, $result->state);
+        self::assertSame(TaskState::Completed, $result->state);
         self::assertSame('final answer', $result->text());
         self::assertCount(3, $http->requests);
 
@@ -178,7 +178,7 @@ final class JsonRpcA2aClientTest extends TestCase
         $result = self::client($http)->sendMessage(self::request(), 0.05);
 
         self::assertFalse($result->isTerminal());
-        self::assertSame(A2aTaskState::Working, $result->state);
+        self::assertSame(TaskState::Working, $result->state);
         self::assertSame('task-1', $result->taskId);
         self::assertTrue($result->metadata[JsonRpcA2aClient::META_STILL_RUNNING]);
         self::assertNull($result->error);
@@ -230,7 +230,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->sendMessage(self::request());
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame('', $result->taskId);
         self::assertSame(JsonRpcA2aClient::TRANSPORT_TIMEOUT, $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR]);
         self::assertNotNull($result->error);
@@ -243,7 +243,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->sendMessage(self::request('continue please', 'task-9'));
 
-        self::assertSame(A2aTaskState::Working, $result->state);
+        self::assertSame(TaskState::Working, $result->state);
         self::assertSame('task-9', $result->taskId);
         self::assertTrue($result->metadata[JsonRpcA2aClient::META_STILL_RUNNING]);
         self::assertSame(JsonRpcA2aClient::TRANSPORT_TIMEOUT, $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR]);
@@ -259,7 +259,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->submitTask(self::request(), 'explicit-msg-42');
 
-        self::assertSame(A2aTaskState::Submitted, $result->state);
+        self::assertSame(TaskState::Submitted, $result->state);
 
         $sent = self::decodedRequest($http);
         self::assertSame('explicit-msg-42', $sent['params']['message']['messageId']);
@@ -273,7 +273,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->submitTask(self::request());
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(
             JsonRpcA2aClient::TRANSPORT_CONNECTION,
             $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR],
@@ -287,7 +287,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->getTask('task-1', 'ctx-1');
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(
             JsonRpcA2aClient::TRANSPORT_RESPONSE_TOO_LARGE,
             $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR],
@@ -313,7 +313,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->getTask('nope', 'ctx-1');
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame('nope', $result->taskId);
         self::assertSame(404, $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE]);
         self::assertSame('TASK_NOT_FOUND', $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_REASON]);
@@ -341,7 +341,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->cancelTask('nope', 'ctx-1');
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(-32002, $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE]);
         self::assertSame('TASK_NOT_CANCELABLE', $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_REASON]);
         self::assertSame(400, $result->metadata[JsonRpcA2aClient::META_HTTP_STATUS]);
@@ -363,7 +363,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->getTask('task-1', 'ctx-1');
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(500, $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE]);
         self::assertFalse(array_key_exists(JsonRpcA2aClient::META_REMOTE_ERROR_REASON, $result->metadata));
     }
@@ -377,7 +377,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->getTask('task-1', 'ctx-1');
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(500, $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE]);
         self::assertFalse(array_key_exists(JsonRpcA2aClient::META_REMOTE_ERROR_REASON, $result->metadata));
     }
@@ -400,7 +400,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->getTask('task-1', 'ctx-1');
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame('FIRST_REASON', $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_REASON]);
     }
 
@@ -424,7 +424,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->getTask('ghost', 'ctx-1');
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame('TASK_NOT_FOUND', $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_REASON]);
     }
 
@@ -437,7 +437,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->cancelTask('task-1', 'ctx-1');
 
-        self::assertSame(A2aTaskState::Canceled, $result->state);
+        self::assertSame(TaskState::Canceled, $result->state);
 
         $sent = self::decodedRequest($http);
         self::assertSame('CancelTask', $sent['method']);
@@ -455,7 +455,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->waitForTask('task-1', 'ctx-1', 30.0, 10);
 
-        self::assertSame(A2aTaskState::Completed, $result->state);
+        self::assertSame(TaskState::Completed, $result->state);
         self::assertSame('arrived', $result->text());
         self::assertCount(3, $http->requests);
     }
@@ -474,7 +474,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->waitForTask('task-1', 'ctx-1', 0.05, 10);
 
-        self::assertSame(A2aTaskState::Working, $result->state);
+        self::assertSame(TaskState::Working, $result->state);
         self::assertTrue($result->metadata[JsonRpcA2aClient::META_STILL_RUNNING]);
     }
 
@@ -500,7 +500,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->getTask('task-1', 'ctx-1');
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(
             JsonRpcA2aClient::TRANSPORT_INVALID_RESPONSE,
             $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR],
@@ -514,7 +514,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->sendMessage(self::request());
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(
             JsonRpcA2aClient::TRANSPORT_HTTP_ERROR,
             $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR],
@@ -531,7 +531,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->getTask('task-1', 'ctx-1');
 
-        self::assertSame(A2aTaskState::Completed, $result->state);
+        self::assertSame(TaskState::Completed, $result->state);
         self::assertSame('bare', $result->text());
     }
 
@@ -544,7 +544,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->sendMessage(self::request());
 
-        self::assertSame(A2aTaskState::Completed, $result->state);
+        self::assertSame(TaskState::Completed, $result->state);
         self::assertCount(1, $http->requests);
     }
 
@@ -563,12 +563,12 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->sendMessage(self::request());
 
-        self::assertSame(A2aTaskState::Completed, $result->state);
+        self::assertSame(TaskState::Completed, $result->state);
         self::assertSame('task-42', $result->taskId);
         self::assertSame('ctx-1', $result->contextId);
         self::assertSame('research: research fragmentation', $result->text());
         self::assertCount(1, $result->messages);
-        self::assertSame('ROLE_AGENT', $result->messages[0]->role);
+        self::assertSame('ROLE_AGENT', $result->messages[0]->role->value);
         self::assertFalse(isset($result->metadata[JsonRpcA2aClient::META_STATE_UNMAPPED]));
         self::assertCount(1, $http->requests);
     }
@@ -588,12 +588,12 @@ final class JsonRpcA2aClientTest extends TestCase
 
         // Request carries no taskId; the wire taskId must come from the message.
         $request = new ExecutionRequest(
-            A2aMessage::text('deep dive', 'ctx-9', 'msg-9'),
+            Message::text('deep dive', 'ctx-9', 'msg-9'),
         );
 
         $result = self::client($http)->sendMessage($request);
 
-        self::assertSame(A2aTaskState::Completed, $result->state);
+        self::assertSame(TaskState::Completed, $result->state);
         self::assertSame('wire-task-7', $result->taskId);
         self::assertSame('ctx-9', $result->contextId);
         self::assertSame('research: deep dive', $result->text());
@@ -613,7 +613,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->sendMessage(self::request('no task id', 'fallback-task'));
 
-        self::assertSame(A2aTaskState::Completed, $result->state);
+        self::assertSame(TaskState::Completed, $result->state);
         self::assertSame('fallback-task', $result->taskId);
         self::assertSame('ctx-8', $result->contextId);
         self::assertSame('research: no task id', $result->text());
@@ -636,7 +636,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->sendMessage(self::request());
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(
             JsonRpcA2aClient::TRANSPORT_INVALID_RESPONSE,
             $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR],
@@ -665,7 +665,7 @@ final class JsonRpcA2aClientTest extends TestCase
      */
     #[DataProvider('fa9Matrix')]
     #[Test]
-    public function fa9LossyStateMapping(array $statusOverride, A2aTaskState $expectedState, array $expectedMetadata): void
+    public function fa9LossyStateMapping(array $statusOverride, TaskState $expectedState, array $expectedMetadata): void
     {
         $task = self::task('TASK_STATE_COMPLETED', 'x');
 
@@ -689,7 +689,7 @@ final class JsonRpcA2aClientTest extends TestCase
     }
 
     /**
-     * @return array<string, array{array<string, mixed>, A2aTaskState, array<string, mixed>}>
+     * @return array<string, array{array<string, mixed>, TaskState, array<string, mixed>}>
      */
     public static function fa9Matrix(): array
     {
@@ -699,17 +699,17 @@ final class JsonRpcA2aClientTest extends TestCase
         ];
 
         return [
-            'missing state key' => [['__remove_state' => true], A2aTaskState::Failed, $unmapped('<missing>')],
-            'null state' => [['state' => null], A2aTaskState::Failed, $unmapped('<missing>')],
-            'int state' => [['state' => 42], A2aTaskState::Failed, $unmapped('42')],
-            'bool state' => [['state' => true], A2aTaskState::Failed, $unmapped('true')],
-            'array state' => [['state' => ['weird' => 1]], A2aTaskState::Failed, $unmapped('{"weird":1}')],
-            'empty string state' => [['state' => ''], A2aTaskState::Failed, $unmapped('')],
-            'unknown future state' => [['state' => 'TASK_STATE_FUTURE'], A2aTaskState::Failed, $unmapped('TASK_STATE_FUTURE')],
-            'unspecified state' => [['state' => 'TASK_STATE_UNSPECIFIED'], A2aTaskState::Failed, $unmapped('TASK_STATE_UNSPECIFIED')],
-            'recognized failed has no keys' => [['state' => 'TASK_STATE_FAILED'], A2aTaskState::Failed, []],
-            'recognized completed has no keys' => [['state' => 'TASK_STATE_COMPLETED'], A2aTaskState::Completed, []],
-            'recognized rejected has no keys' => [['state' => 'TASK_STATE_REJECTED'], A2aTaskState::Rejected, []],
+            'missing state key' => [['__remove_state' => true], TaskState::Failed, $unmapped('<missing>')],
+            'null state' => [['state' => null], TaskState::Failed, $unmapped('<missing>')],
+            'int state' => [['state' => 42], TaskState::Failed, $unmapped('42')],
+            'bool state' => [['state' => true], TaskState::Failed, $unmapped('true')],
+            'array state' => [['state' => ['weird' => 1]], TaskState::Failed, $unmapped('{"weird":1}')],
+            'empty string state' => [['state' => ''], TaskState::Failed, $unmapped('')],
+            'unknown future state' => [['state' => 'TASK_STATE_FUTURE'], TaskState::Failed, $unmapped('TASK_STATE_FUTURE')],
+            'unspecified state' => [['state' => 'TASK_STATE_UNSPECIFIED'], TaskState::Failed, $unmapped('TASK_STATE_UNSPECIFIED')],
+            'recognized failed has no keys' => [['state' => 'TASK_STATE_FAILED'], TaskState::Failed, []],
+            'recognized completed has no keys' => [['state' => 'TASK_STATE_COMPLETED'], TaskState::Completed, []],
+            'recognized rejected has no keys' => [['state' => 'TASK_STATE_REJECTED'], TaskState::Rejected, []],
         ];
     }
 
@@ -723,7 +723,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->getTask('task-1', 'ctx-1');
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(str_repeat('X', 256), $result->metadata[JsonRpcA2aClient::META_REMOTE_STATE_RAW]);
     }
 
@@ -755,7 +755,7 @@ final class JsonRpcA2aClientTest extends TestCase
         ]);
 
         $request = new ExecutionRequest(
-            A2aMessage::text('hi', 'ctx-1', 'msg-9'),
+            Message::text('hi', 'ctx-1', 'msg-9'),
             acceptedOutputModes: ['text/plain', 'application/json'],
         );
 
@@ -783,7 +783,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->getTask('missing-task', 'ctx-1');
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(-32001, $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE]);
         self::assertSame('TASK_NOT_FOUND', $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_REASON]);
     }
@@ -803,7 +803,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->getTask('missing-task', 'ctx-1');
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(-32001, $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE]);
         self::assertFalse(array_key_exists(JsonRpcA2aClient::META_REMOTE_ERROR_REASON, $result->metadata));
     }
@@ -822,7 +822,7 @@ final class JsonRpcA2aClientTest extends TestCase
 
         $result = self::client($http)->getTask('missing-task', 'ctx-1');
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(-32001, $result->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_CODE]);
         self::assertFalse(array_key_exists(JsonRpcA2aClient::META_REMOTE_ERROR_REASON, $result->metadata));
     }

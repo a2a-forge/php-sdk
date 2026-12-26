@@ -34,7 +34,7 @@ Protocol messages and agent cards are validated strictly:
 
 - `AgentCardData` — required fields, URL formats, skill definitions
 - `ExecutionRequest` — non-null message, valid task ID format
-- `A2aMessage` — non-empty text, valid context ID
+- `Message` — non-empty text, valid context ID
 
 Validation failures throw typed exceptions immediately, never silently
 coerce invalid data.

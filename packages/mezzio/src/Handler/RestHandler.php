@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace A2aForge\Mezzio\Handler;
 
 use A2aForge\Core\A2aError;
-use A2aForge\Core\A2aMessage;
+use A2aForge\Core\Message;
 use A2aForge\Core\A2aProtocol;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\TaskState;
 use A2aForge\Mezzio\A2aObjectFactory;
 use A2aForge\Mezzio\VersionNegotiator;
 use A2aForge\Core\ExecutionRequest;
@@ -180,19 +180,12 @@ final readonly class RestHandler implements RequestHandlerInterface
         // Spec 4.1.6: message:send returns a Message when the operation
         // completes immediately with an agent response; returns a Task
         // for async or non-terminal outcomes (e.g. Failed, InputRequired).
-        if ($result->state === A2aTaskState::Completed && $result->messages !== []) {
-            $message = $result->messages[0];
+        if ($result->state === TaskState::Completed) {
+            $message = $this->objects->messageFromExecutionResult($result, $result->taskId);
 
-            return $this->json(['message' => $this->objects->wireMessage(
-                new A2aMessage(
-                    $message->messageId,
-                    $message->contextId,
-                    $message->parts,
-                    A2aProtocol::ROLE_AGENT,
-                    $message->metadata,
-                ),
-                $result->taskId,
-            )]);
+            if ($message !== null) {
+                return $this->json(['message' => $message]);
+            }
         }
 
         return $this->json(['task' => $this->objects->taskFromExecutionResult($result)]);
@@ -303,10 +296,24 @@ final readonly class RestHandler implements RequestHandlerInterface
         $rawContextId = $message['contextId'] ?? $body['contextId'] ?? null;
         $contextId    = is_string($rawContextId) && $rawContextId !== ''
             ? $rawContextId
-            : A2aMessage::newId();
+            : Message::newId();
+
+        $protocolMessage = \A2aForge\Core\MessageJsonCodec::decode($message);
+        if ($protocolMessage->contextId === null) {
+            $protocolMessage = new \A2aForge\Core\Message(
+                messageId: $protocolMessage->messageId,
+                role: $protocolMessage->role,
+                parts: $protocolMessage->parts,
+                contextId: $contextId,
+                taskId: $protocolMessage->taskId,
+                metadata: $protocolMessage->metadata,
+                extensions: $protocolMessage->extensions,
+                referenceTaskIds: $protocolMessage->referenceTaskIds,
+            );
+        }
 
         return new ExecutionRequest(
-            A2aMessage::text($text, $contextId, $this->messageId($body)),
+            $protocolMessage,
             taskId: $this->resolveTaskId($message),
         );
     }
@@ -334,7 +341,7 @@ final readonly class RestHandler implements RequestHandlerInterface
             throw A2aError::taskNotFound($rawTaskId);
         }
 
-        return A2aMessage::newId();
+        return Message::newId();
     }
 
     /**

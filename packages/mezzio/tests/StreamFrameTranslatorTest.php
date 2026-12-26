@@ -4,8 +4,15 @@ declare(strict_types=1);
 
 namespace A2aForge\Mezzio\Tests;
 
-use A2aForge\Core\A2aMessage;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\Artifact;
+use A2aForge\Core\DataPart;
+use A2aForge\Core\Message;
+use A2aForge\Core\PartJsonCodec;
+use A2aForge\Core\RawFilePart;
+use A2aForge\Core\Role;
+use A2aForge\Core\TaskState;
+use A2aForge\Core\TextPart;
+use A2aForge\Core\UrlFilePart;
 use A2aForge\Core\ExecutionEvent;
 use A2aForge\Core\ExecutionEventType;
 use A2aForge\Mezzio\A2aObjectFactory;
@@ -27,11 +34,11 @@ final class StreamFrameTranslatorTest extends TestCase
         $objects    = new A2aObjectFactory();
 
         $cases = [
-            [ExecutionEventType::StateChanged, A2aTaskState::Working, 'TASK_STATE_WORKING'],
-            [ExecutionEventType::Working, A2aTaskState::Working, 'TASK_STATE_WORKING'],
-            [ExecutionEventType::Completed, A2aTaskState::Completed, 'TASK_STATE_COMPLETED'],
-            [ExecutionEventType::Failed, A2aTaskState::Failed, 'TASK_STATE_FAILED'],
-            [ExecutionEventType::Canceled, A2aTaskState::Canceled, 'TASK_STATE_CANCELED'],
+            [ExecutionEventType::StateChanged, TaskState::Working, 'TASK_STATE_WORKING'],
+            [ExecutionEventType::Working, TaskState::Working, 'TASK_STATE_WORKING'],
+            [ExecutionEventType::Completed, TaskState::Completed, 'TASK_STATE_COMPLETED'],
+            [ExecutionEventType::Failed, TaskState::Failed, 'TASK_STATE_FAILED'],
+            [ExecutionEventType::Canceled, TaskState::Canceled, 'TASK_STATE_CANCELED'],
         ];
 
         foreach ($cases as [$type, $state, $expected]) {
@@ -53,7 +60,7 @@ final class StreamFrameTranslatorTest extends TestCase
             't1',
             'c1',
             ExecutionEventType::Message,
-            message: new A2aMessage('t1', 'c1', [['text' => 'hello']], 'agent'),
+            message: new Message('t1', Role::Agent, [['text' => 'hello']], 'c1'),
         ), $objects);
 
         self::assertSame('hello', $frame['artifactUpdate']['artifact']['parts'][0]['text']);
@@ -71,10 +78,10 @@ final class StreamFrameTranslatorTest extends TestCase
             't1',
             'c1',
             ExecutionEventType::ArtifactUpdate,
-            artifact: ['artifactId' => 'a1', 'parts' => []],
+            artifact: new Artifact('a1', [new TextPart('hello')], 'a1'),
         ), $objects);
 
-        self::assertSame(['artifactId' => 'a1', 'parts' => []], $frame['artifactUpdate']['artifact']);
+        self::assertSame('a1', $frame['artifactUpdate']['artifact']['artifactId']);
         self::assertTrue($frame['artifactUpdate']['lastChunk']);
     }
 
@@ -88,7 +95,7 @@ final class StreamFrameTranslatorTest extends TestCase
             't1',
             'c1',
             ExecutionEventType::Message,
-            message: new A2aMessage('m1', 'c1', [['text' => 'foo'], ['text' => 'bar']], 'agent'),
+            message: new Message('m1', Role::Agent, [['text' => 'foo'], ['text' => 'bar']], 'c1'),
         ), $objects);
 
         self::assertSame('foobar', $frame['artifactUpdate']['artifact']['parts'][0]['text']);
@@ -101,16 +108,16 @@ final class StreamFrameTranslatorTest extends TestCase
         $translator = new StreamFrameTranslator();
         $objects    = new A2aObjectFactory();
 
-        $filePart = ['file' => ['bytes' => 'aGVsbG8=', 'mimeType' => 'text/plain', 'name' => 'hello.txt']];
+        $filePart = new RawFilePart('hello', null, 'hello.txt', 'text/plain');
         $frame    = $translator->toFrame(new ExecutionEvent(
             't1',
             'c1',
             ExecutionEventType::Message,
-            message: new A2aMessage('m1', 'c1', [$filePart], 'agent'),
+            message: new Message('m1', Role::Agent, [$filePart], 'c1', 't1'),
         ), $objects);
 
         self::assertArrayNotHasKey('artifactUpdate', $frame);
-        self::assertSame([$filePart], $frame['message']['parts']);
+        self::assertSame([PartJsonCodec::encode($filePart)], $frame['message']['parts']);
         self::assertSame('m1', $frame['message']['messageId']);
         self::assertSame('ROLE_AGENT', $frame['message']['role']);
         self::assertSame('t1', $frame['message']['taskId']);
@@ -122,15 +129,15 @@ final class StreamFrameTranslatorTest extends TestCase
         $translator = new StreamFrameTranslator();
         $objects    = new A2aObjectFactory();
 
-        $dataPart = ['data' => ['key' => 'value', 'count' => 3]];
+        $dataPart = new DataPart(['key' => 'value', 'count' => 3]);
         $frame    = $translator->toFrame(new ExecutionEvent(
             't1',
             'c1',
             ExecutionEventType::Message,
-            message: new A2aMessage('m1', 'c1', [$dataPart], 'user'),
+            message: new Message('m1', Role::User, [$dataPart], 'c1'),
         ), $objects);
 
-        self::assertSame([$dataPart], $frame['message']['parts']);
+        self::assertSame([PartJsonCodec::encode($dataPart)], $frame['message']['parts']);
         self::assertSame('ROLE_USER', $frame['message']['role']);
     }
 
@@ -141,19 +148,20 @@ final class StreamFrameTranslatorTest extends TestCase
         $objects    = new A2aObjectFactory();
 
         $parts = [
-            ['text' => 'see attachments'],
-            ['file' => ['url' => 'https://example.invalid/a.txt', 'mimeType' => 'text/plain']],
-            ['data' => ['k' => 'v']],
+            new TextPart('see attachments'),
+            new UrlFilePart('https://example.invalid/a.txt', null, null, 'text/plain'),
+            new DataPart(['k' => 'v']),
         ];
+        $encodedParts = array_map([PartJsonCodec::class, 'encode'], $parts);
         $frame = $translator->toFrame(new ExecutionEvent(
             't1',
             'c1',
             ExecutionEventType::Message,
-            message: new A2aMessage('m1', 'c1', $parts, 'agent', ['origin' => 'test']),
+            message: new Message('m1', Role::Agent, $parts, 'c1', null, ['origin' => 'test']),
         ), $objects);
 
         self::assertArrayNotHasKey('artifactUpdate', $frame);
-        self::assertSame($parts, $frame['message']['parts']);
+        self::assertSame($encodedParts, $frame['message']['parts']);
         self::assertSame(['origin' => 'test'], $frame['message']['metadata']);
     }
 
@@ -167,7 +175,6 @@ final class StreamFrameTranslatorTest extends TestCase
             't1',
             'c1',
             ExecutionEventType::Message,
-            message: new A2aMessage('m1', 'c1', [], 'agent'),
         ), $objects));
     }
 
@@ -181,7 +188,7 @@ final class StreamFrameTranslatorTest extends TestCase
             't1',
             'c1',
             ExecutionEventType::ArtifactUpdate,
-            artifact: ['artifactId' => 'a1', 'parts' => [['text' => 'chunk-1']]],
+            artifact: new Artifact(artifactId: 'a1', parts: [new TextPart('chunk-1')]),
             artifactAppend: true,
         ), $objects);
 
@@ -199,7 +206,7 @@ final class StreamFrameTranslatorTest extends TestCase
             't1',
             'c1',
             ExecutionEventType::ArtifactUpdate,
-            artifact: ['artifactId' => 'a1', 'parts' => [['text' => 'chunk-2']]],
+            artifact: new Artifact(artifactId: 'a1', parts: [new TextPart('chunk-2')]),
             artifactAppend: true,
             artifactLastChunk: true,
         ), $objects);
@@ -218,7 +225,7 @@ final class StreamFrameTranslatorTest extends TestCase
             't1',
             'c1',
             ExecutionEventType::ArtifactUpdate,
-            artifact: ['artifactId' => 'a1', 'parts' => [['text' => 'part-1']]],
+            artifact: new Artifact(artifactId: 'a1', parts: [new TextPart('part-1')]),
             artifactLastChunk: false,
         ), $objects);
 
@@ -245,7 +252,7 @@ final class StreamFrameTranslatorTest extends TestCase
             $objects,
         ));
         self::assertNull($translator->toFrame(
-            new ExecutionEvent('t1', 'c1', ExecutionEventType::Message, message: new A2aMessage('t1', 'c1', [['text' => '']], 'agent')),
+            new ExecutionEvent('t1', 'c1', ExecutionEventType::Message, message: new Message('t1', Role::Agent, [['text' => '']], 'c1')),
             $objects,
         ));
         self::assertNull($translator->toFrame(

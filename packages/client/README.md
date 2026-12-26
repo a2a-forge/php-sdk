@@ -80,11 +80,9 @@ use A2aForge\Client\Http\GuzzleBoundedHttpClient;
 use A2aForge\Client\Protocol\AgentCardDiscovery;
 use A2aForge\Client\Protocol\ClientConfig;
 use A2aForge\Client\Protocol\JsonRpcA2aClient;
-use A2aForge\Core\A2aMessage;
+use A2aForge\Core\Message;
 use A2aForge\Core\ExecutionRequest;
 use GuzzleHttp\Client as GuzzleClient;
-use Laminas\Diactoros\RequestFactory;
-use Laminas\Diactoros\StreamFactory;
 
 $config = ClientConfig::fromArray([
     'endpoint' => 'http://127.0.0.1:8080/a2a',
@@ -99,7 +97,7 @@ $card = (new AgentCardDiscovery($http, new RequestFactory()))->fetch($config);
 $client = new JsonRpcA2aClient($config, $http, new RequestFactory(), new StreamFactory());
 
 $result = $client->sendMessage(
-    new ExecutionRequest(A2aMessage::text('research fragmentation', 'ctx-1')),
+    new ExecutionRequest(Message::text('research fragmentation', 'ctx-1')),
     budgetSeconds: 120.0, // wait budget; null = single blocking request
 );
 ```

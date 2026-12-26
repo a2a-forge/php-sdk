@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace A2aForge\Core\Tests;
 
-use A2aForge\Core\A2aMessage;
+use A2aForge\Core\MessageJsonCodec;
+use A2aForge\Core\Message;
 use A2aForge\Core\AgentExecutorInterface;
 use A2aForge\Core\ExecutionEvent;
 use A2aForge\Core\ExecutionEventSink;
@@ -13,7 +14,7 @@ use A2aForge\Core\ExecutionRequest;
 use A2aForge\Core\ExecutionResult;
 use A2aForge\Core\TaskExecutionService;
 use A2aForge\Core\TaskLifecycleListener;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\TaskRecord;
 use A2aForge\Core\InMemoryTaskStore;
 use PHPUnit\Framework\Attributes\Test;
@@ -31,15 +32,15 @@ final class ExecutionContractTest extends TestCase
     #[Test]
     public function messageTextReadsFirstTextPart(): void
     {
-        $message = A2aMessage::fromArray([
+        $message = MessageJsonCodec::decode([
             'messageId' => 'm1',
             'contextId' => 'c1',
-            'role'      => 'user',
+            'role'      => 'ROLE_USER',
             'parts'     => [['data' => ['x' => 1]], ['text' => 'hello']],
         ]);
 
         self::assertSame('hello', $message->plainText());
-        self::assertSame('', A2aMessage::text('', 'c1')->plainText());
+        self::assertSame('', Message::text('', 'c1')->plainText());
     }
 
     #[Test]
@@ -51,7 +52,7 @@ final class ExecutionContractTest extends TestCase
         $second = $service->submit($this->request('m-1'));
 
         self::assertSame($first->taskId, $second->taskId);
-        self::assertSame(A2aTaskState::Submitted, $first->state);
+        self::assertSame(TaskState::Submitted, $first->state);
     }
 
     #[Test]
@@ -64,7 +65,7 @@ final class ExecutionContractTest extends TestCase
 
         self::assertTrue($result->isTerminal());
         self::assertSame('answer: hi', $result->text());
-        self::assertSame(A2aTaskState::Completed, $store->get($result->taskId)->state);
+        self::assertSame(TaskState::Completed, $store->get($result->taskId)->state);
     }
 
     #[Test]
@@ -82,7 +83,7 @@ final class ExecutionContractTest extends TestCase
 
         $done = $service->executeRecord($claimed);
 
-        self::assertSame(A2aTaskState::Completed, $done->state);
+        self::assertSame(TaskState::Completed, $done->state);
         self::assertSame('answer: hi', $done->text);
     }
 
@@ -102,7 +103,7 @@ final class ExecutionContractTest extends TestCase
 
         $done = $service->executeRecord($claimed);
 
-        self::assertSame(A2aTaskState::Canceled, $done->state);
+        self::assertSame(TaskState::Canceled, $done->state);
     }
 
     #[Test]
@@ -134,7 +135,7 @@ final class ExecutionContractTest extends TestCase
 
         self::assertNotEmpty($listener->prepared);
         self::assertNotEmpty($listener->transitions);
-        self::assertSame(A2aTaskState::Completed, $listener->transitions[array_key_last($listener->transitions)]->state);
+        self::assertSame(TaskState::Completed, $listener->transitions[array_key_last($listener->transitions)]->state);
     }
 
     #[Test]
@@ -145,7 +146,7 @@ final class ExecutionContractTest extends TestCase
 
         $done = $service->executeRecord($record);
 
-        self::assertSame(A2aTaskState::Working, $done->state);
+        self::assertSame(TaskState::Working, $done->state);
     }
 
     private function service(AgentExecutorInterface $executor): TaskExecutionService
@@ -155,7 +156,7 @@ final class ExecutionContractTest extends TestCase
 
     private function request(string $messageId): ExecutionRequest
     {
-        return new ExecutionRequest(A2aMessage::text('hi', 'ctx-1', $messageId));
+        return new ExecutionRequest(Message::text('hi', 'ctx-1', $messageId));
     }
 }
 
@@ -167,8 +168,8 @@ final class OkExecutor implements AgentExecutorInterface
         return new ExecutionResult(
             $request->taskId ?? 'generated',
             $request->message->contextId,
-            A2aTaskState::Completed,
-            messages: [A2aMessage::text('answer: hi', $request->message->contextId)],
+            TaskState::Completed,
+            messages: [Message::text('answer: hi', $request->message->contextId)],
         );
     }
 }
@@ -181,14 +182,14 @@ final class EmittingExecutor implements AgentExecutorInterface
             $request->taskId ?? 'generated',
             $request->message->contextId,
             ExecutionEventType::StateChanged,
-            state: A2aTaskState::Working,
+            state: TaskState::Working,
         ));
 
         return new ExecutionResult(
             $request->taskId ?? 'generated',
             $request->message->contextId,
-            A2aTaskState::Completed,
-            messages: [A2aMessage::text('answer: hi', $request->message->contextId)],
+            TaskState::Completed,
+            messages: [Message::text('answer: hi', $request->message->contextId)],
         );
     }
 }
@@ -200,7 +201,7 @@ final class WorkingForeverExecutor implements AgentExecutorInterface
         return new ExecutionResult(
             $request->taskId ?? 'generated',
             $request->message->contextId,
-            A2aTaskState::Working,
+            TaskState::Working,
         );
     }
 }

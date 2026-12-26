@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace A2aForge\Mezzio\Handler;
 
 use A2aForge\Core\A2aError;
-use A2aForge\Core\A2aMessage;
+use A2aForge\Core\Message;
 use A2aForge\Core\A2aProtocol;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\TaskEventCursorReaderInterface;
 use A2aForge\Mezzio\A2aObjectFactory;
 use A2aForge\Mezzio\VersionNegotiator;
@@ -174,19 +174,12 @@ final readonly class JsonRpcHandler implements RequestHandlerInterface
         // Spec 4.1.6: message:send returns a Message when the operation
         // completes immediately with an agent response; returns a Task
         // for async or non-terminal outcomes (e.g. Failed, InputRequired).
-        if ($result->state === A2aTaskState::Completed && $result->messages !== []) {
-            $message = $result->messages[0];
+        if ($result->state === TaskState::Completed) {
+            $message = $this->objects->messageFromExecutionResult($result, $result->taskId);
 
-            return $this->result(['message' => $this->objects->wireMessage(
-                new A2aMessage(
-                    $message->messageId,
-                    $message->contextId,
-                    $message->parts,
-                    A2aProtocol::ROLE_AGENT,
-                    $message->metadata,
-                ),
-                $result->taskId,
-            )], $id);
+            if ($message !== null) {
+                return $this->result(['message' => $message], $id);
+            }
         }
 
         return $this->result(['task' => $this->objects->taskFromExecutionResult($result)], $id);
@@ -355,10 +348,24 @@ final readonly class JsonRpcHandler implements RequestHandlerInterface
         $rawContextId = $message['contextId'] ?? $params['contextId'] ?? null;
         $contextId    = is_string($rawContextId) && $rawContextId !== ''
             ? $rawContextId
-            : A2aMessage::newId();
+            : Message::newId();
+
+        $protocolMessage = \A2aForge\Core\MessageJsonCodec::decode($message);
+        if ($protocolMessage->contextId === null) {
+            $protocolMessage = new \A2aForge\Core\Message(
+                messageId: $protocolMessage->messageId,
+                role: $protocolMessage->role,
+                parts: $protocolMessage->parts,
+                contextId: $contextId,
+                taskId: $protocolMessage->taskId,
+                metadata: $protocolMessage->metadata,
+                extensions: $protocolMessage->extensions,
+                referenceTaskIds: $protocolMessage->referenceTaskIds,
+            );
+        }
 
         return new ExecutionRequest(
-            A2aMessage::text($text, $contextId, $messageId),
+            $protocolMessage,
             taskId: $this->resolveTaskId($message, $contextId),
         );
     }
@@ -389,7 +396,7 @@ final readonly class JsonRpcHandler implements RequestHandlerInterface
             throw A2aError::taskNotFound($rawTaskId);
         }
 
-        return A2aMessage::newId();
+        return Message::newId();
     }
 
     /**

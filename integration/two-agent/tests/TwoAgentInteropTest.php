@@ -10,8 +10,8 @@ use A2aForge\Client\Protocol\AgentCardDiscovery;
 use A2aForge\Client\Protocol\AgentCardDiscoveryException;
 use A2aForge\Client\Protocol\ClientConfig;
 use A2aForge\Client\Protocol\JsonRpcA2aClient;
-use A2aForge\Core\A2aMessage;
-use A2aForge\Core\A2aTaskState;
+use A2aForge\Core\Message;
+use A2aForge\Core\TaskState;
 use A2aForge\Core\ExecutionRequest;
 use A2aForge\Harness\Tests\Support\Processes;
 use GuzzleHttp\Client as GuzzleClient;
@@ -161,10 +161,10 @@ final class TwoAgentInteropTest extends TestCase
         $client     = $this->client($this->clientConfig($researcher['url'] . '/a2a'));
 
         $result = $client->sendMessage(
-            new ExecutionRequest(A2aMessage::text('research fragmentation', 'ctx-block')),
+            new ExecutionRequest(Message::text('research fragmentation', 'ctx-block')),
         );
 
-        self::assertSame(A2aTaskState::Completed, $result->state, $result->text());
+        self::assertSame(TaskState::Completed, $result->state, $result->text());
         self::assertStringContainsString('research: research fragmentation', $result->text());
         self::assertNotSame('', $result->taskId);
     }
@@ -175,17 +175,17 @@ final class TwoAgentInteropTest extends TestCase
         $researcher = $this->startResearcher(withWorker: true);
         $client     = $this->client($this->clientConfig($researcher['url'] . '/a2a'));
 
-        $request = new ExecutionRequest(A2aMessage::text('delay research ports', 'ctx-async', 'msg-dup-1'));
+        $request = new ExecutionRequest(Message::text('delay research ports', 'ctx-async', 'msg-dup-1'));
 
         $first  = $client->submitTask($request);
         $second = $client->submitTask($request, 'msg-dup-1');
 
-        self::assertSame(A2aTaskState::Submitted, $first->state);
+        self::assertSame(TaskState::Submitted, $first->state);
         self::assertSame($first->taskId, $second->taskId, 'Duplicate submit with same messageId must return the same task.');
 
         $final = $client->waitForTask($first->taskId, 'ctx-async', 20.0, 100);
 
-        self::assertSame(A2aTaskState::Completed, $final->state);
+        self::assertSame(TaskState::Completed, $final->state);
         self::assertStringContainsString('research: delay research ports', $final->text());
     }
 
@@ -196,10 +196,10 @@ final class TwoAgentInteropTest extends TestCase
         $client     = $this->client($this->clientConfig($researcher['url'] . '/a2a'));
 
         $submitted = $client->submitTask(
-            new ExecutionRequest(A2aMessage::text('research persistence', 'ctx-persist')),
+            new ExecutionRequest(Message::text('research persistence', 'ctx-persist')),
         );
 
-        self::assertSame(A2aTaskState::Submitted, $submitted->state);
+        self::assertSame(TaskState::Submitted, $submitted->state);
 
         // Restart the server process on the same port + database, then run
         // a worker: the pre-restart submission must still complete.
@@ -211,7 +211,7 @@ final class TwoAgentInteropTest extends TestCase
 
         $final = $client->waitForTask($submitted->taskId, 'ctx-persist', 20.0, 100);
 
-        self::assertSame(A2aTaskState::Completed, $final->state);
+        self::assertSame(TaskState::Completed, $final->state);
         self::assertStringContainsString('research persistence', $final->text());
     }
 
@@ -222,7 +222,7 @@ final class TwoAgentInteropTest extends TestCase
         $client     = $this->client($this->clientConfig($researcher['url'] . '/a2a'));
 
         $submitted = $client->submitTask(
-            new ExecutionRequest(A2aMessage::text('hold research', 'ctx-cancel')),
+            new ExecutionRequest(Message::text('hold research', 'ctx-cancel')),
         );
 
         $deadline = microtime(true) + 10.0;
@@ -230,15 +230,15 @@ final class TwoAgentInteropTest extends TestCase
         do {
             $polled = $client->getTask($submitted->taskId, 'ctx-cancel');
             usleep(100_000);
-        } while ($polled->state !== A2aTaskState::Working && microtime(true) < $deadline);
+        } while ($polled->state !== TaskState::Working && microtime(true) < $deadline);
 
-        self::assertSame(A2aTaskState::Working, $polled->state);
+        self::assertSame(TaskState::Working, $polled->state);
 
         $client->cancelTask($submitted->taskId, 'ctx-cancel');
 
         $final = $client->waitForTask($submitted->taskId, 'ctx-cancel', 15.0, 100);
 
-        self::assertSame(A2aTaskState::Canceled, $final->state);
+        self::assertSame(TaskState::Canceled, $final->state);
     }
 
     #[Test]
@@ -248,13 +248,13 @@ final class TwoAgentInteropTest extends TestCase
         $client     = $this->client($this->clientConfig($researcher['url'] . '/a2a'));
 
         $completed = $client->sendMessage(
-            new ExecutionRequest(A2aMessage::text('research quick', 'ctx-done')),
+            new ExecutionRequest(Message::text('research quick', 'ctx-done')),
         );
-        self::assertSame(A2aTaskState::Completed, $completed->state);
+        self::assertSame(TaskState::Completed, $completed->state);
 
         $cancel = $client->cancelTask($completed->taskId, 'ctx-done');
 
-        self::assertSame(A2aTaskState::Failed, $cancel->state);
+        self::assertSame(TaskState::Failed, $cancel->state);
         self::assertSame(
             'TASK_NOT_CANCELABLE',
             $cancel->metadata[JsonRpcA2aClient::META_REMOTE_ERROR_REASON] ?? null,
@@ -268,7 +268,7 @@ final class TwoAgentInteropTest extends TestCase
         $client     = $this->client($this->clientConfig($researcher['url'] . '/a2a'));
 
         $early = $client->sendMessage(
-            new ExecutionRequest(A2aMessage::text('delay research timelines', 'ctx-budget')),
+            new ExecutionRequest(Message::text('delay research timelines', 'ctx-budget')),
             0.4,
         );
 
@@ -278,7 +278,7 @@ final class TwoAgentInteropTest extends TestCase
 
         $final = $client->waitForTask($early->taskId, 'ctx-budget', 20.0, 100);
 
-        self::assertSame(A2aTaskState::Completed, $final->state);
+        self::assertSame(TaskState::Completed, $final->state);
         self::assertStringContainsString('delay research timelines', $final->text());
     }
 
@@ -292,10 +292,10 @@ final class TwoAgentInteropTest extends TestCase
         ]));
 
         $result = $client->sendMessage(
-            new ExecutionRequest(A2aMessage::text('delegate: research fragmentation', 'ctx-delegate')),
+            new ExecutionRequest(Message::text('delegate: research fragmentation', 'ctx-delegate')),
         );
 
-        self::assertSame(A2aTaskState::Completed, $result->state, $result->text());
+        self::assertSame(TaskState::Completed, $result->state, $result->text());
         self::assertStringContainsString('coordinator via researcher:', $result->text());
         self::assertStringContainsString('research: research fragmentation', $result->text());
     }
@@ -316,10 +316,10 @@ final class TwoAgentInteropTest extends TestCase
         ]));
 
         $result = $client->sendMessage(
-            new ExecutionRequest(A2aMessage::text('delegate: research anything', 'ctx-dead')),
+            new ExecutionRequest(Message::text('delegate: research anything', 'ctx-dead')),
         );
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertStringContainsString('researcher', $result->text());
         // The coordinator answered with a protocol failure, not a
         // transport failure of its own: the client transport was fine.
@@ -333,10 +333,10 @@ final class TwoAgentInteropTest extends TestCase
         $client     = $this->client($this->clientConfig($researcher['url'] . '/a2a'));
 
         $result = $client->sendMessage(
-            new ExecutionRequest(A2aMessage::text('crash now', 'ctx-crash')),
+            new ExecutionRequest(Message::text('crash now', 'ctx-crash')),
         );
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertFalse(isset($result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR]));
     }
 
@@ -347,10 +347,10 @@ final class TwoAgentInteropTest extends TestCase
         $client   = $this->client($this->clientConfig('http://127.0.0.1:' . $deadPort . '/a2a'));
 
         $result = $client->sendMessage(
-            new ExecutionRequest(A2aMessage::text('research anything', 'ctx-nowhere')),
+            new ExecutionRequest(Message::text('research anything', 'ctx-nowhere')),
         );
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(
             JsonRpcA2aClient::TRANSPORT_CONNECTION,
             $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR] ?? null,
@@ -365,7 +365,7 @@ final class TwoAgentInteropTest extends TestCase
 
         $result = $client->getTask('fake-task-1', 'ctx-fake');
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertTrue($result->metadata[JsonRpcA2aClient::META_STATE_UNMAPPED] ?? false);
         self::assertSame(
             'TASK_STATE_FUTURE',
@@ -384,7 +384,7 @@ final class TwoAgentInteropTest extends TestCase
 
         $result = $client->getTask('fake-task-1', 'ctx-fake');
 
-        self::assertSame(A2aTaskState::Failed, $result->state);
+        self::assertSame(TaskState::Failed, $result->state);
         self::assertSame(
             JsonRpcA2aClient::TRANSPORT_RESPONSE_TOO_LARGE,
             $result->metadata[JsonRpcA2aClient::META_TRANSPORT_ERROR] ?? null,
