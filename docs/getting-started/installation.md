@@ -25,19 +25,19 @@ you need:
 
 ```bash
 # Core protocol types — required for everything
-composer require a2a-forge/core:^1.0
+composer require a2a-forge/core:^2.0
 
 # Protocol client (sendMessage, submitTask, getTask, cancelTask, waitForTask)
-composer require a2a-forge/client:^1.0
+composer require a2a-forge/client:^2.0
 
 # Bounded HTTP transport (timeouts, size limits, redirect policy)
-composer require a2a-forge/client-http:^1.0
+composer require a2a-forge/client-http:^2.0
 
 # PDO-SQLite durable task store
-composer require a2a-forge/storage-sqlite:^1.0
+composer require a2a-forge/storage-sqlite:^2.0
 
 # Mezzio/PSR-15 server integration
-composer require a2a-forge/mezzio:^1.0
+composer require a2a-forge/mezzio:^2.0
 ```
 
 ## Dependency graph
@@ -62,8 +62,9 @@ client, no persistence layer. Every other package builds on Core only.
 
 ## Versioning
 
-All packages follow [Semantic Versioning](https://semver.org). The first
-stable release targets version **1.0.1** across all five packages. Stability
+All packages follow [Semantic Versioning](https://semver.org). The upcoming
+**2.0.0** release targets version **2.0.0** across all five packages (the
+currently published line is the prior `1.x`). Stability
 guarantees:
 
 | Component | Stability |

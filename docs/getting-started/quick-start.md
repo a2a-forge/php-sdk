@@ -6,7 +6,7 @@ protocol client, and a single send/poll cycle using only `a2a-forge/core`.
 ## Prerequisites
 
 ```bash
-composer require a2a-forge/core:^1.0
+composer require a2a-forge/core:^2.0
 ```
 
 ## Example

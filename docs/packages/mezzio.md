@@ -19,10 +19,10 @@ depends on `core`, Mezzio ^3.23, laminas-diactoros ^3.8, and PSR interfaces.
 ## Installation
 
 ```bash
-composer require a2a-forge/mezzio:^1.0
+composer require a2a-forge/mezzio:^2.0
 ```
 
-Requires `a2a-forge/core` ^1.0, `mezzio/mezzio` ^3.23,
+Requires `a2a-forge/core` ^2.0, `mezzio/mezzio` ^3.23,
 `laminas/laminas-diactoros` ^3.8, and PSR interfaces.
 
 ## Server config

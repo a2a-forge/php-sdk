@@ -87,6 +87,11 @@ Home = "index.md"
 ]
 
 [[project.nav]]
+"Migration" = [
+  {"1.x to 2.0.0" = "migration/1.x-to-2.0.0.md"},
+]
+
+[[project.nav]]
 "Reference" = [
   {Overview = "reference/index.md"},
   {Configuration = "reference/configuration.md"},

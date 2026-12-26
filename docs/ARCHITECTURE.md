@@ -188,8 +188,8 @@ interface, mirroring `InMemoryTaskStore`.
 Publishing: `packages/storage-sqlite/` subtree-splits into its own
 repository (`github.com/a2a-forge/storage-sqlite`) on the shared monorepo
 tag; its `composer.json` already requires `a2a-forge/core` with a normal
-constraint (`^1.0`) plus `ext-pdo`/`ext-pdo_sqlite`. The in-monorepo path
-repository (with a local `1.0.0` version override for the untagged root
+constraint (`^2.0`) plus `ext-pdo`/`ext-pdo_sqlite`. The in-monorepo path
+repository (with a local `2.0.0` version override for the untagged root
 package) is development scaffolding and is removed/hygiened at split time.
 
 ### Host cutover requirements
@@ -241,8 +241,8 @@ depend on each other), no streaming transport, push, auth, or signing.
 
 Publishing: `packages/mezzio/` subtree-splits into its own repository on
 the shared monorepo tag; its `composer.json` requires `a2a-forge/core`
-with a normal constraint (`^1.0`). The in-monorepo path repository (with
-a local `1.0.0` version override for the untagged root package) is
+with a normal constraint (`^2.0`). The in-monorepo path repository (with
+a local `2.0.0` version override for the untagged root package) is
 development scaffolding and is removed/hygiened at split time, exactly
 like `storage-sqlite`.
 
@@ -318,9 +318,9 @@ it is E6.6-era work.
 
 Publishing: `packages/client-http/` subtree-splits into its own
 repository on the shared monorepo tag; its `composer.json` requires
-`a2a-forge/core` with a normal constraint (`^1.0`) plus
+`a2a-forge/core` with a normal constraint (`^2.0`) plus
 `guzzlehttp/guzzle`, `psr/http-client`, `psr/http-message`. The
-in-monorepo path repository (with a local `1.0.0` version override
+in-monorepo path repository (with a local `2.0.0` version override
 for the untagged root package) is development scaffolding and is
 removed/hygiened at split time, exactly like the sibling packages.
 
@@ -395,8 +395,8 @@ for the extracted packages; the host's own live path stays E6.6 scope.
 
 Publishing: `packages/client/` subtree-splits into its own repository on
 the shared monorepo tag; its `composer.json` requires `a2a-forge/core`
-and `a2a-forge/client-http` with normal constraints (`^1.0`). The
-in-monorepo path repositories (with local `1.0.0` version overrides) are
+and `a2a-forge/client-http` with normal constraints (`^2.0`). The
+in-monorepo path repositories (with local `2.0.0` version overrides) are
 development scaffolding and are removed/hygiened at split time, exactly
 like the sibling packages.
 

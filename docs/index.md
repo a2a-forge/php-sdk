@@ -28,48 +28,50 @@ package builds on it.
 |---|---|---|
 | [`a2a-forge/core`](packages/core.md) | Protocol types, task lifecycle, execution contracts — the foundation every other package builds on | PHP ≥ 8.3 only |
 | [`a2a-forge/client-http`](packages/client-http.md) | Bounded PSR-18 HTTP transport with per-request timeouts, response-size limits, and redirect policy | Core, Guzzle ^7.10, PSR-18 |
-| [`a2a-forge/client`](packages/client.md) | Native JSON-RPC protocol client, Agent Card discovery, state mapping | Core, client-http ^1.0, PSR |
+| [`a2a-forge/client`](packages/client.md) | Native JSON-RPC protocol client, Agent Card discovery, state mapping | Core, client-http ^2.0, PSR |
 | [`a2a-forge/storage-sqlite`](packages/storage-sqlite.md) | Durable PDO-SQLite task store with atomic claiming, leasing, and WAL mode | Core, ext-pdo, ext-pdo_sqlite |
 | [`a2a-forge/mezzio`](packages/mezzio.md) | Mezzio/PSR-15 server integration: protocol handlers, Agent Card endpoint, routes | Core, Mezzio ^3.23, laminas-diactoros ^3.8, PSR |
 
 ### Installation
 
-Packages are registered on Packagist under `a2a-forge/*`. The stable `1.0.1`
-release is available on Packagist and tagged on GitHub:
+Packages are registered on Packagist under `a2a-forge/*`. The upcoming `2.0.0`
+release is the current development target and will be published on Packagist and
+tagged on GitHub at release time; until then, pin the `1.x` line you are running
+(the commands below show the `2.0.0` constraints that will apply once published):
 
 ```bash
-composer require a2a-forge/core:1.0.1 \
-  "a2a-forge/client-http:1.0.1" \
-  "a2a-forge/client:1.0.1" \
-  "a2a-forge/storage-sqlite:1.0.1" \
-  "a2a-forge/mezzio:1.0.1"
+composer require a2a-forge/core:2.0.0 \
+  "a2a-forge/client-http:2.0.0" \
+  "a2a-forge/client:2.0.0" \
+  "a2a-forge/storage-sqlite:2.0.0" \
+  "a2a-forge/mezzio:2.0.0"
 ```
 
 Packages also install directly from GitHub VCS:
 
 ```bash
-# From GitHub VCS (stable 1.0.1 tag)
+# From GitHub VCS (stable 2.0.0 tag)
 composer config repositories.a2a-forge-core vcs https://github.com/a2a-forge/core.git
 composer config repositories.a2a-forge-client-http vcs https://github.com/a2a-forge/client-http.git
 composer config repositories.a2a-forge-client vcs https://github.com/a2a-forge/client.git
 composer config repositories.a2a-forge-storage-sqlite vcs https://github.com/a2a-forge/storage-sqlite.git
 composer config repositories.a2a-forge-mezzio vcs https://github.com/a2a-forge/mezzio.git
 
-composer require a2a-forge/core:1.0.1 \
-  "a2a-forge/client-http:1.0.1" \
-  "a2a-forge/client:1.0.1" \
-  "a2a-forge/storage-sqlite:1.0.1" \
-  "a2a-forge/mezzio:1.0.1"
+composer require a2a-forge/core:2.0.0 \
+  "a2a-forge/client-http:2.0.0" \
+  "a2a-forge/client:2.0.0" \
+  "a2a-forge/storage-sqlite:2.0.0" \
+  "a2a-forge/mezzio:2.0.0"
 ```
 
 Or install using semantic version constraints:
 
 ```bash
-composer require a2a-forge/core:^1.0
-composer require a2a-forge/client-http:^1.0
-composer require a2a-forge/client:^1.0
-composer require a2a-forge/storage-sqlite:^1.0
-composer require a2a-forge/mezzio:^1.0
+composer require a2a-forge/core:^2.0
+composer require a2a-forge/client-http:^2.0
+composer require a2a-forge/client:^2.0
+composer require a2a-forge/storage-sqlite:^2.0
+composer require a2a-forge/mezzio:^2.0
 ```
 
 Each package resolves its transitive dependencies automatically — for example,

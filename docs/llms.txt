@@ -23,7 +23,7 @@ A2A Forge provides protocol communication and execution infrastructure — messa
 ## Installation
 
 ```bash
-composer require a2a-forge/client:^1.0
+composer require a2a-forge/client:^2.0
 ```
 
 Installing `a2a-forge/client` automatically brings in `a2a-forge/client-http` and `a2a-forge/core`. All five packages are registered on Packagist under the `a2a-forge/*` vendor namespace.

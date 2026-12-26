@@ -79,7 +79,7 @@ client, no persistence layer.
 **Installation:**
 
 ```bash
-composer require a2a-forge/core:^1.0
+composer require a2a-forge/core:^2.0
 ```
 
 **Documentation:** [a2a-forge/core →](core.md)
@@ -105,7 +105,7 @@ invalid_response, http_error, sink_failure).
 **Installation:**
 
 ```bash
-composer require a2a-forge/client-http:^1.0
+composer require a2a-forge/client-http:^2.0
 ```
 
 **Documentation:** [a2a-forge/client-http →](client-http.md)
@@ -122,7 +122,7 @@ discovery with strict validation.
 
 | Property | Value |
 |---|---|
-| Runtime dependencies | Core, client-http ^1.0, PSR-17, PSR-18 |
+| Runtime dependencies | Core, client-http ^2.0, PSR-17, PSR-18 |
 | Installed by | Host applications needing a protocol client |
 | Key classes | `JsonRpcA2aClient`, `ClientConfig`, `AgentCardDiscovery` |
 | Typical use | Client-side A2A protocol communication |
@@ -130,7 +130,7 @@ discovery with strict validation.
 **Installation:**
 
 ```bash
-composer require a2a-forge/client:^1.0
+composer require a2a-forge/client:^2.0
 ```
 
 **Documentation:** [a2a-forge/client →](client.md)
@@ -155,7 +155,7 @@ read/write access, and parameterized queries throughout.
 **Installation:**
 
 ```bash
-composer require a2a-forge/storage-sqlite:^1.0
+composer require a2a-forge/storage-sqlite:^2.0
 ```
 
 **Documentation:** [a2a-forge/storage-sqlite →](storage-sqlite.md)
@@ -180,7 +180,7 @@ Card endpoint, route registration, and typed `ServerConfig`.
 **Installation:**
 
 ```bash
-composer require a2a-forge/mezzio:^1.0
+composer require a2a-forge/mezzio:^2.0
 ```
 
 **Documentation:** [a2a-forge/mezzio →](mezzio.md)

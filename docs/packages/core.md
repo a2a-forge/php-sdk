@@ -26,7 +26,7 @@ PSR, no HTTP client, and no persistence dependency. It requires only PHP ≥
 ## Installation
 
 ```bash
-composer require a2a-forge/core:^1.0
+composer require a2a-forge/core:^2.0
 ```
 
 ## Usage example
