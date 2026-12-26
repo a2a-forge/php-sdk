@@ -39,7 +39,7 @@ final readonly class TaskRecord
 
     /**
      * @param list<array{type: string, data: array<string, mixed>|object, at: string}> $history
-     * @param array<string, mixed>|stdClass $metadata
+     * @param array<string, mixed>|\stdClass $metadata
      */
     public function __construct(
         public string $taskId,
@@ -60,7 +60,7 @@ final readonly class TaskRecord
         public array $history = [],
         public mixed $metadata = [],
         public readonly ?string $completedAt = null,
-        /** @var list<array<string, mixed>> Protocol artifacts carried by the latest result. */
+        /** @var list<Artifact> Protocol artifacts carried by the latest result. */
         public array $artifacts = [],
     ) {
         if ($taskId === '') {
@@ -368,7 +368,7 @@ final readonly class TaskRecord
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * @return list<Artifact>
      */
     private static function decodeArtifacts(mixed $raw): array
     {
@@ -381,7 +381,7 @@ final readonly class TaskRecord
                     $decoded[] = ArtifactJsonCodec::decode($item);
                 }
             }
-            return array_values($decoded);
+            return $decoded;
         }
 
         if (! is_string($raw) || $raw === '') {
@@ -401,23 +401,7 @@ final readonly class TaskRecord
                 $artifacts[] = ArtifactJsonCodec::decode($item);
             }
         }
-        return array_values($artifacts);
-    }
-
-    /**
-     * Metadata is a free-form map, but the declared shape is string-keyed, so
-     * non-string keys are dropped rather than silently widening the type.
-     *
-     * @param array<array-key, mixed> $map
-     * @return array<string, mixed>
-     */
-    private static function stringKeys(array $map): array
-    {
-        $result = [];
-        foreach ($map as $key => $value) {
-            $result[(string) $key] = $value;
-        }
-        return $result;
+        return $artifacts;
     }
 
     /**
@@ -427,6 +411,7 @@ final readonly class TaskRecord
     {
         $metadata = $this->metadata;
 
+        /** @psalm-suppress RedundantConditionGivenDocblockType */
         $isEmpty = is_array($metadata) ? $metadata === [] : ($metadata instanceof \stdClass && count(get_object_vars($metadata)) === 0);
 
         return [
@@ -447,7 +432,7 @@ final readonly class TaskRecord
             'message_id'          => $this->messageId,
             'completed_at'        => $this->completedAt,
             'metadata'            => $isEmpty ? null : json_encode($metadata),
-            'artifacts'           => $this->artifacts === [] ? null : json_encode($this->artifacts),
+            'artifacts'           => $this->artifacts === [] ? null : json_encode(array_map([ArtifactJsonCodec::class, 'encode'], $this->artifacts)),
         ];
     }
 }

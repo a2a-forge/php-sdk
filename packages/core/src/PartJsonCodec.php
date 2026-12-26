@@ -61,21 +61,22 @@ final class PartJsonCodec
             throw new \InvalidArgumentException('Part must contain exactly one of text/raw/url/data.');
         }
         $metadata = $data['metadata'] ?? null;
+        $metadata = is_array($metadata) ? $metadata : ($metadata instanceof \stdClass ? get_object_vars($metadata) : null);
         $filename = $data['filename'] ?? null;
         $mediaType = $data['mediaType'] ?? null;
         if ($hasText) {
-            return new TextPart((string)$text, is_array($metadata) || $metadata instanceof \stdClass ? $metadata : null, is_string($filename) ? $filename : null, is_string($mediaType) ? $mediaType : null);
+            return new TextPart((string)$text, $metadata, is_string($filename) ? $filename : null, is_string($mediaType) ? $mediaType : null);
         }
         if ($hasRaw) {
             $decoded = base64_decode((string)$raw, true);
             if ($decoded === false) {
                 throw new \InvalidArgumentException('Invalid base64.');
             }
-            return new RawFilePart($decoded, is_array($metadata) || $metadata instanceof \stdClass ? $metadata : null, is_string($filename) ? $filename : null, is_string($mediaType) ? $mediaType : null);
+            return new RawFilePart($decoded, $metadata, is_string($filename) ? $filename : null, is_string($mediaType) ? $mediaType : null);
         }
         if ($hasUrl) {
-            return new UrlFilePart((string)$url, is_array($metadata) || $metadata instanceof \stdClass ? $metadata : null, is_string($filename) ? $filename : null, is_string($mediaType) ? $mediaType : null);
+            return new UrlFilePart((string)$url, $metadata, is_string($filename) ? $filename : null, is_string($mediaType) ? $mediaType : null);
         }
-        return new DataPart($dataVal, is_array($metadata) || $metadata instanceof \stdClass ? $metadata : null, is_string($filename) ? $filename : null, is_string($mediaType) ? $mediaType : null);
+        return new DataPart($dataVal, $metadata, is_string($filename) ? $filename : null, is_string($mediaType) ? $mediaType : null);
     }
 }

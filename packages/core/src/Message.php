@@ -35,7 +35,10 @@ final class Message
         foreach ($parts as $part) {
             if ($part instanceof Part) {
                 $normalized[] = $part;
-            } elseif (is_array($part)) {
+                continue;
+            }
+            /** @psalm-suppress RedundantConditionGivenDocblockType */
+            if (is_array($part)) {
                 $normalized[] = PartJsonCodec::decode($part);
             }
         }

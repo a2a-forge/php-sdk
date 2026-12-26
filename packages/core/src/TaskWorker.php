@@ -128,7 +128,7 @@ final readonly class TaskWorker
 
         $finished = $record->state === TaskState::Working
             && $this->resumable
-            && isset($record->metadata['resume_messages'])
+            && (is_array($record->metadata) && isset($record->metadata['resume_messages']))
             ? $this->service->resumeRecord($record, $sink)
             : $this->service->executeRecord($record, $sink);
 

@@ -144,16 +144,9 @@ final class InMemoryTaskStore implements TaskStoreInterface, TaskEventCursorRead
             }
 
             // E2 §1: merge the result metadata delta into the record on save.
-            $mergedMetadata = $current->metadata;
-            if ($mergedMetadata instanceof \stdClass && $result->metadata instanceof \stdClass) {
-                foreach (get_object_vars($result->metadata) as $k => $v) {
-                    $mergedMetadata->{$k} = $v;
-                }
-            } elseif (is_array($mergedMetadata) && is_array($result->metadata)) {
-                $mergedMetadata = array_merge($mergedMetadata, $result->metadata);
-            } else {
-                $mergedMetadata = $result->metadata;
-            }
+            $currentArray = self::metadataToArray($current->metadata);
+            $resultArray  = self::metadataToArray($result->metadata);
+            $mergedMetadata = array_merge($currentArray, $resultArray);
             $record = $current
                 ->advanceTo($result->state, $result->text(), $result->error?->getMessage())
                 ->with(metadata: $mergedMetadata, artifacts: $result->artifacts !== [] ? $result->artifacts : $current->artifacts);
@@ -471,5 +464,17 @@ final class InMemoryTaskStore implements TaskStoreInterface, TaskEventCursorRead
         $end = new DateTimeImmutable($leaseExpiresAt);
 
         return $end < new DateTimeImmutable();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function metadataToArray(mixed $metadata): array
+    {
+        if ($metadata instanceof \stdClass) {
+            return get_object_vars($metadata);
+        }
+
+        return is_array($metadata) ? $metadata : [];
     }
 }

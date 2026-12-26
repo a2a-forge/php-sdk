@@ -59,7 +59,7 @@ final readonly class TaskExecutionService
         try {
             $this->tasks->create(
                 $taskId,
-                $request->message->contextId,
+                $request->message->contextId ?? Message::newId(),
                 $this->agentId,
                 $request->message->plainText(),
                 $messageId,
@@ -428,12 +428,8 @@ final readonly class TaskExecutionService
      */
     private function resultFromRecord(TaskRecord $record): ExecutionResult
     {
-        $metadata = $record->metadata;
-        if (is_array($metadata)) {
-            unset($metadata['attempts']);
-        } elseif ($metadata instanceof \stdClass) {
-            unset($metadata->attempts);
-        }
+        $metadata = self::toArray($record->metadata);
+        unset($metadata['attempts']);
 
         return new ExecutionResult(
             $record->taskId,
@@ -451,7 +447,7 @@ final readonly class TaskExecutionService
         return new ExecutionRequest(
             Message::text($record->input, $record->contextId, $record->messageId),
             $record->taskId,
-            metadata: $record->metadata instanceof \stdClass ? [] : (is_array($record->metadata) ? $record->metadata : []),
+            metadata: self::toArray($record->metadata),
         );
     }
 
@@ -463,7 +459,18 @@ final readonly class TaskExecutionService
             $record->state,
             messages: $record->text !== '' ? [Message::text($record->text, $record->contextId)] : [],
             error: $record->error !== null ? A2aError::internalError($record->error) : null,
-            metadata: $record->metadata,
+            metadata: self::toArray($record->metadata),
         );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function toArray(mixed $metadata): array
+    {
+        if ($metadata instanceof \stdClass) {
+            return get_object_vars($metadata);
+        }
+        return is_array($metadata) ? $metadata : [];
     }
 }

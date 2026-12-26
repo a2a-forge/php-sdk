@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 namespace A2aForge\Core;
 
+/**
+ * Encodes a StreamResponse for the wire. Used by the Mezzio integration
+ * (A2aForge\Mezzio\StreamFrameTranslator), which Psalm does not analyze
+ * in this package-scoped config, hence the explicit keep.
+ *
+ * @psalm-suppress UnusedClass
+ */
 final class StreamResponseJsonCodec
 {
     public static function encode(StreamResponse $s): array

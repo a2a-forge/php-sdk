@@ -9,6 +9,7 @@ use A2aForge\Client\Protocol\ClientConfig;
 use A2aForge\Client\Protocol\JsonRpcA2aClient;
 use A2aForge\Core\A2aError;
 use A2aForge\Core\AgentExecutorInterface;
+use A2aForge\Core\ExecutionEventSink;
 use A2aForge\Core\ExecutionRequest;
 use A2aForge\Core\ExecutionResult;
 use A2aForge\Core\Message;
