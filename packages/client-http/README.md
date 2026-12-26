@@ -31,7 +31,7 @@ underneath higher-level A2A clients — it speaks bytes, not protocol.
 ## Requirements
 
 - PHP >= 8.3
-- `a2a-forge/core` ^1.0 (package-graph dependency; the transport code
+- `a2a-forge/core` ^2.0 (package-graph dependency; the transport code
   itself imports only PSR + Guzzle types)
 - `guzzlehttp/guzzle` ^7.10
 - `psr/http-client`, `psr/http-message`
@@ -41,10 +41,10 @@ underneath higher-level A2A clients — it speaks bytes, not protocol.
 From Packagist:
 
 ```bash
-composer require a2a-forge/client-http:^1.0
+composer require a2a-forge/client-http:^2.0
 ```
 
-During monorepo development (before the 1.0.0 tag),
+During monorepo development (before the 2.0.0 tag),
 reference the in-tree packages with path repositories:
 
 ```json
@@ -54,8 +54,8 @@ reference the in-tree packages with path repositories:
         {"type": "path", "url": "/path/to/a2a-forge/packages/client-http", "options": {"symlink": true}}
     ],
     "require": {
-        "a2a-forge/core": "^1.0",
-        "a2a-forge/client-http": "^1.0"
+        "a2a-forge/core": "^2.0",
+        "a2a-forge/client-http": "^2.0"
     }
 }
 ```

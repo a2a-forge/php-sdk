@@ -38,10 +38,10 @@ Dev-only (tests): `phpunit/phpunit`, `squizlabs/php_codesniffer`, `vimeo/psalm`.
 From Packagist:
 
 ```bash
-composer require a2a-forge/core:^1.0
+composer require a2a-forge/core:^2.0
 ```
 
-During monorepo development (before the 1.0.0 tag),
+During monorepo development (before the 2.0.0 tag),
 reference the in-tree package with a path repository:
 
 ```json
@@ -50,7 +50,7 @@ reference the in-tree package with a path repository:
         {"type": "path", "url": "/path/to/a2a-forge/packages/core", "options": {"symlink": true}}
     ],
     "require": {
-        "a2a-forge/core": "^1.0"
+        "a2a-forge/core": "^2.0"
     }
 }
 ```
@@ -61,10 +61,10 @@ CORE is the foundation. Every other package builds on it:
 
 | Package | Depends on CORE | Purpose |
 |---|---|---|
-| `a2a-forge/client` | `^1.0` | JSON-RPC client, Agent Card discovery, state mapping |
-| `a2a-forge/client-http` | `^1.0` | Bounded PSR-18 HTTP transport (timeouts, size limits, redirects) |
-| `a2a-forge/storage-sqlite` | `^1.0` | SQLite/PDO task-store implementation |
-| `a2a-forge/mezzio` | `^1.0` | Mezzio/PSR-15 protocol handlers and route registration |
+| `a2a-forge/client` | `^2.0` | JSON-RPC client, Agent Card discovery, state mapping |
+| `a2a-forge/client-http` | `^2.0` | Bounded PSR-18 HTTP transport (timeouts, size limits, redirects) |
+| `a2a-forge/storage-sqlite` | `^2.0` | SQLite/PDO task-store implementation |
+| `a2a-forge/mezzio` | `^2.0` | Mezzio/PSR-15 protocol handlers and route registration |
 
 CORE itself requires nothing from the other packages.
 
@@ -72,6 +72,6 @@ CORE itself requires nothing from the other packages.
 
 `packages/core/` subtree-splits into its own repository on the shared
 monorepo tag; its `composer.json` has no runtime dependencies beyond PHP.
-The in-monorepo path repository (with a local `1.0.0` version override for
+The in-monorepo path repository (with a local `2.0.0` version override for
 the untagged root package) is development scaffolding and is removed/hygiened
 at split time, exactly like the sibling packages.

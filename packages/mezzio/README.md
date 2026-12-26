@@ -10,7 +10,7 @@ this package only translates HTTP to CORE calls and back.
 ## Requirements
 
 - PHP >= 8.3
-- `a2a-forge/core` ^1.0
+- `a2a-forge/core` ^2.0
 - `mezzio/mezzio` ^3.23
 - `laminas/laminas-diactoros` ^3.8 (PSR-17 fallback factories)
 - PSR container / HTTP factory / HTTP message / HTTP server handler interfaces
@@ -23,10 +23,10 @@ Dev-only (tests): `laminas/laminas-router`, `mezzio/mezzio-laminasrouter`,
 From Packagist:
 
 ```bash
-composer require a2a-forge/mezzio:^1.0
+composer require a2a-forge/mezzio:^2.0
 ```
 
-During monorepo development (before the 1.0.0 tag), reference
+During monorepo development (before the 2.0.0 tag), reference
 the in-tree packages with path repositories:
 
 ```json
@@ -36,8 +36,8 @@ the in-tree packages with path repositories:
         {"type": "path", "url": "/path/to/a2a-forge/packages/mezzio", "options": {"symlink": true}}
     ],
     "require": {
-        "a2a-forge/core": "^1.0",
-        "a2a-forge/mezzio": "^1.0"
+        "a2a-forge/core": "^2.0",
+        "a2a-forge/mezzio": "^2.0"
     }
 }
 ```

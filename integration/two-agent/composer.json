@@ -5,11 +5,11 @@
     "license": "Apache-2.0",
     "require": {
         "php": ">=8.3",
-        "a2a-forge/client": "^1.0",
-        "a2a-forge/client-http": "^1.0",
-        "a2a-forge/core": "^1.0",
-        "a2a-forge/mezzio": "^1.0",
-        "a2a-forge/storage-sqlite": "^1.0",
+        "a2a-forge/client": "^2.0",
+        "a2a-forge/client-http": "^2.0",
+        "a2a-forge/core": "^2.0",
+        "a2a-forge/mezzio": "^2.0",
+        "a2a-forge/storage-sqlite": "^2.0",
         "guzzlehttp/guzzle": "^7.10",
         "laminas/laminas-diactoros": "^3.8"
     },
@@ -37,7 +37,7 @@
             "url": "../../packages/core",
             "options": {
                 "symlink": true,
-                "versions": {"a2a-forge/core": "1.0.0"}
+                "versions": {"a2a-forge/core": "2.0.0"}
             }
         },
         {
@@ -45,7 +45,7 @@
             "url": "../../packages/client",
             "options": {
                 "symlink": true,
-                "versions": {"a2a-forge/client": "1.0.0"}
+                "versions": {"a2a-forge/client": "2.0.0"}
             }
         },
         {
@@ -53,7 +53,7 @@
             "url": "../../packages/client-http",
             "options": {
                 "symlink": true,
-                "versions": {"a2a-forge/client-http": "1.0.0"}
+                "versions": {"a2a-forge/client-http": "2.0.0"}
             }
         },
         {
@@ -61,7 +61,7 @@
             "url": "../../packages/mezzio",
             "options": {
                 "symlink": true,
-                "versions": {"a2a-forge/mezzio": "1.0.0"}
+                "versions": {"a2a-forge/mezzio": "2.0.0"}
             }
         },
         {
@@ -69,7 +69,7 @@
             "url": "../../packages/storage-sqlite",
             "options": {
                 "symlink": true,
-                "versions": {"a2a-forge/storage-sqlite": "1.0.0"}
+                "versions": {"a2a-forge/storage-sqlite": "2.0.0"}
             }
         }
     ]

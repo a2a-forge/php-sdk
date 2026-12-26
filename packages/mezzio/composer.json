@@ -11,7 +11,7 @@
     ],
     "require": {
         "php": ">=8.3",
-        "a2a-forge/core": "^1.0",
+        "a2a-forge/core": "^2.0",
         "laminas/laminas-diactoros": "^3.8",
         "mezzio/mezzio": "^3.23",
         "psr/container": "^1.1 || ^2.0",
@@ -41,7 +41,7 @@
             "options": {
                 "symlink": true,
                 "versions": {
-                    "a2a-forge/core": "1.0.0"
+                    "a2a-forge/core": "2.0.0"
                 }
             }
         }
