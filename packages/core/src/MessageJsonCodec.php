@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace A2aForge\Core;
@@ -12,11 +13,21 @@ final class MessageJsonCodec
             'role' => $m->role->value,
             'parts' => array_map([PartJsonCodec::class, 'encode'], $m->parts),
         ];
-        if ($m->contextId !== null) $out['contextId'] = $m->contextId;
-        if ($m->taskId !== null) $out['taskId'] = $m->taskId;
-        if ($m->metadata !== null) $out['metadata'] = $m->metadata;
-        if ($m->extensions !== []) $out['extensions'] = $m->extensions;
-        if ($m->referenceTaskIds !== []) $out['referenceTaskIds'] = $m->referenceTaskIds;
+        if ($m->contextId !== null) {
+            $out['contextId'] = $m->contextId;
+        }
+        if ($m->taskId !== null) {
+            $out['taskId'] = $m->taskId;
+        }
+        if ($m->metadata !== null) {
+            $out['metadata'] = $m->metadata;
+        }
+        if ($m->extensions !== []) {
+            $out['extensions'] = $m->extensions;
+        }
+        if ($m->referenceTaskIds !== []) {
+            $out['referenceTaskIds'] = $m->referenceTaskIds;
+        }
         return $out;
     }
 
@@ -38,4 +49,3 @@ final class MessageJsonCodec
         );
     }
 }
-

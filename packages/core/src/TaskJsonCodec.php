@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace A2aForge\Core;
@@ -11,14 +12,18 @@ final class TaskJsonCodec
             'id' => $t->id,
             'status' => TaskStatusJsonCodec::encode($t->status),
         ];
-        if ($t->contextId !== null) $out['contextId'] = $t->contextId;
+        if ($t->contextId !== null) {
+            $out['contextId'] = $t->contextId;
+        }
         if ($t->artifacts !== []) {
             $out['artifacts'] = array_map([ArtifactJsonCodec::class, 'encode'], $t->artifacts);
         }
         if ($t->history !== []) {
             $out['history'] = array_map([MessageJsonCodec::class, 'encode'], $t->history);
         }
-        if ($t->metadata !== null) $out['metadata'] = $t->metadata;
+        if ($t->metadata !== null) {
+            $out['metadata'] = $t->metadata;
+        }
         return $out;
     }
 
@@ -26,11 +31,15 @@ final class TaskJsonCodec
     {
         $artifacts = [];
         foreach ($data['artifacts'] ?? [] as $a) {
-            if (is_array($a)) $artifacts[] = ArtifactJsonCodec::decode($a);
+            if (is_array($a)) {
+                $artifacts[] = ArtifactJsonCodec::decode($a);
+            }
         }
         $history = [];
         foreach ($data['history'] ?? [] as $m) {
-            if (is_array($m)) $history[] = MessageJsonCodec::decode($m);
+            if (is_array($m)) {
+                $history[] = MessageJsonCodec::decode($m);
+            }
         }
         return new Task(
             id: (string)($data['id'] ?? ''),
@@ -42,4 +51,3 @@ final class TaskJsonCodec
         );
     }
 }
-

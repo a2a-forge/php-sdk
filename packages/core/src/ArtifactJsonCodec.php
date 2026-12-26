@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace A2aForge\Core;
@@ -11,10 +12,18 @@ final class ArtifactJsonCodec
             'artifactId' => $a->artifactId,
             'parts' => array_map([PartJsonCodec::class, 'encode'], $a->parts),
         ];
-        if ($a->name !== null) $out['name'] = $a->name;
-        if ($a->description !== null) $out['description'] = $a->description;
-        if ($a->metadata !== null) $out['metadata'] = $a->metadata;
-        if ($a->extensions !== []) $out['extensions'] = $a->extensions;
+        if ($a->name !== null) {
+            $out['name'] = $a->name;
+        }
+        if ($a->description !== null) {
+            $out['description'] = $a->description;
+        }
+        if ($a->metadata !== null) {
+            $out['metadata'] = $a->metadata;
+        }
+        if ($a->extensions !== []) {
+            $out['extensions'] = $a->extensions;
+        }
         return $out;
     }
 
@@ -34,4 +43,3 @@ final class ArtifactJsonCodec
         );
     }
 }
-

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace A2aForge\Core;
@@ -19,4 +20,3 @@ final class Task
     ) {
     }
 }
-

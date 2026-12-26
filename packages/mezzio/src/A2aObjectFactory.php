@@ -93,26 +93,26 @@ final readonly class A2aObjectFactory
             return null;
         }
 
-    if ($result->messages === []) {
-        return null;
-    }
+        if ($result->messages === []) {
+            return null;
+        }
 
-    $message = $result->messages[0];
+        $message = $result->messages[0];
     // Immediate agent response: the wire role is always ROLE_AGENT
     // (mirrors the original A2aObjectFactory behaviour).
-    $agentMessage = new Message(
-        messageId: $message->messageId,
-        role: Role::Agent,
-        parts: $message->parts,
-        contextId: $message->contextId,
-        taskId: $result->taskId,
-        metadata: $message->metadata,
-        extensions: $message->extensions,
-        referenceTaskIds: $message->referenceTaskIds,
-    );
+        $agentMessage = new Message(
+            messageId: $message->messageId,
+            role: Role::Agent,
+            parts: $message->parts,
+            contextId: $message->contextId,
+            taskId: $result->taskId,
+            metadata: $message->metadata,
+            extensions: $message->extensions,
+            referenceTaskIds: $message->referenceTaskIds,
+        );
 
-    return MessageJsonCodec::encode($agentMessage);
-}
+        return MessageJsonCodec::encode($agentMessage);
+    }
 
     /**
      * Task snapshot for a durable task, per spec 4.1.1.

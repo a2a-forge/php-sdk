@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace A2aForge\Core;
@@ -12,7 +13,9 @@ final class TaskStatusUpdateEventJsonCodec
             'contextId' => $e->contextId,
             'status' => TaskStatusJsonCodec::encode($e->status),
         ];
-        if ($e->metadata !== null) $out['metadata'] = $e->metadata;
+        if ($e->metadata !== null) {
+            $out['metadata'] = $e->metadata;
+        }
         return $out;
     }
 
@@ -26,4 +29,3 @@ final class TaskStatusUpdateEventJsonCodec
         );
     }
 }
-
