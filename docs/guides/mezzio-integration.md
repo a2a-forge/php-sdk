@@ -47,7 +47,7 @@ Registers routes:
 - `POST /a2a/tasks/send` — sendMessage
 - `POST /a2a/tasks/get` — getTask
 - `POST /a2a/tasks/cancel` — cancelTask
-- `POST /a2a/message/stream` — streaming
+- `POST /a2a/message:stream` — streaming
 - `GET /.well-known/agent-card` — Agent Card
 
 ## Step 4: Wire into Mezzio application
@@ -72,5 +72,5 @@ prefixed to route names for Mezzio URL generation.
 
 - [a2a-forge/mezzio](../packages/mezzio.md) — AgentServer, ServerConfig, route definitions
 - [Architecture](../concepts/architecture.md) — five-package design and composition root
-- [Streaming](../concepts/streaming.md) — StreamingDriverInterface for custom streaming
+- [Streaming](../concepts/streaming.md) — optional StreamingTaskDriverInterface for in-process execution
 - [First Agent](../getting-started/first-agent.md) — minimal agent example

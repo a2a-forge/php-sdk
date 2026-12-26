@@ -12,7 +12,7 @@ depends on `core`, Mezzio ^3.23, laminas-diactoros ^3.8, and PSR interfaces.
 |---|---|
 | `AgentServer` | Composition root — wires executor, store, card provider, responses, streams |
 | `ServerConfig` | Server configuration (agent_id, base_url, base_path, discovery_path, timeouts, leases) |
-| Protocol handlers | PSR-15 handlers for sendMessage, getTask, cancelTask, message/stream |
+| Protocol handlers | PSR-15 handlers for sendMessage, getTask, cancelTask, message:stream |
 | Agent Card handler | Serves the agent card at the discovery endpoint |
 | Route registration | `registerRoutes()` for FastRoute router |
 
@@ -75,13 +75,24 @@ $server->registerRoutes($app, 'a2a.');
 
 | Route | Method | Handler |
 |---|---|---|
-| `POST {basePath}/tasks/send` | POST | sendMessage handler |
-| `POST {basePath}/tasks/get` | POST | getTask handler |
-| `POST {basePath}/tasks/cancel` | POST | cancelTask handler |
-| `POST {basePath}/message/stream` | POST | streaming handler |
-| `GET {discoveryPath}` | GET | Agent Card handler |
+| `{discoveryPath}` | GET | Agent Card handler |
+| `{basePath}` | POST | JSON-RPC handler |
+| `{basePath}/message:send` | POST | sendMessage handler |
+| `{basePath}/message:stream` | POST | streaming handler |
+| `{basePath}/tasks` | GET | task list handler |
+| `{basePath}/tasks/{id}:subscribe` | POST | subscribe handler (SSE) |
+| `{basePath}/tasks/{id}` | GET | getTask handler |
+| `{basePath}/tasks/{id}:cancel` | POST | cancelTask handler |
+| `{basePath}/extendedAgentCard` | GET | extended Agent Card handler |
+
+The four `pushNotificationConfigs` routes are registered and rejected with
+`PUSH_NOTIFICATION_NOT_SUPPORTED` (-32003 / HTTP 400) because the agent
+advertises `pushNotifications: false`.
 
 ## Streaming driver
 
-A `StreamingDriverInterface` may be passed to `AgentServer::create()` for
-transport-specific streaming delivery (see [Streaming](../concepts/streaming.md)).
+An optional `StreamingTaskDriverInterface` may be passed to
+`AgentServer::create()` to start execution in-process for a streaming-submitted
+task. By default a task worker owns execution and the streaming handlers only
+tail the persisted event history (see
+[Streaming](../concepts/streaming.md)).

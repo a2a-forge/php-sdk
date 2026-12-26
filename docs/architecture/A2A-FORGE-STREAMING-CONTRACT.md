@@ -30,7 +30,7 @@ A native execution event renders as exactly one frame, or none:
 
 | Event type | Frame produced | Notes |
 |---|---|---|
-| State change (`Working`, `Completed`, `Failed`, `Canceled`) | `statusUpdate` | Carries `taskId`, `contextId`, `state`; `final` on terminal. |
+| State change (`Working`, `Completed`, `Failed`, `Canceled`) | `statusUpdate` | Carries `taskId`, `contextId`, `state`; the typed model intentionally omits the non-spec `final` flag (spec 4.2.1) — the terminal state is conveyed by the status itself. |
 | `Message`, all-text parts | `artifactUpdate` | Concatenated text in the `assistant` artifact. Preserves existing blocking-path behavior (agent text is the `result` artifact). Empty text → no frame. |
 | `Message`, any file/data part (incl. mixed) | `message` | Every part preserved verbatim (text, file, data). Role mapped: agent → `ROLE_AGENT`, anything else → `ROLE_USER`. `taskId` and non-empty metadata carried. Nothing is extracted or re-wrapped. |
 | `Message`, no parts | none | Nothing meaningful to preserve. |
@@ -60,14 +60,16 @@ limitation rather than a bug.
   `StreamingTaskDriverInterface` (or an external task worker owning
   continued turns); without one the request is rejected with
   `unsupportedOperation` (`-32004`).
-- **Subscribe** (`GET /tasks/{id}:subscribe` / `SubscribeToTask`):
+- **Subscribe** (`POST /tasks/{id}:subscribe` / `SubscribeToTask`):
   snapshot-join at the current cursor; first frame is the current task
   snapshot. Terminal tasks are rejected with
   `unsupportedOperation` (`-32004`) **before** any stream is created;
-  missing tasks emit `taskNotFound` (`-32001`).
-- **Replay after reconnect:** a reconnecting subscriber re-joins at the
-  cursor it observed and receives everything after it; nothing before
-  that cursor is re-sent.
+  missing tasks emit `taskNotFound` (`-32001`). GET is not a defined binding
+  and returns 405 `unsupportedOperation`.
+- **Reconnect:** there is no cursor replay and no `Last-Event-ID`/SSE `id:`
+  replay contract. A reconnecting subscriber starts a fresh subscribe, which
+  snapshot-joins at the current cursor; it receives everything after that
+  cursor and nothing before it.
 - **Terminal handling:** the stream closes only when a terminal snapshot
   is observed and all events through its cursor are drained (empty page
   + terminal snapshot = drained).

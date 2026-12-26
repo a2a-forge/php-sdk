@@ -78,7 +78,7 @@ $server->registerRoutes($app, 'a2a.');
 | Task persistence | `TaskStoreInterface` | `InMemoryTaskStore`, `SqliteTaskStore` |
 | Agent card | `AgentCardProvider` | Host-provided |
 | HTTP client | `HttpClientInterface` (PSR-18) | `GuzzleBoundedHttpClient` |
-| Streaming driver | `StreamingDriverInterface` | Host-provided |
+| In-process execution hook | `StreamingTaskDriverInterface` (mezzio) | Optional; worker owns execution by default |
 | Event listener | `TaskExecutionListener` | Optional |
 
 ## Related documentation

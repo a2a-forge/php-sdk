@@ -174,7 +174,7 @@ Card endpoint, route registration, and typed `ServerConfig`.
 | Runtime dependencies | Core, mezzio/mezzio ^3.23, laminas/laminas-diactoros ^3.8, PSR-7/PSR-15 |
 | Installed by | Host applications serving A2A agents |
 | Key classes | `AgentServer`, `ServerConfig` |
-| Key interfaces | `StreamingDriverInterface` (extension point) |
+| Key interfaces | `StreamingTaskDriverInterface` (optional in-process execution hook, mezzio) |
 | Typical use | Server-side agent hosting |
 
 **Installation:**
