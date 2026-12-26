@@ -106,12 +106,13 @@ Distributed manifests:
 
 - Preserve package names (`a2a-forge/core`, `a2a-forge/client`, etc.)
 - Preserve namespaces (`A2aForge\Core\`, etc.)
-- Preserve runtime dependency constraints (`^1.0`, `ext-pdo`, Guzzle, etc.)
+- Preserve runtime dependency constraints (e.g. `^2.0` for sibling
+  `a2a-forge/*` packages, `ext-pdo`, Guzzle, etc.)
 - Do **not** depend on local monorepo paths (the `repositories` path-repo
   section is stripped at distribution time)
 - Do **not** contain development-only path repository declarations
 - Resolve sibling packages through normal Composer repository resolution
-  (e.g. `client` requires `client-http` ^1.0 on Packagist)
+  (e.g. `client` requires `client-http` ^2.0 on Packagist)
 
 The monorepo root `composer.json` retains the local path repositories for
 development workflows and is **not** distributed.

@@ -14,10 +14,10 @@ composer require a2a-forge/core:^2.0
 ```php
 <?php
 
-use A2aForge\Core\Message;
-use A2aForge\Core\AgentExecutorInterface;
+use A2aForge\Core\ExecutionEventSink;
 use A2aForge\Core\ExecutionRequest;
 use A2aForge\Core\ExecutionResult;
+use A2aForge\Core\Message;
 use A2aForge\Core\TaskExecutionService;
 use A2aForge\Core\TaskState;
 use A2aForge\Core\InMemoryTaskStore;
@@ -30,13 +30,14 @@ $store = new InMemoryTaskStore();
 $executor = new class implements AgentExecutorInterface {
     public function execute(
         ExecutionRequest $request,
-        ?callable $sink = null
+        ?ExecutionEventSink $sink = null
     ): ExecutionResult {
-        $text = $request->getMessage()->text() ?? '';
-        $message = Message::text("Echo: $text", $request->contextId());
+        $text = $request->message->plainText();
+        $message = Message::text("Echo: $text", $request->message->contextId ?? '');
+
         return new ExecutionResult(
-            taskId: $request->taskId(),
-            contextId: $request->contextId(),
+            taskId: $request->taskId ?? '',
+            contextId: $request->message->contextId ?? '',
             state: TaskState::Completed,
             messages: [$message],
         );
@@ -62,7 +63,7 @@ $result = $service->submit($request);
 $worker = new TaskWorker($store, $service);
 $task = $worker->runOnce('task-1');
 
-echo $task->state()->value; // 'completed'
+echo $task->state->value; // 'completed'
 ```
 
 ## What this demonstrates

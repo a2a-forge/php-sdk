@@ -49,9 +49,9 @@ $message = Message::text('Hello, world', 'ctx-123');
 $message = Message::text('Hello, world', 'ctx-123', 'msg-456');
 
 // Accessors
-$message->text();     // 'Hello, world'
-$message->contextId(); // 'ctx-123'
-$message->messageId(); // 'msg-456'
+$message->plainText();      // 'Hello, world'
+$message->contextId;        // 'ctx-123'
+$message->messageId;        // 'msg-456'
 ```
 
 ### Message parts

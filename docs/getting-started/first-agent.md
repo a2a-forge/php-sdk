@@ -18,8 +18,11 @@ You also need a PSR-7/PSR-15 implementation to run Mezzio (see
 <?php
 
 use A2aForge\Core\AgentExecutorInterface;
+use A2aForge\Core\ExecutionEvent;
+use A2aForge\Core\ExecutionEventSink;
 use A2aForge\Core\ExecutionRequest;
 use A2aForge\Core\ExecutionResult;
+use A2aForge\Core\ExecutionEventType;
 use A2aForge\Core\Message;
 use A2aForge\Core\TaskState;
 
@@ -27,23 +30,24 @@ final class HelloAgentExecutor implements AgentExecutorInterface
 {
     public function execute(
         ExecutionRequest $request,
-        ?callable $sink = null
+        ?ExecutionEventSink $events = null,
     ): ExecutionResult {
-        $input = $request->getMessage()->text() ?? '';
+        $taskId = $request->taskId ?? '';
+        $contextId = $request->message->contextId ?? '';
+        $input = $request->message->plainText();
 
-        if ($sink) {
-            $sink(new ExecutionResult(
-                taskId: $request->taskId(),
-                contextId: $request->contextId(),
-                state: TaskState::Working,
-            ));
-        }
+        $events?->onEvent(new ExecutionEvent(
+            $taskId,
+            $contextId,
+            ExecutionEventType::StateChanged,
+            state: TaskState::Working,
+        ));
 
         return new ExecutionResult(
-            taskId: $request->taskId(),
-            contextId: $request->contextId(),
+            taskId: $taskId,
+            contextId: $contextId,
             state: TaskState::Completed,
-            messages: [Message::text("Hello, $input", $request->contextId())],
+            messages: [Message::text("Hello, $input", $contextId)],
         );
     }
 }

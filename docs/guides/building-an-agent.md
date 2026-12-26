@@ -11,8 +11,11 @@ any A2A Forge agent. This guide walks through a complete example.
 declare(strict_types=1);
 
 use A2aForge\Core\AgentExecutorInterface;
+use A2aForge\Core\ExecutionEvent;
+use A2aForge\Core\ExecutionEventSink;
 use A2aForge\Core\ExecutionRequest;
 use A2aForge\Core\ExecutionResult;
+use A2aForge\Core\ExecutionEventType;
 use A2aForge\Core\Message;
 use A2aForge\Core\TaskState;
 
@@ -20,27 +23,28 @@ final class MyAgentExecutor implements AgentExecutorInterface
 {
     public function execute(
         ExecutionRequest $request,
-        ?callable $sink = null
+        ?ExecutionEventSink $events = null,
     ): ExecutionResult {
-        $input = $request->getMessage()->text() ?? '';
+        $taskId = $request->taskId ?? '';
+        $contextId = $request->message->contextId ?? '';
+        $input = $request->message->plainText();
 
-        // Optional: report progress via sink
-        if ($sink) {
-            $sink(new ExecutionResult(
-                taskId: $request->taskId(),
-                contextId: $request->contextId(),
-                state: TaskState::Working,
-            ));
-        }
+        // Optional: report progress via the event sink
+        $events?->onEvent(new ExecutionEvent(
+            $taskId,
+            $contextId,
+            ExecutionEventType::StateChanged,
+            state: TaskState::Working,
+        ));
 
         // Do work...
         $output = $this->process($input);
 
         return new ExecutionResult(
-            taskId: $request->taskId(),
-            contextId: $request->contextId(),
+            taskId: $taskId,
+            contextId: $contextId,
             state: TaskState::Completed,
-            messages: [Message::text($output, $request->contextId())],
+            messages: [Message::text($output, $contextId)],
         );
     }
 
@@ -73,14 +77,27 @@ $service = new TaskExecutionService(
 Wrap executor logic in try/catch and return `failed` results:
 
 ```php
+use A2aForge\Core\A2aError;
+use A2aForge\Core\ExecutionRequest;
+use A2aForge\Core\ExecutionResult;
+use A2aForge\Core\Message;
+use A2aForge\Core\TaskState;
+
 try {
-    return $this->doWork($request);
+    $output = strtoupper($request->message->plainText());
+
+    return new ExecutionResult(
+        taskId: $request->taskId ?? '',
+        contextId: $request->message->contextId ?? '',
+        state: TaskState::Completed,
+        messages: [Message::text($output, $request->message->contextId ?? '')],
+    );
 } catch (\Throwable $e) {
     return new ExecutionResult(
-        taskId: $request->taskId(),
-        contextId: $request->contextId(),
+        taskId: $request->taskId ?? '',
+        contextId: $request->message->contextId ?? '',
         state: TaskState::Failed,
-        error: $e->getMessage(),
+        error: A2aError::internalError($e->getMessage()),
     );
 }
 ```

@@ -40,7 +40,7 @@ package builds on it.
 |---------|---------------|---------------------|
 | [`a2a-forge/core`](https://packagist.org/packages/a2a-forge/core) | Protocol types, task lifecycle, execution contracts, message and agent-card data | PHP ≥ 8.3 only |
 | [`a2a-forge/client-http`](https://packagist.org/packages/a2a-forge/client-http) | Bounded PSR-18 HTTP transport with timeouts, size limits, and redirect policy | Core, Guzzle ^7.10, PSR-18/HTTP-message |
-| [`a2a-forge/client`](https://packagist.org/packages/a2a-forge/client) | Native JSON-RPC protocol client, Agent Card discovery | Core, client-http ^1.0, PSR |
+| [`a2a-forge/client`](https://packagist.org/packages/a2a-forge/client) | Native JSON-RPC protocol client, Agent Card discovery | Core, client-http ^2.0, PSR |
 | [`a2a-forge/storage-sqlite`](https://packagist.org/packages/a2a-forge/storage-sqlite) | Durable PDO-SQLite task store with atomic claiming and leasing | Core, ext-pdo, ext-pdo_sqlite |
 | [`a2a-forge/mezzio`](https://packagist.org/packages/a2a-forge/mezzio) | Mezzio/PSR-15 server integration: protocol handlers, Agent Card endpoint, routes | Core, Mezzio ^3.23, laminas-diactoros ^3.8, PSR |
 
@@ -70,11 +70,11 @@ Packages are registered on Packagist under `a2a-forge/*`. Install only what
 you need:
 
 ```bash
-composer require a2a-forge/core:^1.0
-composer require a2a-forge/client-http:^1.0
-composer require a2a-forge/client:^1.0
-composer require a2a-forge/storage-sqlite:^1.0
-composer require a2a-forge/mezzio:^1.0
+composer require a2a-forge/core:^2.0
+composer require a2a-forge/client-http:^2.0
+composer require a2a-forge/client:^2.0
+composer require a2a-forge/storage-sqlite:^2.0
+composer require a2a-forge/mezzio:^2.0
 ```
 
 Each package resolves its transitive dependencies automatically — for example,

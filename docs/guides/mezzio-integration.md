@@ -44,10 +44,14 @@ $server->registerRoutes($app, 'a2a.');
 ```
 
 Registers routes:
-- `POST /a2a/tasks/send` — sendMessage
-- `POST /a2a/tasks/get` — getTask
-- `POST /a2a/tasks/cancel` — cancelTask
-- `POST /a2a/message:stream` — streaming
+- `POST /a2a` — JSON-RPC batch of protocol methods
+- `POST /a2a/message:send` — sendMessage
+- `POST /a2a/message:stream` — streaming (SSE)
+- `GET /a2a/tasks` — task list
+- `POST /a2a/tasks/{id}:subscribe` — subscribeToTask (SSE)
+- `GET /a2a/tasks/{id}` — getTask
+- `POST /a2a/tasks/{id}:cancel` — cancelTask
+- `GET /a2a/extendedAgentCard` — extended Agent Card
 - `GET /.well-known/agent-card` — Agent Card
 
 ## Step 4: Wire into Mezzio application
