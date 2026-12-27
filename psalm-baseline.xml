@@ -38,9 +38,7 @@
       <code><![CDATA[string]]></code>
     </UnnecessaryVarAnnotation>
     <UnusedVariable>
-      <code><![CDATA[$description]]></code>
       <code><![CDATA[$index]]></code>
-      <code><![CDATA[$name]]></code>
     </UnusedVariable>
   </file>
   <file src="packages/core/src/AgentCardProviderInterface.php">

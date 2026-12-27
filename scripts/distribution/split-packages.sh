@@ -14,9 +14,9 @@
 #   ./split-packages.sh --package NAME [--push] [--dry-run]
 #
 # Options:
-#   --all            Process all six packages
+#   --all            Process all five packages
 #   --package NAME   Process a single package (core, client, client-http,
-#                    storage-postgresql, storage-sqlite, mezzio)
+#                    storage-sqlite, mezzio)
 #   --push           Push split branches to GitHub destinations (requires URLs)
 #   --dry-run        Show what would be done without making changes
 #   --help           Show this help
@@ -44,7 +44,6 @@ readonly PACKAGE_MAPPINGS=(
     "core|packages/core|A2A_FORGE_CORE_URL"
     "client-http|packages/client-http|A2A_FORGE_CLIENT_HTTP_URL"
     "client|packages/client|A2A_FORGE_CLIENT_URL"
-    "storage-postgresql|packages/storage-postgresql|A2A_FORGE_STORAGE_POSTGRESQL_URL"
     "storage-sqlite|packages/storage-sqlite|A2A_FORGE_STORAGE_SQLITE_URL"
     "mezzio|packages/mezzio|A2A_FORGE_MEZZIO_URL"
 )
@@ -358,7 +357,6 @@ if 'php' not in data.get('require', {}):
         core) expected_ns="A2aForge\\\\Core\\\\" ;;
         client) expected_ns="A2aForge\\\\Client\\\\Protocol\\\\" ;;
         client-http) expected_ns="A2aForge\\\\Client\\\\Http\\\\" ;;
-        storage-postgresql) expected_ns="A2aForge\\\\Storage\\\\PostgreSql\\\\" ;;
         storage-sqlite) expected_ns="A2aForge\\\\Storage\\\\Sqlite\\\\" ;;
         mezzio) expected_ns="A2aForge\\\\Mezzio\\\\" ;;
     esac
