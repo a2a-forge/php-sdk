@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace A2aForge\Client\Protocol;
 
+use InvalidArgumentException;
 use A2aForge\Client\Http\BoundedHttpClientInterface;
 use A2aForge\Core\AgentCardData;
 use A2aForge\Core\SkillData;
@@ -208,22 +209,13 @@ final readonly class AgentCardDiscovery
                 continue;
             }
 
-            $id   = self::nonEmptyString($entry['id'] ?? null);
-            $name = self::nonEmptyString($entry['name'] ?? null);
-
-            if ($id === null || $name === null) {
+            try {
+                $skills[] = SkillData::fromArray($entry);
+            } catch (InvalidArgumentException) {
+                // Invalid skill entries are ignored, consistent with the
+                // lenient handling of other optional fields.
                 continue;
             }
-
-            $skills[] = new SkillData(
-                id: $id,
-                name: $name,
-                description: is_string($entry['description'] ?? null) ? $entry['description'] : '',
-                examples: self::stringList($entry['examples'] ?? null, []),
-                tags: self::stringList($entry['tags'] ?? null, []),
-                inputModes: self::stringList($entry['inputModes'] ?? null, []),
-                outputModes: self::stringList($entry['outputModes'] ?? null, []),
-            );
         }
 
         return $skills;

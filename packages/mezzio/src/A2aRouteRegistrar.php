@@ -35,9 +35,9 @@ use function trim;
  * independently configurable (default: the well-known agent-card URI) and
  * is intentionally never prefixed by the base path.
  *
- * Placeholder syntax follows the installed laminas-router adapter:
- * `:name` placeholders, not `{name}` (a `{name}` placeholder is parsed
- * as a translation key and throws during matching). The handlers read
+ * Placeholder syntax follows FastRoute's Std route parser:
+ * `{name}` placeholders, not `:name` (a `:name` placeholder is treated
+ * as literal text and will not match parameterized segments). The handlers read
  * the task id from the request path themselves; placeholder values are
  * not used for routing decisions.
  *
@@ -78,6 +78,14 @@ final class A2aRouteRegistrar
                 'handler' => JsonRpcHandler::class,
                 'name'    => $namePrefix . '.rpc',
             ],
+            // Accept trailing-slash variant of the JSON-RPC endpoint so
+            // clients that append "/" to the base URL still reach the handler.
+            [
+                'methods' => ['POST'],
+                'path'    => $base . '/',
+                'handler' => JsonRpcHandler::class,
+                'name'    => $namePrefix . '.rpc.trailing-slash',
+            ],
             [
                 'methods' => ['POST'],
                 'path'    => $base . A2aProtocol::PATH_MESSAGE_SEND,
@@ -101,19 +109,19 @@ final class A2aRouteRegistrar
             // only POST is registered, so a GET is rejected with 405.
             [
                 'methods' => ['POST'],
-                'path'    => $base . A2aProtocol::PATH_TASKS . '/:id:subscribe',
+                'path'    => $base . A2aProtocol::PATH_TASKS . '/{id}:subscribe',
                 'handler' => RestHandler::class,
                 'name'    => $namePrefix . '.task.subscribe',
             ],
             [
                 'methods' => ['GET'],
-                'path'    => $base . A2aProtocol::PATH_TASKS . '/:id',
+                'path'    => $base . A2aProtocol::PATH_TASKS . '/{id}',
                 'handler' => RestHandler::class,
                 'name'    => $namePrefix . '.task',
             ],
             [
                 'methods' => ['POST'],
-                'path'    => $base . A2aProtocol::PATH_TASKS . '/:id:cancel',
+                'path'    => $base . A2aProtocol::PATH_TASKS . '/{id}:cancel',
                 'handler' => RestHandler::class,
                 'name'    => $namePrefix . '.task.cancel',
             ],
@@ -129,25 +137,25 @@ final class A2aRouteRegistrar
             // (-32003 / HTTP 400) by RestHandler::route() instead of 404.
             [
                 'methods' => ['POST'],
-                'path'    => $base . A2aProtocol::PATH_TASKS . '/:id/pushNotificationConfigs',
+                'path'    => $base . A2aProtocol::PATH_TASKS . '/{id}/pushNotificationConfigs',
                 'handler' => RestHandler::class,
                 'name'    => $namePrefix . '.task.pushNotificationConfig.create',
             ],
             [
                 'methods' => ['GET'],
-                'path'    => $base . A2aProtocol::PATH_TASKS . '/:id/pushNotificationConfigs',
+                'path'    => $base . A2aProtocol::PATH_TASKS . '/{id}/pushNotificationConfigs',
                 'handler' => RestHandler::class,
                 'name'    => $namePrefix . '.task.pushNotificationConfig.list',
             ],
             [
                 'methods' => ['GET'],
-                'path'    => $base . A2aProtocol::PATH_TASKS . '/:id/pushNotificationConfigs/:configId',
+                'path'    => $base . A2aProtocol::PATH_TASKS . '/{id}/pushNotificationConfigs/{configId}',
                 'handler' => RestHandler::class,
                 'name'    => $namePrefix . '.task.pushNotificationConfig.get',
             ],
             [
                 'methods' => ['DELETE'],
-                'path'    => $base . A2aProtocol::PATH_TASKS . '/:id/pushNotificationConfigs/:configId',
+                'path'    => $base . A2aProtocol::PATH_TASKS . '/{id}/pushNotificationConfigs/{configId}',
                 'handler' => RestHandler::class,
                 'name'    => $namePrefix . '.task.pushNotificationConfig.delete',
             ],

@@ -73,12 +73,77 @@ final class AgentCardDataTest extends TestCase
     }
 
     #[Test]
-    public function staticProviderRejectsUnknownAgentsWithProtocolError(): void
+    public function fromArrayPreservesSkills(): void
     {
-        $provider = new StaticAgentCardProvider($this->card(), 'echo-agent');
+        $card = AgentCardData::fromArray([
+            'name'        => 'Echo Agent',
+            'description' => 'Echoes input back',
+            'supportedInterfaces' => [[
+                'url'             => 'https://example.test/a2a',
+                'protocolBinding' => 'JSONRPC',
+                'protocolVersion' => '1.0',
+            ]],
+            'skills' => [
+                [
+                    'id'          => 'echo',
+                    'name'        => 'Echo',
+                    'description' => 'Echoes input',
+                    'examples'    => ['echo hello'],
+                    'tags'        => ['utility'],
+                    'inputModes'  => ['text/plain'],
+                    'outputModes' => ['text/plain'],
+                ],
+            ],
+        ]);
 
-        $this->expectException(A2aError::class);
+        self::assertCount(1, $card->skills);
+        self::assertSame('echo', $card->skills[0]->id);
+        self::assertSame('Echo', $card->skills[0]->name);
+        self::assertSame('Echoes input', $card->skills[0]->description);
+        self::assertSame(['echo hello'], $card->skills[0]->examples);
+        self::assertSame(['utility'], $card->skills[0]->tags);
+        self::assertSame(['text/plain'], $card->skills[0]->inputModes);
+        self::assertSame(['text/plain'], $card->skills[0]->outputModes);
+    }
 
-        $provider->cardFor('other-agent');
+    #[Test]
+    public function fromArraySkipsInvalidSkillEntries(): void
+    {
+        $card = AgentCardData::fromArray([
+            'name'        => 'Echo Agent',
+            'description' => 'Echoes input back',
+            'skills'      => [
+                ['id' => 'echo', 'name' => 'Echo'],
+                ['id' => '', 'name' => 'Invalid'],
+                ['name' => 'MissingId'],
+                'not-an-array',
+            ],
+        ]);
+
+        self::assertCount(1, $card->skills);
+        self::assertSame('echo', $card->skills[0]->id);
+    }
+
+    #[Test]
+    public function fromArrayHandlesMissingSkills(): void
+    {
+        $card = AgentCardData::fromArray([
+            'name'        => 'Echo Agent',
+            'description' => 'Echoes input back',
+        ]);
+
+        self::assertSame([], $card->skills);
+    }
+
+    #[Test]
+    public function fromArrayHandlesNonArraySkills(): void
+    {
+        $card = AgentCardData::fromArray([
+            'name'        => 'Echo Agent',
+            'description' => 'Echoes input back',
+            'skills'      => 'not-an-array',
+        ]);
+
+        self::assertSame([], $card->skills);
     }
 }

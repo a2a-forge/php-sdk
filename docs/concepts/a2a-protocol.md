@@ -71,7 +71,7 @@ deliberately separate packages.
 
 ## Related documentation
 
-- [Package Overview](../packages/index.md) — all five packages and their responsibilities
+- [Package Overview](../packages/index.md) — all six packages and their responsibilities
 - [a2a-forge/core](../packages/core.md) — protocol types, task lifecycle, execution contracts
 - [Tasks and Messages](tasks-and-messages.md) — task lifecycle and message types
 - [Streaming](streaming.md) — event delivery and cursor-tail semantics

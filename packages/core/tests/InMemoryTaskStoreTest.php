@@ -14,6 +14,7 @@ use A2aForge\Core\ExecutionEvent;
 use A2aForge\Core\ExecutionEventType;
 use A2aForge\Core\ExecutionResult;
 use A2aForge\Core\TaskRecord;
+use A2aForge\Core\TaskListQuery;
 use A2aForge\Core\InMemoryTaskStore;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -392,6 +393,79 @@ final class InMemoryTaskStoreTest extends TestCase
         $done = $this->store->transition('stamped', TaskState::Completed, 'ok');
 
         self::assertNotNull($done->completedAt);
+    }
+
+    #[Test]
+    public function listTasksReturnsNewestFirstAndPaginatesByCursor(): void
+    {
+        $this->seed($this->listed('t1', '2026-01-01T00:00:00.000000+00:00'));
+        $this->seed($this->listed('t2', '2026-01-01T00:00:02.000000+00:00'));
+        $this->seed($this->listed('t3', '2026-01-01T00:00:01.000000+00:00'));
+
+        $first = $this->store->listTasks(TaskListQuery::fromParams(['page_size' => 2]));
+
+        self::assertSame(['t2', 't3'], $this->ids($first->tasks));
+        self::assertSame(3, $first->totalSize);
+        self::assertSame(2, $first->pageSize);
+        self::assertNotSame('', $first->nextPageToken);
+
+        $second = $this->store->listTasks(TaskListQuery::fromParams([
+            'page_size'  => 2,
+            'page_token' => $first->nextPageToken,
+        ]));
+
+        self::assertSame(['t1'], $this->ids($second->tasks));
+        self::assertSame('', $second->nextPageToken);
+        self::assertSame(3, $second->totalSize);
+    }
+
+    #[Test]
+    public function listTasksFiltersByContextStatusAndTimestamp(): void
+    {
+        $this->seed($this->listed('t1', '2026-01-01T00:00:03.000000+00:00', 'ctx-a', TaskState::Completed));
+        $this->seed($this->listed('t2', '2026-01-01T00:00:02.000000+00:00', 'ctx-b', TaskState::Working));
+        $this->seed($this->listed('t3', '2026-01-01T00:00:01.000000+00:00', 'ctx-a', TaskState::Completed));
+
+        $page = $this->store->listTasks(TaskListQuery::fromParams([
+            'context_id'               => 'ctx-a',
+            'status'                   => 'TASK_STATE_COMPLETED',
+            'status_timestamp_after'   => '2026-01-01T00:00:02Z',
+        ]));
+
+        self::assertSame(['t1'], $this->ids($page->tasks));
+        self::assertSame(1, $page->totalSize);
+    }
+
+    #[Test]
+    public function listTasksRejectsAnInvalidCursor(): void
+    {
+        $this->expectException(A2aError::class);
+
+        $this->store->listTasks(TaskListQuery::fromParams(['page_token' => 'not-a-cursor']));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function ids(array $tasks): array
+    {
+        return array_map(static fn (TaskRecord $record): string => $record->taskId, $tasks);
+    }
+
+    private function listed(
+        string $taskId,
+        string $updatedAt,
+        string $contextId = 'ctx',
+        TaskState $state = TaskState::Completed,
+    ): TaskRecord {
+        return new TaskRecord(
+            $taskId,
+            $contextId,
+            $state,
+            'chat-agent',
+            'hi',
+            updatedAt: $updatedAt,
+        );
     }
 
     private function daysAgo(int $days): string

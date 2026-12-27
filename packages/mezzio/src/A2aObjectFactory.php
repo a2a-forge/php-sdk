@@ -6,6 +6,7 @@ namespace A2aForge\Mezzio;
 
 use DateTimeImmutable;
 use A2aForge\Core\ArtifactJsonCodec;
+use A2aForge\Core\Artifact;
 use A2aForge\Core\Message;
 use A2aForge\Core\MessageJsonCodec;
 use A2aForge\Core\A2aProtocol;
@@ -39,8 +40,11 @@ final readonly class A2aObjectFactory
      *
      * @return array<string, mixed>
      */
-    public function taskFromExecutionResult(ExecutionResult $result, ?DateTimeImmutable $timestamp = null): array
-    {
+    public function taskFromExecutionResult(
+        ExecutionResult $result,
+        ?DateTimeImmutable $timestamp = null,
+        bool $includeArtifacts = true,
+    ): array {
         $state = $result->state;
 
         $task = [
@@ -65,14 +69,16 @@ final readonly class A2aObjectFactory
             $task['status']['message'] = $this->agentMessage($result->contextId, $result->taskId, $result->text());
         }
 
-        if ($result->artifacts !== null && $result->artifacts !== []) {
-            $task['artifacts'] = array_map([ArtifactJsonCodec::class, 'encode'], $result->artifacts);
-        } elseif ($state === TaskState::Completed && $result->text() !== '') {
-            $task['artifacts'] = [[
-                'artifactId' => $result->taskId,
-                'name'       => 'result',
-                'parts'      => [$this->textPart($result->text())],
-            ]];
+        if ($includeArtifacts) {
+            if ($result->artifacts !== null && $result->artifacts !== []) {
+                $task['artifacts'] = self::artifactsToArray($result->artifacts);
+            } elseif ($state === TaskState::Completed && $result->text() !== '') {
+                $task['artifacts'] = [[
+                    'artifactId' => $result->taskId,
+                    'name'       => 'result',
+                    'parts'      => [$this->textPart($result->text())],
+                ]];
+            }
         }
 
         if ($result->metadata !== []) {
@@ -124,7 +130,7 @@ final readonly class A2aObjectFactory
      *
      * @return array<string, mixed>
      */
-    public function taskFromRecord(TaskRecord $record): array
+    public function taskFromRecord(TaskRecord $record, bool $includeArtifacts = true): array
     {
         $state = $record->state;
 
@@ -146,14 +152,16 @@ final readonly class A2aObjectFactory
             $task['status']['message'] = $this->agentMessage($record->contextId, $record->taskId, $text);
         }
 
-        if ($record->artifacts !== null && $record->artifacts !== []) {
-            $task['artifacts'] = $record->artifacts;
-        } elseif ($state === TaskState::Completed && $record->text !== '') {
-            $task['artifacts'] = [[
-                'artifactId' => $record->taskId,
-                'name'       => 'result',
-                'parts'      => [$this->textPart($record->text)],
-            ]];
+        if ($includeArtifacts) {
+            if ($record->artifacts !== null && $record->artifacts !== []) {
+                $task['artifacts'] = self::artifactsToArray($record->artifacts);
+            } elseif ($state === TaskState::Completed && $record->text !== '') {
+                $task['artifacts'] = [[
+                    'artifactId' => $record->taskId,
+                    'name'       => 'result',
+                    'parts'      => [$this->textPart($record->text)],
+                ]];
+            }
         }
 
         if ($record->metadata instanceof \stdClass || (is_array($record->metadata) && $record->metadata !== [])) {
@@ -161,6 +169,29 @@ final readonly class A2aObjectFactory
         }
 
         return $task;
+    }
+
+    /**
+     * @param list<Artifact>|list<array<string, mixed>> $artifacts
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function artifactsToArray(array $artifacts): array
+    {
+        $encoded = [];
+
+        foreach ($artifacts as $artifact) {
+            if ($artifact instanceof Artifact) {
+                $encoded[] = ArtifactJsonCodec::encode($artifact);
+                continue;
+            }
+
+            if (is_array($artifact)) {
+                $encoded[] = ArtifactJsonCodec::encode(ArtifactJsonCodec::decode($artifact));
+            }
+        }
+
+        return $encoded;
     }
 
     /**

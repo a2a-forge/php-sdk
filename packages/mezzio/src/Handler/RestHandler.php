@@ -8,7 +8,10 @@ use A2aForge\Core\A2aError;
 use A2aForge\Core\Message;
 use A2aForge\Core\A2aProtocol;
 use A2aForge\Core\TaskState;
+use A2aForge\Core\TaskListQuery;
 use A2aForge\Mezzio\A2aObjectFactory;
+use A2aForge\Mezzio\TaskContextValidator;
+use A2aForge\Mezzio\TaskListResponder;
 use A2aForge\Mezzio\VersionNegotiator;
 use A2aForge\Core\ExecutionRequest;
 use A2aForge\Mezzio\ErrorResponseFactory;
@@ -28,7 +31,6 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Throwable;
 use InvalidArgumentException;
 
-use function count;
 use function explode;
 use function is_array;
 use function is_string;
@@ -104,6 +106,10 @@ final readonly class RestHandler implements RequestHandlerInterface
         try {
             $this->versions->assertSupported($request);
 
+            if (strtoupper($request->getMethod()) === 'POST') {
+                $this->assertJsonContentType($request);
+            }
+
             return $this->route($request);
         } catch (A2aError $e) {
             return $this->error($e);
@@ -135,7 +141,7 @@ final readonly class RestHandler implements RequestHandlerInterface
         }
 
         if ($path === A2aProtocol::PATH_TASKS && $method === 'GET') {
-            return $this->listTasks();
+            return $this->listTasks($request);
         }
 
         if ($path === A2aProtocol::PATH_TASKS && $method === 'POST') {
@@ -266,24 +272,37 @@ final readonly class RestHandler implements RequestHandlerInterface
      */
     private function cancelTask(string $taskId): ResponseInterface
     {
+        // Spec 3.4.2: a nonexistent task id MUST yield TaskNotFound (404),
+        // not TaskNotCancelable (400).
+        if (!$this->tasks->has($taskId)) {
+            throw A2aError::taskNotFound($taskId);
+        }
+
         $record = $this->service->requestCancel($taskId);
 
         return $this->json($this->objects->taskFromRecord($record));
     }
 
-    private function listTasks(): ResponseInterface
+    private function assertJsonContentType(ServerRequestInterface $request): void
     {
-        $tasks = [];
-        foreach ($this->tasks->all() as $record) {
-            $tasks[] = $this->objects->taskFromRecord($record);
+        $contentType = $request->getHeaderLine('Content-Type');
+        if ($contentType === '') {
+            return;
         }
 
-        return $this->json([
-            'tasks'         => $tasks,
-            'totalSize'     => count($tasks),
-            'pageSize'      => count($tasks),
-            'nextPageToken' => '',
-        ]);
+        $mediaType = strtolower(trim(explode(';', $contentType, 2)[0]));
+        if ($mediaType !== 'application/json' && $mediaType !== 'application/a2a+json') {
+            throw A2aError::contentTypeNotSupported(
+                sprintf('Content-Type "%s" is not supported; expected application/json or application/a2a+json.', $contentType),
+            );
+        }
+    }
+
+    private function listTasks(ServerRequestInterface $request): ResponseInterface
+    {
+        $query = TaskListQuery::fromParams($request->getQueryParams());
+
+        return $this->json(TaskListResponder::respond($this->tasks, $this->objects, $query));
     }
 
     /**
@@ -325,9 +344,13 @@ final readonly class RestHandler implements RequestHandlerInterface
             );
         }
 
+        $resolvedTaskId = $this->resolveTaskId($message);
+
+        TaskContextValidator::assertMatches($this->tasks, $resolvedTaskId, is_string($rawContextId) ? $rawContextId : null);
+
         return new ExecutionRequest(
             $protocolMessage,
-            taskId: $this->resolveTaskId($message),
+            taskId: $resolvedTaskId,
         );
     }
 

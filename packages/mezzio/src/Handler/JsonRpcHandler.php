@@ -8,8 +8,11 @@ use A2aForge\Core\A2aError;
 use A2aForge\Core\Message;
 use A2aForge\Core\A2aProtocol;
 use A2aForge\Core\TaskState;
+use A2aForge\Core\TaskListQuery;
 use A2aForge\Core\TaskEventCursorReaderInterface;
 use A2aForge\Mezzio\A2aObjectFactory;
+use A2aForge\Mezzio\TaskContextValidator;
+use A2aForge\Mezzio\TaskListResponder;
 use A2aForge\Mezzio\VersionNegotiator;
 use A2aForge\Core\ExecutionRequest;
 use A2aForge\Mezzio\ErrorResponseFactory;
@@ -28,12 +31,15 @@ use Throwable;
 use InvalidArgumentException;
 
 use function count;
+use function explode;
 use function is_array;
 use function is_int;
 use function is_string;
 use function json_decode;
 use function json_encode;
+use function strtolower;
 use function strtoupper;
+use function trim;
 
 use const JSON_HEX_AMP;
 use const JSON_HEX_APOS;
@@ -102,6 +108,7 @@ final readonly class JsonRpcHandler implements RequestHandlerInterface
         }
 
         try {
+            $this->assertJsonContentType($request);
             $this->versions->assertSupported($request);
 
             return $this->dispatch($payload, $id);
@@ -109,6 +116,29 @@ final readonly class JsonRpcHandler implements RequestHandlerInterface
             return $this->error($e, $id);
         } catch (Throwable $e) {
             return $this->error(A2aError::internalError($e->getMessage()), $id);
+        }
+    }
+
+    /**
+     * JSON-RPC 2.0 requires application/json. A wrong media type is a
+     * protocol error (-32005) rather than a silent parse attempt.
+     */
+    private function assertJsonContentType(ServerRequestInterface $request): void
+    {
+        $contentType = $request->getHeaderLine('Content-Type');
+
+        if ($contentType === '') {
+            return;
+        }
+
+        $mediaType = strtolower(trim(explode(';', $contentType, 2)[0]));
+
+        if ($mediaType !== A2aProtocol::JSONRPC_MEDIA_TYPE) {
+            throw A2aError::contentTypeNotSupported(sprintf(
+                'Unsupported Content-Type "%s"; expected "%s".',
+                $contentType,
+                A2aProtocol::JSONRPC_MEDIA_TYPE,
+            ));
         }
     }
 
@@ -146,7 +176,7 @@ final readonly class JsonRpcHandler implements RequestHandlerInterface
             A2aProtocol::METHOD_SEND_STREAMING_MESSAGE => $this->sendStreamingMessage($params, $id),
             A2aProtocol::METHOD_SUBSCRIBE_TO_TASK => $this->subscribeToTask($params, $id),
             A2aProtocol::METHOD_GET_TASK        => $this->getTask($params, $id),
-            A2aProtocol::METHOD_LIST_TASKS      => $this->listTasks($id),
+            A2aProtocol::METHOD_LIST_TASKS      => $this->listTasks($params, $id),
             A2aProtocol::METHOD_CANCEL_TASK     => $this->cancelTask($params, $id),
             A2aProtocol::METHOD_GET_EXTENDED_AGENT_CARD => $this->extendedCard($id),
             default                              => throw A2aError::methodNotFound($method),
@@ -277,19 +307,11 @@ final readonly class JsonRpcHandler implements RequestHandlerInterface
         return $this->result($this->objects->taskFromRecord($record), $id);
     }
 
-    private function listTasks(string|int|null $id): ResponseInterface
+    private function listTasks(array $params, string|int|null $id): ResponseInterface
     {
-        $tasks = [];
-        foreach ($this->tasks->all() as $record) {
-            $tasks[] = $this->objects->taskFromRecord($record);
-        }
+        $query = TaskListQuery::fromParams($params);
 
-        return $this->result([
-            'tasks'         => $tasks,
-            'totalSize'     => count($tasks),
-            'pageSize'      => count($tasks),
-            'nextPageToken' => '',
-        ], $id);
+        return $this->result(TaskListResponder::respond($this->tasks, $this->objects, $query), $id);
     }
 
     /**
@@ -364,9 +386,13 @@ final readonly class JsonRpcHandler implements RequestHandlerInterface
             );
         }
 
+        $resolvedTaskId = $this->resolveTaskId($message, $contextId);
+
+        TaskContextValidator::assertMatches($this->tasks, $resolvedTaskId, is_string($rawContextId) ? $rawContextId : null);
+
         return new ExecutionRequest(
             $protocolMessage,
-            taskId: $this->resolveTaskId($message, $contextId),
+            taskId: $resolvedTaskId,
         );
     }
 

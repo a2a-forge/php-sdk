@@ -13,6 +13,9 @@ use A2aForge\Core\ExecutionEventType;
 use A2aForge\Core\ExecutionResult;
 use A2aForge\Core\TaskEventCursorReaderInterface;
 use A2aForge\Core\TaskEventPage;
+use A2aForge\Core\TaskListPage;
+use A2aForge\Core\TaskListQuery;
+use A2aForge\Core\TaskListStoreInterface;
 use A2aForge\Core\TaskRecord;
 use A2aForge\Core\TaskSnapshot;
 use A2aForge\Core\TaskStoreInterface;
@@ -37,7 +40,7 @@ use function usort;
  * the synchronous path and for tests, and it defines the exact semantics
  * SqliteTaskStore must reproduce.
  */
-final class InMemoryTaskStore implements TaskStoreInterface, TaskEventCursorReaderInterface
+final class InMemoryTaskStore implements TaskStoreInterface, TaskListStoreInterface, TaskEventCursorReaderInterface
 {
     /** @var array<string, TaskRecord> */
     private array $tasks = [];
@@ -119,6 +122,44 @@ final class InMemoryTaskStore implements TaskStoreInterface, TaskEventCursorRead
         }
 
         return $limit > 0 ? array_slice($records, 0, $limit) : $records;
+    }
+
+    #[Override]
+    public function listTasks(TaskListQuery $query): TaskListPage
+    {
+        $matching = array_values(array_filter(
+            $this->tasks,
+            static fn (TaskRecord $record): bool => TaskListQuery::matches($query, $record),
+        ));
+
+        usort(
+            $matching,
+            static fn (TaskRecord $a, TaskRecord $b): int => strcmp($b->updatedAt, $a->updatedAt)
+                ?: strcmp($b->taskId, $a->taskId),
+        );
+
+        $total  = count($matching);
+        $cursor = $query->pageToken === null ? null : TaskListQuery::decodeCursor($query->pageToken);
+
+        if ($cursor !== null) {
+            $matching = array_values(array_filter(
+                $matching,
+                static fn (TaskRecord $record): bool => TaskListQuery::afterCursor($record, $cursor),
+            ));
+        }
+
+        $page = array_slice($matching, 0, $query->pageSize);
+        $last = $page === [] ? null : $page[count($page) - 1];
+        $hasMore = count($matching) > count($page);
+
+        return new TaskListPage(
+            $page,
+            $hasMore && $last !== null
+                ? TaskListQuery::encodeCursor($last->updatedAt, $last->taskId)
+                : '',
+            $query->pageSize,
+            $total,
+        );
     }
 
     #[Override]

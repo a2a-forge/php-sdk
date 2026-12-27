@@ -3,8 +3,9 @@
 ## Supported versions
 
 A2A Forge version 1.0.0 is the first stable release, tagged across all
-five packages (`a2a-forge/core`, `a2a-forge/client`,
-`a2a-forge/client-http`, `a2a-forge/mezzio`, `a2a-forge/storage-sqlite`)
+six packages (`a2a-forge/core`, `a2a-forge/client`,
+`a2a-forge/client-http`, `a2a-forge/mezzio`, `a2a-forge/storage-postgresql`,
+`a2a-forge/storage-sqlite`)
 and the canonical monorepo (`v1.0.0`). Only version 1.0.0 is supported.
 
 ## Scope

@@ -4,7 +4,7 @@ Thank you for considering a contribution to A2A Forge.
 
 A2A Forge is a modular, framework-independent PHP SDK for building
 interoperable AI agents using the [Agent2Agent (A2A)](https://a2a-protocol.org)
-protocol. The project consists of five packages developed together in one
+protocol. The project consists of six packages developed together in one
 monorepo:
 
 | Package | Responsibility |
@@ -13,6 +13,7 @@ monorepo:
 | `a2a-forge/client` | Native JSON-RPC protocol client, `ClientConfig`, Agent Card discovery |
 | `a2a-forge/client-http` | Bounded HTTP transport (`GuzzleBoundedHttpClient`, SSE streaming) |
 | `a2a-forge/mezzio` | Mezzio/PSR-15 server integration (handlers, routing, composition) |
+| `a2a-forge/storage-postgresql` | PDO-PostgreSQL `TaskStoreInterface` implementation |
 | `a2a-forge/storage-sqlite` | PDO-SQLite `TaskStoreInterface` implementation |
 
 The packages live under `packages/` during development and are subtree-split

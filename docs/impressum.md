@@ -12,8 +12,7 @@ Deutschland
 
 ## Kontakt
 
-E-Mail: [TODO: contact-email]<br>
-Telefon: [TODO: contact-phone]<br>
+E-Mail: a2aforge.team@outlook.de<br>
 
 ## Verantwortlich für den Inhalt nach § 55 Abs. 2 RStV
 

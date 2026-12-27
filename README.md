@@ -41,12 +41,13 @@ package builds on it.
 | [`a2a-forge/core`](https://packagist.org/packages/a2a-forge/core) | Protocol types, task lifecycle, execution contracts, message and agent-card data | PHP ≥ 8.3 only |
 | [`a2a-forge/client-http`](https://packagist.org/packages/a2a-forge/client-http) | Bounded PSR-18 HTTP transport with timeouts, size limits, and redirect policy | Core, Guzzle ^7.10, PSR-18/HTTP-message |
 | [`a2a-forge/client`](https://packagist.org/packages/a2a-forge/client) | Native JSON-RPC protocol client, Agent Card discovery | Core, client-http ^2.0, PSR |
+| [`a2a-forge/storage-postgresql`](https://packagist.org/packages/a2a-forge/storage-postgresql) | Durable PDO-PostgreSQL task store with atomic claiming and leasing | Core, ext-pdo, ext-pdo_pgsql |
 | [`a2a-forge/storage-sqlite`](https://packagist.org/packages/a2a-forge/storage-sqlite) | Durable PDO-SQLite task store with atomic claiming and leasing | Core, ext-pdo, ext-pdo_sqlite |
 | [`a2a-forge/mezzio`](https://packagist.org/packages/a2a-forge/mezzio) | Mezzio/PSR-15 server integration: protocol handlers, Agent Card endpoint, routes | Core, Mezzio ^3.23, laminas-diactoros ^3.8, PSR |
 
 Each package has its own `composer.json`, test suite, and `README.md`. The
 packages are versioned and distributed independently; not every application
-needs all five.
+needs all six.
 
 ## Installation
 
@@ -62,7 +63,7 @@ composer install
 ```
 
 The root `composer.json` uses path repositories pointing at each package, so
-all five packages resolve from local directories without network access.
+all six packages resolve from local directories without network access.
 
 ### Public installation (Packagist)
 
@@ -73,6 +74,7 @@ you need:
 composer require a2a-forge/core:^2.0
 composer require a2a-forge/client-http:^2.0
 composer require a2a-forge/client:^2.0
+composer require a2a-forge/storage-postgresql:^2.0
 composer require a2a-forge/storage-sqlite:^2.0
 composer require a2a-forge/mezzio:^2.0
 ```

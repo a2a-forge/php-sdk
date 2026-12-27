@@ -83,7 +83,7 @@ $server->registerRoutes($app, 'a2a.');
 
 ## Related documentation
 
-- [Package Overview](../packages/index.md) — all five packages and dependency diagram
+- [Package Overview](../packages/index.md) — all six packages and dependency diagram
 - [a2a-forge/core](../packages/core.md) — protocol types, task lifecycle, execution contracts
 - [a2a-forge/mezzio](../packages/mezzio.md) — server integration and AgentServer
 - [Errors and Validation](errors-and-validation.md) — error taxonomy and exception hierarchy

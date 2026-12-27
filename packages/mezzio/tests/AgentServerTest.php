@@ -230,7 +230,7 @@ final class AgentServerTest extends TestCase
         $server->registerRoutes($app, 'custom.a2a');
 
         $routes = $app->getRoutes();
-        self::assertCount(13, $routes);
+        self::assertCount(14, $routes);
 
         $paths = [];
         foreach ($routes as $route) {
@@ -239,6 +239,7 @@ final class AgentServerTest extends TestCase
 
         self::assertSame('/.well-known/custom-card.json', $paths['custom.a2a.card']);
         self::assertSame('/custom', $paths['custom.a2a.rpc']);
+        self::assertSame('/custom/', $paths['custom.a2a.rpc.trailing-slash']);
         self::assertSame('/custom/message:send', $paths['custom.a2a.message.send']);
     }
 

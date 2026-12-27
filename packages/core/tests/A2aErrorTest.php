@@ -25,7 +25,7 @@ final class A2aErrorTest extends TestCase
             400,
             'PUSH_NOTIFICATION_NOT_SUPPORTED',
         ];
-        yield 'unsupported op' => [A2aError::unsupportedOperation('x'), -32004, 405, 'UNSUPPORTED_OPERATION'];
+        yield 'unsupported op' => [A2aError::unsupportedOperation('x'), -32004, 400, 'UNSUPPORTED_OPERATION'];
         yield 'content type' => [A2aError::contentTypeNotSupported('x'), -32005, 400, 'CONTENT_TYPE_NOT_SUPPORTED'];
         yield 'invalid response' => [A2aError::invalidAgentResponse('x'), -32006, 500, 'INVALID_AGENT_RESPONSE'];
         yield 'extended card' => [

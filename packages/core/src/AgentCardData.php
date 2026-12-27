@@ -4,7 +4,15 @@ declare(strict_types=1);
 
 namespace A2aForge\Core;
 
+use InvalidArgumentException;
+
+use function array_is_list;
 use function array_map;
+use function filter_var;
+use function is_array;
+use function is_bool;
+use function is_string;
+use function trim;
 
 /**
  * Protocol-native Agent Card data (E1, D9).
@@ -41,6 +49,140 @@ final readonly class AgentCardData
         public array $securityRequirements = [],
         public array $extensions = [],
     ) {
+    }
+
+    /**
+     * Creates an Agent Card from its array representation.
+     *
+     * @param array<string, mixed> $data
+     *
+     * @throws InvalidArgumentException When the data is invalid.
+     */
+    public static function fromArray(array $data): self
+    {
+        if (
+            ! isset($data['name'])
+            || ! is_string($data['name'])
+            || trim($data['name']) === ''
+        ) {
+            throw new InvalidArgumentException(
+                'Agent Card field "name" must be a non-empty string.',
+            );
+        }
+
+        if (
+            ! isset($data['description'])
+            || ! is_string($data['description'])
+            || trim($data['description']) === ''
+        ) {
+            throw new InvalidArgumentException(
+                'Agent Card field "description" must be a non-empty string.',
+            );
+        }
+
+        $name = $data['name'];
+        $description = $data['description'];
+
+        $version = $data['version'] ?? '1.0.0';
+
+        if (! is_string($version) || trim($version) === '') {
+            throw new InvalidArgumentException(
+                'Agent Card field "version" must be a non-empty string.',
+            );
+        }
+
+        $supportedInterfaces = $data['supportedInterfaces'] ?? [];
+
+        if (! is_array($supportedInterfaces) || ! array_is_list($supportedInterfaces)) {
+            throw new InvalidArgumentException(
+                'Agent Card field "supportedInterfaces" must be a list.',
+            );
+        }
+
+        foreach ($supportedInterfaces as $index => $interface) {
+            if (! is_array($interface)) {
+                throw new InvalidArgumentException(sprintf(
+                    'Agent Card supportedInterfaces[%d] must be an array.',
+                    $index,
+                ));
+            }
+
+            foreach (['url', 'protocolBinding', 'protocolVersion'] as $field) {
+                if (
+                    ! isset($interface[$field])
+                    || ! is_string($interface[$field])
+                    || trim($interface[$field]) === ''
+                ) {
+                    throw new InvalidArgumentException(sprintf(
+                        'Agent Card supportedInterfaces[%d].%s must be a non-empty string.',
+                        $index,
+                        $field,
+                    ));
+                }
+            }
+
+            /** @var string $url */
+            $url = $interface['url'];
+
+            if (filter_var($url, FILTER_VALIDATE_URL) === false) {
+                throw new InvalidArgumentException(sprintf(
+                    'Agent Card supportedInterfaces[%d].url must be a valid URL.',
+                    $index,
+                ));
+            }
+        }
+
+        $capabilities = $data['capabilities'] ?? [
+            'streaming' => false,
+            'pushNotifications' => false,
+            'extendedAgentCard' => false,
+        ];
+
+        if (! is_array($capabilities)) {
+            throw new InvalidArgumentException(
+                'Agent Card field "capabilities" must be an array.',
+            );
+        }
+
+        foreach (['streaming', 'pushNotifications', 'extendedAgentCard'] as $field) {
+            if (! isset($capabilities[$field]) || ! is_bool($capabilities[$field])) {
+                throw new InvalidArgumentException(sprintf(
+                    'Agent Card capabilities.%s must be a boolean.',
+                    $field,
+                ));
+            }
+        }
+
+        $skillsRaw = $data['skills'] ?? [];
+
+        if (! is_array($skillsRaw)) {
+            $skillsRaw = [];
+        }
+
+        $skills = [];
+
+        foreach ($skillsRaw as $index => $skillRaw) {
+            if (! is_array($skillRaw)) {
+                continue;
+            }
+
+            try {
+                $skills[] = SkillData::fromArray($skillRaw);
+            } catch (InvalidArgumentException) {
+                // Invalid skill entries are ignored, consistent with the
+                // lenient handling of other optional fields.
+                continue;
+            }
+        }
+
+        return new self(
+            name: $name,
+            description: $description,
+            version: $version,
+            supportedInterfaces: $supportedInterfaces,
+            capabilities: $capabilities,
+            skills: $skills,
+        );
     }
 
     /**

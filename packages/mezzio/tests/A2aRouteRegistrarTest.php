@@ -43,7 +43,7 @@ final class A2aRouteRegistrarTest extends TestCase
     {
         $definitions = A2aRouteRegistrar::definitions();
 
-        self::assertCount(13, $definitions);
+        self::assertCount(14, $definitions);
 
         $names = array_column($definitions, 'name');
         self::assertSame($names, array_values(array_unique($names)));
@@ -51,17 +51,18 @@ final class A2aRouteRegistrarTest extends TestCase
         $expected = [
             ['GET', A2aProtocol::AGENT_CARD_PATH, AgentCardHandler::class, 'a2aforge.a2a.card'],
             ['POST', A2aProtocol::BASE_PATH, JsonRpcHandler::class, 'a2aforge.a2a.rpc'],
+            ['POST', A2aProtocol::BASE_PATH . '/', JsonRpcHandler::class, 'a2aforge.a2a.rpc.trailing-slash'],
             ['POST', '/a2a/message:send', RestHandler::class, 'a2aforge.a2a.message.send'],
             ['POST', '/a2a/message:stream', RestHandler::class, 'a2aforge.a2a.message.stream'],
             ['GET', '/a2a/tasks', RestHandler::class, 'a2aforge.a2a.tasks.list'],
-            ['POST', '/a2a/tasks/:id:subscribe', RestHandler::class, 'a2aforge.a2a.task.subscribe'],
-            ['GET', '/a2a/tasks/:id', RestHandler::class, 'a2aforge.a2a.task'],
-            ['POST', '/a2a/tasks/:id:cancel', RestHandler::class, 'a2aforge.a2a.task.cancel'],
+            ['POST', '/a2a/tasks/{id}:subscribe', RestHandler::class, 'a2aforge.a2a.task.subscribe'],
+            ['GET', '/a2a/tasks/{id}', RestHandler::class, 'a2aforge.a2a.task'],
+            ['POST', '/a2a/tasks/{id}:cancel', RestHandler::class, 'a2aforge.a2a.task.cancel'],
             ['GET', '/a2a/extendedAgentCard', RestHandler::class, 'a2aforge.a2a.extended_card'],
-            ['POST', '/a2a/tasks/:id/pushNotificationConfigs', RestHandler::class, 'a2aforge.a2a.task.pushNotificationConfig.create'],
-            ['GET', '/a2a/tasks/:id/pushNotificationConfigs', RestHandler::class, 'a2aforge.a2a.task.pushNotificationConfig.list'],
-            ['GET', '/a2a/tasks/:id/pushNotificationConfigs/:configId', RestHandler::class, 'a2aforge.a2a.task.pushNotificationConfig.get'],
-            ['DELETE', '/a2a/tasks/:id/pushNotificationConfigs/:configId', RestHandler::class, 'a2aforge.a2a.task.pushNotificationConfig.delete'],
+            ['POST', '/a2a/tasks/{id}/pushNotificationConfigs', RestHandler::class, 'a2aforge.a2a.task.pushNotificationConfig.create'],
+            ['GET', '/a2a/tasks/{id}/pushNotificationConfigs', RestHandler::class, 'a2aforge.a2a.task.pushNotificationConfig.list'],
+            ['GET', '/a2a/tasks/{id}/pushNotificationConfigs/{configId}', RestHandler::class, 'a2aforge.a2a.task.pushNotificationConfig.get'],
+            ['DELETE', '/a2a/tasks/{id}/pushNotificationConfigs/{configId}', RestHandler::class, 'a2aforge.a2a.task.pushNotificationConfig.delete'],
         ];
 
         foreach ($expected as $index => [$method, $path, $handler, $name]) {
@@ -79,10 +80,11 @@ final class A2aRouteRegistrarTest extends TestCase
 
         self::assertSame(A2aProtocol::AGENT_CARD_PATH, $definitions[0]['path']);
         self::assertSame('/custom', $definitions[1]['path']);
-        self::assertSame('/custom/message:send', $definitions[2]['path']);
-        self::assertSame(['POST'], $definitions[5]['methods']);
-        self::assertSame('/custom/tasks/:id:subscribe', $definitions[5]['path']);
-        self::assertSame('/custom/tasks/:id:cancel', $definitions[7]['path']);
+        self::assertSame('/custom/', $definitions[2]['path']);
+        self::assertSame('/custom/message:send', $definitions[3]['path']);
+        self::assertSame(['POST'], $definitions[6]['methods']);
+        self::assertSame('/custom/tasks/{id}:subscribe', $definitions[6]['path']);
+        self::assertSame('/custom/tasks/{id}:cancel', $definitions[8]['path']);
         self::assertSame('custom.a2a.card', $definitions[0]['name']);
         self::assertSame('custom.a2a.rpc', $definitions[1]['name']);
     }
@@ -110,11 +112,15 @@ final class A2aRouteRegistrarTest extends TestCase
     {
         self::assertSame('/a2a', A2aRouteRegistrar::definitions('/a2a/')[1]['path']);
         self::assertSame('/', A2aRouteRegistrar::definitions('/')[1]['path']);
-        self::assertSame('/message:send', A2aRouteRegistrar::definitions('/')[2]['path']);
+        self::assertSame('/', A2aRouteRegistrar::definitions('/')[2]['path']);
+        self::assertSame('/message:send', A2aRouteRegistrar::definitions('/')[3]['path']);
         // Duplicate separators collapse instead of producing literal
         // double-slash route paths.
         self::assertSame('/a2a', A2aRouteRegistrar::definitions('//a2a')[1]['path']);
+        self::assertSame('/a2a/', A2aRouteRegistrar::definitions('//a2a')[2]['path']);
         self::assertSame('/api/v1/a2a', A2aRouteRegistrar::definitions('/api//v1///a2a')[1]['path']);
+        self::assertSame('/api/v1/a2a/', A2aRouteRegistrar::definitions('/api//v1///a2a')[2]['path']);
+        self::assertSame('/api/v1/a2a/message:send', A2aRouteRegistrar::definitions('/api//v1///a2a')[3]['path']);
     }
 
     #[Test]
@@ -153,11 +159,12 @@ final class A2aRouteRegistrarTest extends TestCase
         (new A2aRouteRegistrar())->register($app);
 
         $routes = $app->getRoutes();
-        self::assertCount(13, $routes);
+        self::assertCount(14, $routes);
 
         $names = array_map(static fn ($route): string => $route->getName(), $routes);
         self::assertContains('a2aforge.a2a.card', $names);
         self::assertContains('a2aforge.a2a.rpc', $names);
+        self::assertContains('a2aforge.a2a.rpc.trailing-slash', $names);
         self::assertContains('a2aforge.a2a.task.cancel', $names);
         self::assertContains('a2aforge.a2a.task.subscribe', $names);
         self::assertContains('a2aforge.a2a.task.pushNotificationConfig.create', $names);
@@ -189,10 +196,10 @@ final class A2aRouteRegistrarTest extends TestCase
         }
 
         $expected = [
-            ['POST', '/a2a/tasks/:id/pushNotificationConfigs'],
-            ['GET', '/a2a/tasks/:id/pushNotificationConfigs'],
-            ['GET', '/a2a/tasks/:id/pushNotificationConfigs/:configId'],
-            ['DELETE', '/a2a/tasks/:id/pushNotificationConfigs/:configId'],
+            ['POST', '/a2a/tasks/{id}/pushNotificationConfigs'],
+            ['GET', '/a2a/tasks/{id}/pushNotificationConfigs'],
+            ['GET', '/a2a/tasks/{id}/pushNotificationConfigs/{configId}'],
+            ['DELETE', '/a2a/tasks/{id}/pushNotificationConfigs/{configId}'],
         ];
         foreach ($expected as [$method, $path]) {
             $matching = array_values(array_filter(

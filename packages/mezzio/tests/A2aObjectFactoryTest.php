@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace A2aForge\Mezzio\Tests;
 
 use A2aForge\Core\A2aError;
+use A2aForge\Core\Artifact;
 use A2aForge\Core\Message;
 use A2aForge\Core\Role;
 use A2aForge\Core\TaskState;
+use A2aForge\Core\TextPart;
 use A2aForge\Core\ExecutionResult;
 use A2aForge\Core\TaskRecord;
 use A2aForge\Mezzio\A2aObjectFactory;
@@ -121,6 +123,80 @@ final class A2aObjectFactoryTest extends TestCase
         self::assertSame('task-7', $task['artifacts'][0]['artifactId']);
         self::assertSame('result', $task['artifacts'][0]['name']);
         self::assertSame('the stored answer', $task['artifacts'][0]['parts'][0]['text']);
+    }
+
+    #[Test]
+    public function taskFromRecordNormalizesNullOptionalArtifactFields(): void
+    {
+        $record = new TaskRecord(
+            taskId: 'task-7',
+            contextId: 'ctx-7',
+            state: TaskState::Completed,
+            agentId: 'test-agent',
+            input: 'hello',
+            text: 'the stored answer',
+            updatedAt: '2026-01-01T00:00:00+00:00',
+            artifacts: [new Artifact(
+                artifactId: 'artifact-1',
+                parts: [new TextPart('the stored answer')],
+                description: null,
+                metadata: null,
+            )],
+        );
+
+        $task = $this->factory->taskFromRecord($record);
+
+        self::assertArrayNotHasKey('description', $task['artifacts'][0]);
+        self::assertArrayNotHasKey('metadata', $task['artifacts'][0]);
+        self::assertArrayNotHasKey('filename', $task['artifacts'][0]['parts'][0]);
+        self::assertArrayNotHasKey('mediaType', $task['artifacts'][0]['parts'][0]);
+        self::assertArrayNotHasKey('metadata', $task['artifacts'][0]['parts'][0]);
+    }
+
+    #[Test]
+    public function taskFromRecordCanOmitArtifacts(): void
+    {
+        $record = new TaskRecord(
+            taskId: 'task-7',
+            contextId: 'ctx-7',
+            state: TaskState::Completed,
+            agentId: 'test-agent',
+            input: 'hello',
+            text: 'the stored answer',
+            updatedAt: '2026-01-01T00:00:00+00:00',
+            artifacts: [new Artifact(
+                artifactId: 'artifact-1',
+                parts: [new TextPart('the stored answer')],
+            )],
+        );
+
+        $task = $this->factory->taskFromRecord($record, includeArtifacts: false);
+
+        self::assertArrayNotHasKey('artifacts', $task);
+    }
+
+    #[Test]
+    public function taskFromExecutionResultNormalizesNullOptionalArtifactFields(): void
+    {
+        $result = new ExecutionResult(
+            'task-1',
+            'ctx-1',
+            TaskState::Completed,
+            messages: [Message::text('the answer', 'ctx-1', role: 'agent')],
+            artifacts: [new Artifact(
+                artifactId: 'artifact-1',
+                parts: [new TextPart('the answer')],
+                description: null,
+                metadata: null,
+            )],
+        );
+
+        $task = $this->factory->taskFromExecutionResult($result);
+
+        self::assertArrayNotHasKey('description', $task['artifacts'][0]);
+        self::assertArrayNotHasKey('metadata', $task['artifacts'][0]);
+        self::assertArrayNotHasKey('filename', $task['artifacts'][0]['parts'][0]);
+        self::assertArrayNotHasKey('mediaType', $task['artifacts'][0]['parts'][0]);
     }
 
     #[Test]

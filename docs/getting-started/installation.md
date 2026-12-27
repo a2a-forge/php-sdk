@@ -63,7 +63,7 @@ client, no persistence layer. Every other package builds on Core only.
 ## Versioning
 
 All packages follow [Semantic Versioning](https://semver.org). The upcoming
-**2.0.0** release targets version **2.0.0** across all five packages (the
+**2.0.0** release targets version **2.0.0** across all six packages (the
 currently published line is the prior `1.x`). Stability
 guarantees:
 
@@ -86,6 +86,6 @@ configured per package via `A2A_FORGE_*_URL` environment variables.
 
 ## Related documentation
 
-- [Package Overview](../packages/index.md) — all five packages and dependency diagram
+- [Package Overview](../packages/index.md) — all six packages and dependency diagram
 - [Quick Start](quick-start.md) — minimal working example
 - [a2a-forge/core](../packages/core.md) — protocol types with zero dependencies

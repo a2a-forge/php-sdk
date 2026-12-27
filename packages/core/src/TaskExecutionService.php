@@ -99,6 +99,18 @@ final readonly class TaskExecutionService
      */
     public function run(ExecutionRequest $request, ?ExecutionEventSink $events = null): ExecutionResult
     {
+        if ($request->taskId !== null && $this->tasks->has($request->taskId)) {
+            $existing = $this->tasks->get($request->taskId);
+            $this->assertOwnsRecord($existing);
+
+            if ($existing->state->isTerminal()) {
+                $messageId = $request->message->messageId;
+                if ($existing->messageId !== null && $existing->messageId !== $messageId) {
+                    throw A2aError::unsupportedOperation('Task is in a terminal state.');
+                }
+            }
+        }
+
         try {
             [$record, $created] = $this->createOrExisting($request);
         } catch (A2aError $e) {
@@ -154,6 +166,10 @@ final readonly class TaskExecutionService
         try {
             $result = $this->executor->execute($request, $sink);
         } catch (Throwable $e) {
+            if ($e instanceof A2aError && $e->rpcCode === -32005) {
+                throw $e;
+            }
+
             $saved = $this->failAfterThrow($record->taskId, $e->getMessage());
 
             return $this->resultFromRecord($saved);

@@ -73,7 +73,7 @@ final class A2aError extends RuntimeException
         return new self(
             $message,
             -32004,
-            405,
+            400,
             'FAILED_PRECONDITION',
             'UNSUPPORTED_OPERATION',
         );

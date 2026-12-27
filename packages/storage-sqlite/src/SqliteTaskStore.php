@@ -12,6 +12,9 @@ use A2aForge\Core\ExecutionEventType;
 use A2aForge\Core\ExecutionResult;
 use A2aForge\Core\TaskEventCursorReaderInterface;
 use A2aForge\Core\TaskEventPage;
+use A2aForge\Core\TaskListPage;
+use A2aForge\Core\TaskListQuery;
+use A2aForge\Core\TaskListStoreInterface;
 use A2aForge\Core\TaskRecord;
 use A2aForge\Core\TaskSnapshot;
 use A2aForge\Core\TaskStoreInterface;
@@ -58,7 +61,7 @@ use function str_contains;
  * store on their side; that port deliberately does not belong to
  * the public package.
  */
-final class SqliteTaskStore implements TaskStoreInterface, TaskEventCursorReaderInterface
+final class SqliteTaskStore implements TaskStoreInterface, TaskListStoreInterface, TaskEventCursorReaderInterface
 {
     private const BUSY_TIMEOUT_MS = 5_000;
 
@@ -211,6 +214,103 @@ final class SqliteTaskStore implements TaskStoreInterface, TaskEventCursorReader
         }
 
         return $records;
+    }
+
+    #[Override]
+    public function listTasks(TaskListQuery $query): TaskListPage
+    {
+        $where  = '';
+        $params = [];
+
+        if ($query->contextId !== null) {
+            $where            .= ' AND context_id = :context_id';
+            $params['context_id'] = $query->contextId;
+        }
+
+        if ($query->status !== null) {
+            $where          .= ' AND state = :status';
+            $params['status'] = $query->status->value;
+        }
+
+        if ($query->statusTimestampAfter !== null) {
+            $where                     .= ' AND updated_at >= :status_after';
+            $params['status_after']     = $query->statusTimestampAfter->format(TaskRecord::FORMAT);
+        }
+
+        $total = $this->countTasks($where, $params);
+
+        if ($query->pageToken !== null) {
+            [$cursorUpdatedAt, $cursorTaskId] = TaskListQuery::decodeCursor($query->pageToken);
+
+            $where .= ' AND (updated_at < :cursor_updated OR (updated_at = :cursor_updated AND task_id < :cursor_id))';
+            $params['cursor_updated'] = $cursorUpdatedAt;
+            $params['cursor_id']      = $cursorTaskId;
+        }
+
+        $sql = sprintf(
+            'SELECT %s FROM a2a_tasks WHERE 1 = 1 %s ORDER BY updated_at DESC, task_id DESC LIMIT :limit',
+            self::COLUMNS,
+            $where,
+        );
+        $params['limit'] = $query->pageSize + 1;
+
+        $stmt = $this->pdo()->prepare($sql);
+
+        foreach ($params as $name => $value) {
+            $stmt->bindValue(
+                $name,
+                $value,
+                $name === 'limit' ? PDO::PARAM_INT : PDO::PARAM_STR,
+            );
+        }
+
+        $stmt->execute();
+
+        $records  = [];
+        $hasMore  = false;
+
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            try {
+                $record = $this->toRecord($row, withHistory: false);
+            } catch (InvalidArgumentException) {
+                continue;
+            }
+
+            if ($record === null) {
+                continue;
+            }
+
+            if (count($records) === $query->pageSize) {
+                $hasMore = true;
+                break;
+            }
+
+            $records[] = $record;
+        }
+
+        $next = '';
+
+        if ($hasMore && $records !== []) {
+            $last = $records[count($records) - 1];
+            $next = TaskListQuery::encodeCursor($last->updatedAt, $last->taskId);
+        }
+
+        return new TaskListPage($records, $next, $query->pageSize, $total);
+    }
+
+    /**
+     * @param array<string, scalar> $params
+     */
+    private function countTasks(string $where, array $params): int
+    {
+        $stmt = $this->pdo()->prepare(sprintf('SELECT COUNT(*) FROM a2a_tasks WHERE 1 = 1 %s', $where));
+        $stmt->execute($params);
+
+        return (int) $stmt->fetchColumn();
     }
 
     #[Override]
@@ -932,6 +1032,7 @@ final class SqliteTaskStore implements TaskStoreInterface, TaskEventCursorReader
         // columns it actually touches.
         $pdo->exec('CREATE INDEX IF NOT EXISTS idx_a2a_tasks_claim ON a2a_tasks (state, lease_expires_at, created_at)');
         $pdo->exec('CREATE INDEX IF NOT EXISTS idx_a2a_tasks_created ON a2a_tasks (created_at)');
+        $pdo->exec('CREATE INDEX IF NOT EXISTS idx_a2a_tasks_list_cursor ON a2a_tasks (updated_at DESC, task_id DESC)');
         $pdo->exec('CREATE INDEX IF NOT EXISTS idx_a2a_tasks_worker ON a2a_tasks (worker_id)');
         // Additive columns have to exist before any index or statement that
         // names them. Running this last would let CREATE INDEX fail on a

@@ -99,6 +99,7 @@ CORE sources refer only to PHP-native types. Consequences, all deliberate:
 | `a2a-forge/core` | This package (repo root) | Released extraction (E6.1) |
 | `a2a-forge/mezzio` | Mezzio integration: PSR-15 handlers, route registrar, generic composition root, typed server config | Extracted (E6.3), under `packages/mezzio/` |
 | `a2a-forge/storage-sqlite` | PDO-SQLite `TaskStoreInterface` | Extracted (E6.2), under `packages/storage-sqlite/` |
+| `a2a-forge/storage-postgresql` | PDO-PostgreSQL `TaskStoreInterface` + `TaskListStoreInterface` + `TaskEventCursorReaderInterface` | Extracted (E6.2), under `packages/storage-postgresql/` |
 | `a2a-forge/client-http` | Bounded HTTP transport: `BoundedHttpClientInterface` + Guzzle implementation with enforced timeouts/size limits (no protocol client) | Extracted (E6.4), under `packages/client-http/` |
 | `a2a-forge/client` | Native JSON-RPC protocol client (`A2aClientInterface`), `ClientConfig`, Agent Card discovery, F-A9 state mapping | Extracted (E6.5), under `packages/client/` |
 | streaming / push / auth / signing / observability / CLI | Extension points only (core contracts already segregate capabilities) | Deferred |
@@ -210,6 +211,61 @@ no rewiring happens during extraction. At cutover the host must:
    and compare with the pre-cutover baseline.
 5. Remove the shims and the host-local store copies after one transition
    release.
+
+## Storage package (`a2a-forge/storage-postgresql`)
+
+PostgreSQL is the durable, server-database implementation of the CORE
+task-store contract. SQLite remains the single-file, file-per-database
+choice; PostgreSQL is for hosts that need multi-process, multi-writer
+durability against a central RDBMS.
+
+### How it differs from SQLite
+
+| Aspect | SQLite | PostgreSQL |
+|--------|--------|------------|
+| Connection | single file path | host/port/dbname/user/password DSN array |
+| Concurrency model | WAL + `busy_timeout` + `BEGIN IMMEDIATE` | native MVCC + `SELECT FOR UPDATE` + advisory locks |
+| Per-task event sequence | `COALESCE(MAX(seq),0)+1` | `pg_advisory_xact_lock(hashtext(task_id))` + `MAX(seq)+1` |
+| Auto-increment | `AUTOINCREMENT` | `SERIAL` |
+| Unique violation detection | message-string match | SQLSTATE `23505` |
+| Schema migration | `CREATE TABLE IF NOT EXISTS` + `ALTER TABLE ADD COLUMN` | `CREATE TABLE IF NOT EXISTS` + `CREATE INDEX IF NOT EXISTS` |
+
+### Concurrency guarantees
+
+Readers never block writers and writers never block readers — PostgreSQL MVCC
+handles it natively; no `busy_timeout` or WAL mode is required.
+
+- `claimNext()` runs inside a transaction with `SELECT ... FOR UPDATE` and a
+  compare-and-swap `UPDATE ... WHERE state = ?`. Two workers racing for the
+  same task: exactly one observes a zero-row update and reports no work.
+- `appendEvent()` takes `pg_advisory_xact_lock(hashtext(task_id))` inside its
+  transaction, so per-task database sequence allocation is atomic across
+  concurrent workers — no duplicate or missing sequence numbers.
+- `snapshotWithCursor()` reads the task record and latest database sequence in
+  one MVCC read transaction, so an event appended concurrently is either fully
+  visible in both or in neither.
+- Message-ID uniqueness is enforced by a partial unique index
+  (`message_id` where not null); duplicate submissions surface as CORE
+  `invalidRequest` and are resolved idempotently by the service.
+
+### Contracts implemented
+
+- `TaskStoreInterface` — create, get, has, all, saveResult, findByMessageId,
+  transition, appendEvent, appendDiagnostic, requestCancel,
+  isCancelRequested, claimNext, heartbeat, purgeExpiredTerminalTasks
+- `TaskListStoreInterface` — listTasks with context/status/timestamp
+  filtering and cursor-based pagination
+- `TaskEventCursorReaderInterface` — eventsAfter() and
+  snapshotWithCursor() (S0/G3 cursor-based event reads)
+- `history()` convenience accessor beyond the interface
+
+### Publishing
+
+`packages/storage-postgresql/` subtree-splits into its own repository on the
+shared monorepo tag. Its `composer.json` requires `a2a-forge/core` ^2.0 plus
+`ext-pdo`/`ext-pdo_pgsql`. The in-monorepo path repository (with a local
+`2.0.0` version override for the untagged root package) is development
+scaffolding removed at split time.
 
 ## Mezzio package (`a2a-forge/mezzio`)
 

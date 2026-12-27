@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace A2aForge\Mezzio\Tests\Handler;
 
+use A2aForge\Core\Artifact;
 use A2aForge\Core\A2aProtocol;
+use A2aForge\Core\ExecutionResult;
+use A2aForge\Core\Message;
+use A2aForge\Core\TaskState;
+use A2aForge\Core\TextPart;
 use A2aForge\Core\InMemoryTaskStore;
 use A2aForge\Core\TaskExecutionService;
 use A2aForge\Mezzio\A2aObjectFactory;
@@ -16,7 +21,9 @@ use A2aForge\Mezzio\Tests\Support\ScriptedExecutor;
 use A2aForge\Mezzio\Tests\Support\SynchronousStreamingDriver;
 use A2aForge\Mezzio\VersionNegotiator;
 use Laminas\Diactoros\ResponseFactory;
+use Laminas\Diactoros\ServerRequest;
 use Laminas\Diactoros\StreamFactory;
+use Laminas\Diactoros\Uri;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
@@ -236,7 +243,7 @@ final class RestHandlerTest extends TestCase
         // with 405 and must not open a stream.
         $response = $this->get(A2aProtocol::BASE_PATH . A2aProtocol::PATH_TASKS . '/whatever:subscribe');
 
-        self::assertSame(405, $response->getStatusCode());
+        self::assertSame(400, $response->getStatusCode());
         self::assertStringNotContainsString('text/event-stream', $response->getHeaderLine('Content-Type'));
         self::assertSame('UNSUPPORTED_OPERATION', Requests::body($response)['error']['details'][0]['reason']);
     }
@@ -303,7 +310,7 @@ final class RestHandlerTest extends TestCase
 
         self::assertCount(1, $body['tasks']);
         self::assertSame(1, $body['totalSize']);
-        self::assertSame(1, $body['pageSize']);
+        self::assertSame(50, $body['pageSize']);
         self::assertSame('', $body['nextPageToken']);
     }
 
@@ -351,7 +358,7 @@ final class RestHandlerTest extends TestCase
         $response = $this->post(A2aProtocol::BASE_PATH . A2aProtocol::PATH_TASKS, Requests::json([]));
         $body     = Requests::body($response);
 
-        self::assertSame(405, $response->getStatusCode());
+        self::assertSame(400, $response->getStatusCode());
         self::assertSame('UNSUPPORTED_OPERATION', $body['error']['details'][0]['reason']);
     }
 
@@ -528,5 +535,85 @@ final class RestHandlerTest extends TestCase
         self::assertCount(1, $this->tasks->all());
         self::assertNotNull($this->tasks->get($id));
         self::assertSame(1, $this->executor->runCount);
+    }
+
+    #[Test]
+    public function restListTasksOmitsArtifactsWhenIncludeArtifactsIsFalse(): void
+    {
+        $this->createTaskWithArtifact('task-art', 'ctx-art');
+
+        $body = Requests::body($this->getWithQuery(A2aProtocol::BASE_PATH . A2aProtocol::PATH_TASKS, [
+            'contextId'         => 'ctx-art',
+            'includeArtifacts'  => 'false',
+        ]));
+
+        self::assertArrayNotHasKey('artifacts', $body['tasks'][0]);
+        self::assertSame(1, $body['totalSize']);
+    }
+
+    #[Test]
+    public function restListTasksPaginatesAndFilters(): void
+    {
+        $this->createTask('task-1', 'ctx');
+        $this->createTask('task-2', 'ctx');
+        $this->createTask('task-3', 'ctx');
+
+        $path = A2aProtocol::BASE_PATH . A2aProtocol::PATH_TASKS;
+
+        $first = Requests::body($this->getWithQuery($path, ['pageSize' => '2']));
+
+        self::assertCount(2, $first['tasks']);
+        self::assertSame(3, $first['totalSize']);
+        self::assertSame(2, $first['pageSize']);
+        self::assertNotSame('', $first['nextPageToken']);
+
+        $second = Requests::body($this->getWithQuery($path, [
+            'pageSize'  => '2',
+            'pageToken' => $first['nextPageToken'],
+        ]));
+
+        self::assertCount(1, $second['tasks']);
+        self::assertSame('', $second['nextPageToken']);
+        self::assertSame(3, $second['totalSize']);
+    }
+
+    private function getWithQuery(string $path, array $query): ResponseInterface
+    {
+        $request = new ServerRequest([], [], new Uri('http://localhost' . $path), 'GET', 'php://temp');
+        $request = $request->withQueryParams($query);
+        $request = $request->withHeader(A2aProtocol::HEADER_VERSION, A2aProtocol::VERSION);
+
+        return $this->handler()->handle($request);
+    }
+
+    private function createTask(
+        string $taskId,
+        string $contextId,
+        TaskState $state = TaskState::Completed,
+    ): void {
+        $this->tasks->create($taskId, $contextId, 'test-agent', 'hello');
+
+        $this->tasks->saveResult(new ExecutionResult(
+            taskId: $taskId,
+            contextId: $contextId,
+            state: $state,
+            messages: [Message::text('done', $contextId, role: 'agent')],
+        ), 'test-agent');
+    }
+
+    private function createTaskWithArtifact(string $taskId, string $contextId): void
+    {
+        $this->tasks->create($taskId, $contextId, 'test-agent', 'hello');
+
+        $this->tasks->saveResult(new ExecutionResult(
+            taskId: $taskId,
+            contextId: $contextId,
+            state: TaskState::Completed,
+            messages: [Message::text('done', $contextId, role: 'agent')],
+            artifacts: [new Artifact(
+                artifactId: $taskId . '-artifact',
+                parts: [new TextPart('done')],
+            )],
+        ), 'test-agent');
     }
 }

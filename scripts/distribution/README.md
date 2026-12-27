@@ -1,6 +1,6 @@
 # A2A Forge Distribution Tooling
 
-This directory contains the distribution mechanism that synchronizes the five
+This directory contains the distribution mechanism that synchronizes the six
 independently installable A2A Forge Composer packages from the canonical
 monorepo (`packages/*/`) into their respective GitHub package repositories.
 
@@ -15,6 +15,7 @@ sources.
 | `a2a-forge/core` | `packages/core/` | `A2A_FORGE_CORE_URL` |
 | `a2a-forge/client-http` | `packages/client-http/` | `A2A_FORGE_CLIENT_HTTP_URL` |
 | `a2a-forge/client` | `packages/client/` | `A2A_FORGE_CLIENT_URL` |
+| `a2a-forge/storage-postgresql` | `packages/storage-postgresql/` | `A2A_FORGE_STORAGE_POSTGRESQL_URL` |
 | `a2a-forge/storage-sqlite` | `packages/storage-sqlite/` | `A2A_FORGE_STORAGE_SQLITE_URL` |
 | `a2a-forge/mezzio` | `packages/mezzio/` | `A2A_FORGE_MEZZIO_URL` |
 
@@ -46,6 +47,7 @@ Each package gets a split branch inside the monorepo:
 dist/core
 dist/client-http
 dist/client
+dist/storage-postgresql
 dist/storage-sqlite
 dist/mezzio
 ```
@@ -119,18 +121,18 @@ development workflows and is **not** distributed.
 
 ## Shared versioning strategy
 
-All five packages share one version stream:
+All six packages share one version stream:
 
 - Monorepo tags are named `v<major>.<minor>.<patch>` (Semantic Versioning),
   e.g. `v1.0.0`.
 - Each package repository receives the **same** tag (`v1.0.0`) pointing at
   the corresponding split commit.
-- Package versions remain aligned because every release splits all five
+- Package versions remain aligned because every release splits all six
   packages from the same monorepo commit.
 - A release is associated with a specific monorepo commit via the tag.
 - If a package has no functional changes in a release, it still receives the
   same version tag (version alignment is preserved).
-- Partial releases are prevented: the tool splits and tags all five packages
+- Partial releases are prevented: the tool splits and tags all six packages
   atomically in a single release.
 
 Tags are **not** created or pushed during this phase.
@@ -157,6 +159,7 @@ Set the GitHub destination URLs before pushing:
 export A2A_FORGE_CORE_URL="https://github.com/a2a-forge/core.git"
 export A2A_FORGE_CLIENT_HTTP_URL="https://github.com/a2a-forge/client-http.git"
 export A2A_FORGE_CLIENT_URL="https://github.com/a2a-forge/client.git"
+export A2A_FORGE_STORAGE_POSTGRESQL_URL="https://github.com/a2a-forge/storage-postgresql.git"
 export A2A_FORGE_STORAGE_SQLITE_URL="https://github.com/a2a-forge/storage-sqlite.git"
 export A2A_FORGE_MEZZIO_URL="https://github.com/a2a-forge/mezzio.git"
 ```
@@ -182,5 +185,5 @@ CI validates (does not push):
 - Package metadata is complete.
 - Resulting package contents pass validation.
 
-Automatic pushes to the five package repositories are **not** configured.
+Automatic pushes to the six package repositories are **not** configured.
 Authentication requirements for future pushes are documented separately.

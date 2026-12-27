@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace A2aForge\Mezzio\Tests\Handler;
 
 use A2aForge\Core\A2aError;
+use A2aForge\Core\Artifact;
 use A2aForge\Core\A2aProtocol;
+use A2aForge\Core\ExecutionResult;
+use A2aForge\Core\Message;
 use A2aForge\Core\TaskState;
+use A2aForge\Core\TextPart;
 use A2aForge\Core\InMemoryTaskStore;
 use A2aForge\Core\TaskExecutionService;
 use A2aForge\Core\TaskRecord;
@@ -19,13 +23,17 @@ use A2aForge\Mezzio\Tests\Support\ScriptedExecutor;
 use A2aForge\Mezzio\Tests\Support\SynchronousStreamingDriver;
 use A2aForge\Mezzio\VersionNegotiator;
 use Laminas\Diactoros\ResponseFactory;
+use Laminas\Diactoros\ServerRequest;
 use Laminas\Diactoros\StreamFactory;
+use Laminas\Diactoros\Uri;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 
+use function array_column;
 use function array_keys;
+use function array_unique;
 
 final class JsonRpcHandlerTest extends TestCase
 {
@@ -340,7 +348,7 @@ final class JsonRpcHandlerTest extends TestCase
 
         self::assertCount(1, $body['result']['tasks']);
         self::assertSame(1, $body['result']['totalSize']);
-        self::assertSame(1, $body['result']['pageSize']);
+        self::assertSame(50, $body['result']['pageSize']);
         self::assertSame('', $body['result']['nextPageToken']);
     }
 
@@ -824,5 +832,154 @@ final class JsonRpcHandlerTest extends TestCase
                 $method,
             );
         }
+    }
+
+    #[Test]
+    public function listTasksOmitsArtifactsWhenIncludeArtifactsIsFalse(): void
+    {
+        $this->createTaskWithArtifact('task-art', 'ctx-art');
+
+        $body = Requests::body($this->call('ListTasks', [
+            'context_id'         => 'ctx-art',
+            'include_artifacts' => false,
+        ]));
+
+        self::assertArrayNotHasKey('artifacts', $body['result']['tasks'][0]);
+        self::assertSame(1, $body['result']['totalSize']);
+    }
+
+    #[Test]
+    public function listTasksNormalizesArtifactsWhenIncludeArtifactsIsTrue(): void
+    {
+        $this->createTaskWithArtifact('task-art', 'ctx-art');
+
+        $body = Requests::body($this->call('ListTasks', [
+            'context_id'         => 'ctx-art',
+            'include_artifacts' => true,
+        ]));
+
+        $artifact = $body['result']['tasks'][0]['artifacts'][0];
+
+        self::assertSame('task-art-artifact', $artifact['artifactId']);
+        self::assertArrayNotHasKey('description', $artifact);
+        self::assertArrayNotHasKey('metadata', $artifact);
+        self::assertArrayNotHasKey('filename', $artifact['parts'][0]);
+        self::assertArrayNotHasKey('mediaType', $artifact['parts'][0]);
+        self::assertArrayNotHasKey('metadata', $artifact['parts'][0]);
+    }
+
+    #[Test]
+    public function listTasksPaginatesWithACursor(): void
+    {
+        $this->createTask('task-1', 'ctx');
+        $this->createTask('task-2', 'ctx');
+        $this->createTask('task-3', 'ctx');
+
+        $first = Requests::body($this->call('ListTasks', ['page_size' => 2]));
+
+        self::assertCount(2, $first['result']['tasks']);
+        self::assertSame(3, $first['result']['totalSize']);
+        self::assertSame(2, $first['result']['pageSize']);
+        self::assertNotSame('', $first['result']['nextPageToken']);
+
+        $second = Requests::body($this->call('ListTasks', [
+            'page_size'  => 2,
+            'page_token' => $first['result']['nextPageToken'],
+        ]));
+
+        self::assertCount(1, $second['result']['tasks']);
+        self::assertSame('', $second['result']['nextPageToken']);
+        self::assertSame(3, $second['result']['totalSize']);
+
+        $ids = array_column([...$first['result']['tasks'], ...$second['result']['tasks']], 'id');
+
+        self::assertCount(3, array_unique($ids));
+    }
+
+    #[Test]
+    public function listTasksFiltersByContextAndStatus(): void
+    {
+        $this->createTask('done-a', 'ctx-a', TaskState::Completed);
+        $this->createTask('work-b', 'ctx-b', TaskState::Working);
+        $this->createTask('done-b', 'ctx-b', TaskState::Completed);
+
+        $body = Requests::body($this->call('ListTasks', [
+            'context_id' => 'ctx-b',
+            'status'     => 'TASK_STATE_COMPLETED',
+        ]));
+
+        self::assertSame(['done-b'], array_column($body['result']['tasks'], 'id'));
+    }
+
+    #[Test]
+    public function jsonRpcRejectsUnsupportedContentType(): void
+    {
+        $request = new ServerRequest([], [], new Uri('http://localhost/a2a'), 'POST', 'php://temp');
+        $request->getBody()->write(Requests::json([
+            'jsonrpc' => '2.0',
+            'id'      => 1,
+            'method'  => 'ListTasks',
+            'params'  => [],
+        ]));
+        $request->getBody()->rewind();
+
+        $response = $this->handler()->handle(
+            $request->withHeader('Content-Type', 'text/plain')
+                ->withHeader(A2aProtocol::HEADER_VERSION, A2aProtocol::VERSION),
+        );
+
+        self::assertSame(-32005, Requests::body($response)['error']['code']);
+    }
+
+    #[Test]
+    public function jsonRpcAcceptsJsonWithCharset(): void
+    {
+        $request = new ServerRequest([], [], new Uri('http://localhost/a2a'), 'POST', 'php://temp');
+        $request->getBody()->write(Requests::json([
+            'jsonrpc' => '2.0',
+            'id'      => 1,
+            'method'  => 'ListTasks',
+            'params'  => [],
+        ]));
+        $request->getBody()->rewind();
+
+        $response = $this->handler()->handle(
+            $request->withHeader('Content-Type', 'application/json; charset=utf-8')
+                ->withHeader(A2aProtocol::HEADER_VERSION, A2aProtocol::VERSION),
+        );
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame([], Requests::body($response)['result']['tasks']);
+    }
+
+    private function createTask(
+        string $taskId,
+        string $contextId,
+        TaskState $state = TaskState::Completed,
+    ): void {
+        $this->tasks->create($taskId, $contextId, 'test-agent', 'hello');
+
+        $this->tasks->saveResult(new ExecutionResult(
+            taskId: $taskId,
+            contextId: $contextId,
+            state: $state,
+            messages: [Message::text('done', $contextId, role: 'agent')],
+        ), 'test-agent');
+    }
+
+    private function createTaskWithArtifact(string $taskId, string $contextId): void
+    {
+        $this->tasks->create($taskId, $contextId, 'test-agent', 'hello');
+
+        $this->tasks->saveResult(new ExecutionResult(
+            taskId: $taskId,
+            contextId: $contextId,
+            state: TaskState::Completed,
+            messages: [Message::text('done', $contextId, role: 'agent')],
+            artifacts: [new Artifact(
+                artifactId: $taskId . '-artifact',
+                parts: [new TextPart('done')],
+            )],
+        ), 'test-agent');
     }
 }

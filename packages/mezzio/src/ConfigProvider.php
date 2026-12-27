@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace A2aForge\Mezzio;
 
+use A2aForge\Core\AgentCardProviderInterface;
 use A2aForge\Mezzio\Factory\AgentCardHandlerFactory;
+use A2aForge\Mezzio\Factory\ConfigurableAgentCardProviderFactory;
 use A2aForge\Mezzio\Factory\AgentServerFactory;
 use A2aForge\Mezzio\Factory\JsonRpcHandlerFactory;
 use A2aForge\Mezzio\Factory\RestHandlerFactory;
 use A2aForge\Mezzio\Handler\AgentCardHandler;
 use A2aForge\Mezzio\Handler\JsonRpcHandler;
 use A2aForge\Mezzio\Handler\RestHandler;
+use A2aForge\Mezzio\Stream\SynchronousStreamingDriver;
+use A2aForge\Mezzio\StreamingTaskDriverInterface;
 
 /**
  * ConfigProvider for the A2A Forge Mezzio integration.
@@ -47,11 +51,18 @@ final class ConfigProvider
     {
         return [
             'dependencies' => [
+                'invokables' => [
+                    SynchronousStreamingDriver::class
+                ],
+                'aliases' => [
+                    StreamingTaskDriverInterface::class => SynchronousStreamingDriver::class,
+                ],
                 'factories' => [
                     AgentServer::class       => AgentServerFactory::class,
                     AgentCardHandler::class  => AgentCardHandlerFactory::class,
                     JsonRpcHandler::class    => JsonRpcHandlerFactory::class,
                     RestHandler::class       => RestHandlerFactory::class,
+                    AgentCardProviderInterface::class => ConfigurableAgentCardProviderFactory::class,
                 ],
             ],
         ];
