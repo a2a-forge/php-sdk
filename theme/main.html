@@ -5,6 +5,7 @@
 {% extends "base.html" %}
 
 {% block extrahead %}
+    <meta name="google-site-verification" content="N8igyFa6KJXET80Y5WVyPfNlRDHC7gzHu_exPFo1vJY">
     {{ super() }}
     <meta property="og:title" content="{{ page.title | default(config.site_name) | striptags }}">
     <meta property="og:description" content="{{ config.site_description }}">
