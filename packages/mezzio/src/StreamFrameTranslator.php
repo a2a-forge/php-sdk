@@ -17,7 +17,7 @@ use A2aForge\Core\TextPart;
 
 final readonly class StreamFrameTranslator
 {
-    public function toFrame(ExecutionEvent $event, A2aObjectFactory $objects): ?array
+    public function toFrame(ExecutionEvent $event): ?array
     {
         return match ($event->type) {
             ExecutionEventType::StateChanged,
@@ -34,63 +34,14 @@ final readonly class StreamFrameTranslator
                     ),
                 ))
                 : null,
-            ExecutionEventType::Message => $event->message !== null
-                ? $this->messageFrame($event)
+            ExecutionEventType::Message => $event->message !== null && $event->message->parts !== []
+                ? StreamResponseJsonCodec::encode(new StreamResponse(message: $event->message))
                 : null,
             ExecutionEventType::Diagnostic => null,
             ExecutionEventType::ArtifactUpdate => $event->artifact !== null
                 ? $this->artifactFrame($event)
                 : null,
         };
-    }
-
-    private function messageFrame(ExecutionEvent $event): ?array
-    {
-        $message = $event->message;
-
-        if ($message === null || $message->parts === []) {
-            return null;
-        }
-
-        $text = $this->allTextParts($message);
-
-        if ($text === null) {
-            return StreamResponseJsonCodec::encode(new StreamResponse(message: $message));
-        }
-
-        if ($text === '') {
-            return null;
-        }
-
-        $artifact = new Artifact(
-            artifactId: $event->taskId,
-            parts: [new TextPart($text)],
-            name: 'assistant',
-        );
-
-        $typedEvent = new TaskArtifactUpdateEvent(
-            taskId: $event->taskId,
-            contextId: $event->contextId,
-            artifact: $artifact,
-            lastChunk: true,
-        );
-
-        return StreamResponseJsonCodec::encode(new StreamResponse(artifactUpdate: $typedEvent));
-    }
-
-    private static function allTextParts(Message $message): ?string
-    {
-        $text = '';
-
-        foreach ($message->parts as $part) {
-            if (! $part instanceof TextPart) {
-                return null;
-            }
-
-            $text .= $part->text;
-        }
-
-        return $text;
     }
 
     private function artifactFrame(ExecutionEvent $event): ?array

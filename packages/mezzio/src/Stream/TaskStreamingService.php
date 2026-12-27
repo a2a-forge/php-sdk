@@ -56,7 +56,7 @@ final readonly class TaskStreamingService
 
     private function streamFactory(TaskEventCursorReaderInterface $reader): TaskEventStreamFactory
     {
-        return new TaskEventStreamFactory($reader, $this->frameTranslator ?? new StreamFrameTranslator(), $this->objects);
+        return new TaskEventStreamFactory($reader, $this->frameTranslator ?? new StreamFrameTranslator());
     }
 
     /**

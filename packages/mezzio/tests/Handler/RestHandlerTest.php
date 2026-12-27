@@ -117,6 +117,64 @@ final class RestHandlerTest extends TestCase
     }
 
     #[Test]
+    public function newMessageWithoutContextIdGetsGeneratedContextId(): void
+    {
+        // CORE-MULTI-001 + CORE-MULTI-001a
+        $response = $this->post(A2aProtocol::BASE_PATH . A2aProtocol::PATH_MESSAGE_SEND, self::sendBody('hi'));
+
+        self::assertSame(200, $response->getStatusCode());
+        $body = Requests::body($response);
+        $contextId = $body['message']['contextId'] ?? null;
+        self::assertIsString($contextId);
+        self::assertNotSame('', $contextId);
+    }
+
+    #[Test]
+    public function clientSuppliedContextIdIsPreserved(): void
+    {
+        // CORE-MULTI-002
+        $response = $this->post(
+            A2aProtocol::BASE_PATH . A2aProtocol::PATH_MESSAGE_SEND,
+            self::sendBody('hi', ['contextId' => 'ctx-client']),
+        );
+
+        self::assertSame(200, $response->getStatusCode());
+        $body = Requests::body($response);
+        self::assertSame('ctx-client', $body['message']['contextId']);
+    }
+
+    #[Test]
+    public function newlyCreatedTasksReceiveUniqueTaskIds(): void
+    {
+        // CORE-MULTI-003
+        $r1 = $this->post(A2aProtocol::BASE_PATH . A2aProtocol::PATH_MESSAGE_SEND, self::sendBody('first', ['messageId' => 'msg-1']));
+        $r2 = $this->post(A2aProtocol::BASE_PATH . A2aProtocol::PATH_MESSAGE_SEND, self::sendBody('second', ['messageId' => 'msg-2']));
+
+        $id1 = Requests::body($r1)['message']['taskId'] ?? null;
+        $id2 = Requests::body($r2)['message']['taskId'] ?? null;
+
+        self::assertIsString($id1);
+        self::assertIsString($id2);
+        self::assertNotSame($id1, $id2);
+    }
+
+    #[Test]
+    public function mismatchingContextIdIsRejected(): void
+    {
+        // CORE-MULTI-006
+        $this->tasks->create('task-known', 'ctx-stored', 'test-agent', 'hi');
+
+        $response = $this->post(
+            A2aProtocol::BASE_PATH . A2aProtocol::PATH_MESSAGE_SEND,
+            self::sendBody('more', ['contextId' => 'ctx-wrong', 'taskId' => 'task-known']),
+        );
+
+        self::assertSame(400, $response->getStatusCode());
+        $body = (string) $response->getBody();
+        self::assertStringContainsString('contextId does not match', $body);
+    }
+
+    #[Test]
     public function versionlessProtocolRequestIsRejected(): void
     {
         // Actual protocol operations keep enforcing strict version negotiation:
@@ -151,7 +209,7 @@ final class RestHandlerTest extends TestCase
         self::assertArrayHasKey('task', $frames[0]);
         self::assertSame('TASK_STATE_SUBMITTED', $frames[0]['task']['status']['state']);
         self::assertSame('TASK_STATE_WORKING', $frames[1]['statusUpdate']['status']['state']);
-        self::assertSame('answer: hi', $frames[2]['artifactUpdate']['artifact']['parts'][0]['text']);
+        self::assertSame('answer: hi', $frames[2]['message']['parts'][0]['text']);
         self::assertSame('TASK_STATE_COMPLETED', $frames[3]['statusUpdate']['status']['state']);
         // No non-spec 'final' flag on statusUpdate (spec 4.2.1).
         self::assertArrayNotHasKey('final', $frames[3]['statusUpdate']);
@@ -173,7 +231,7 @@ final class RestHandlerTest extends TestCase
         self::assertNotSame('', $taskId);
         self::assertSame('ctx-9', $frames[0]['task']['contextId']);
         self::assertSame($taskId, $frames[1]['statusUpdate']['taskId']);
-        self::assertSame($taskId, $frames[2]['artifactUpdate']['taskId']);
+        self::assertNotEmpty($frames[2]['message']['messageId']);
     }
 
     #[Test]
@@ -363,15 +421,13 @@ final class RestHandlerTest extends TestCase
     }
 
     #[Test]
-    public function extendedAgentCardIsNotConfigured(): void
+    public function extendedAgentCardIsNotSupported(): void
     {
         $response = $this->get(A2aProtocol::BASE_PATH . A2aProtocol::PATH_EXTENDED_AGENT_CARD);
 
-        self::assertSame(404, $response->getStatusCode());
-        self::assertSame(
-            'EXTENDED_AGENT_CARD_NOT_CONFIGURED',
-            Requests::body($response)['error']['details'][0]['reason'],
-        );
+        self::assertSame(400, $response->getStatusCode());
+        $body = Requests::body($response);
+        self::assertSame('UNSUPPORTED_OPERATION', $body['error']['details'][0]['reason']);
     }
 
     #[Test]

@@ -368,9 +368,24 @@ final readonly class JsonRpcHandler implements RequestHandlerInterface
 
         /** @var mixed $rawContextId */
         $rawContextId = $message['contextId'] ?? $params['contextId'] ?? null;
-        $contextId    = is_string($rawContextId) && $rawContextId !== ''
+
+        // CORE-MULTI-005: when a request references an existing task but omits
+        // contextId, infer it from the stored task record instead of generating
+        // a new one. The downstream pipeline (executeFresh) already restores
+        // the stored contextId for execution, but the protocol Message must carry
+        // the correct value from construction.
+        $inferredContextId = null;
+        if (! is_string($rawContextId) || $rawContextId === '') {
+            /** @var mixed $rawTaskId */
+            $rawTaskId = $message['taskId'] ?? null;
+            if (is_string($rawTaskId) && $rawTaskId !== '' && $this->tasks->has($rawTaskId)) {
+                $inferredContextId = $this->tasks->get($rawTaskId)->contextId;
+            }
+        }
+
+        $contextId = is_string($rawContextId) && $rawContextId !== ''
             ? $rawContextId
-            : Message::newId();
+            : ($inferredContextId ?? Message::newId());
 
         $protocolMessage = \A2aForge\Core\MessageJsonCodec::decode($message);
         if ($protocolMessage->contextId === null) {

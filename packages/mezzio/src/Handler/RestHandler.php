@@ -176,7 +176,7 @@ final readonly class RestHandler implements RequestHandlerInterface
         }
 
         if ($path === A2aProtocol::PATH_EXTENDED_AGENT_CARD && $method === 'GET') {
-            throw A2aError::extendedAgentCardNotConfigured();
+            throw A2aError::unsupportedOperation('Extended agent card is not supported.');
         }
 
         throw A2aError::invalidRequest(sprintf('No A2A operation for %s %s', $method, $path));
@@ -326,9 +326,22 @@ final readonly class RestHandler implements RequestHandlerInterface
 
         /** @var mixed $rawContextId */
         $rawContextId = $message['contextId'] ?? $body['contextId'] ?? null;
-        $contextId    = is_string($rawContextId) && $rawContextId !== ''
+
+        // CORE-MULTI-005: when a request references an existing task but omits
+        // contextId, infer it from the stored task record instead of generating
+        // a new one.
+        $inferredContextId = null;
+        if (! is_string($rawContextId) || $rawContextId === '') {
+            /** @var mixed $rawTaskId */
+            $rawTaskId = $message['taskId'] ?? null;
+            if (is_string($rawTaskId) && $rawTaskId !== '' && $this->tasks->has($rawTaskId)) {
+                $inferredContextId = $this->tasks->get($rawTaskId)->contextId;
+            }
+        }
+
+        $contextId = is_string($rawContextId) && $rawContextId !== ''
             ? $rawContextId
-            : Message::newId();
+            : ($inferredContextId ?? Message::newId());
 
         $protocolMessage = \A2aForge\Core\MessageJsonCodec::decode($message);
         if ($protocolMessage->contextId === null) {

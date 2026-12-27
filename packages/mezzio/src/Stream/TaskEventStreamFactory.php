@@ -59,7 +59,6 @@ final readonly class TaskEventStreamFactory
     public function __construct(
         private TaskEventCursorReaderInterface $cursorReader,
         private StreamFrameTranslator $translator = new StreamFrameTranslator(),
-        private A2aObjectFactory $objects = new A2aObjectFactory(),
         private ?Closure $now = null,
     ) {
     }
@@ -132,7 +131,7 @@ final readonly class TaskEventStreamFactory
             $cursor          = $page->databaseCursor;
 
             foreach ($page->events as $event) {
-                $frame = $this->translator->toFrame($event, $this->objects);
+                $frame = $this->translator->toFrame($event);
                 if ($frame !== null) {
                     yield $encodeFrame($frame);
                 }

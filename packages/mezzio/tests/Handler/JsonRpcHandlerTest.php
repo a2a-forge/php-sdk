@@ -152,6 +152,65 @@ final class JsonRpcHandlerTest extends TestCase
     }
 
     #[Test]
+    public function newMessageWithoutContextIdGetsGeneratedContextId(): void
+    {
+        // CORE-MULTI-001 + CORE-MULTI-001a: server generates contextId when
+        // not provided; generated value appears in the response.
+        $response = $this->call('SendMessage', ['message' => self::userMessage('hi')]);
+
+        $body = Requests::body($response);
+        self::assertArrayHasKey('message', $body['result']);
+        $contextId = $body['result']['message']['contextId'] ?? null;
+        self::assertIsString($contextId);
+        self::assertNotSame('', $contextId);
+    }
+
+    #[Test]
+    public function clientSuppliedContextIdIsPreserved(): void
+    {
+        // CORE-MULTI-002: client-supplied contextId is accepted and preserved.
+        $response = $this->call('SendMessage', [
+            'message' => self::userMessage('hi', ['contextId' => 'ctx-client']),
+        ]);
+
+        $body = Requests::body($response);
+        self::assertSame('ctx-client', $body['result']['message']['contextId']);
+    }
+
+    #[Test]
+    public function newlyCreatedTasksReceiveUniqueTaskIds(): void
+    {
+        // CORE-MULTI-003: each new task gets a unique taskId.
+        $r1 = $this->call('SendMessage', ['message' => self::userMessage('first', ['messageId' => 'msg-1'])]);
+        $r2 = $this->call('SendMessage', ['message' => self::userMessage('second', ['messageId' => 'msg-2'])]);
+
+        $id1 = Requests::body($r1)['result']['message']['taskId'] ?? null;
+        $id2 = Requests::body($r2)['result']['message']['taskId'] ?? null;
+
+        self::assertIsString($id1);
+        self::assertIsString($id2);
+        self::assertNotSame($id1, $id2);
+    }
+
+    #[Test]
+    public function mismatchingContextIdIsRejected(): void
+    {
+        // CORE-MULTI-006: a contextId that does not match the existing task is rejected.
+        $this->tasks->create('task-known', 'ctx-stored', 'test-agent', 'hi');
+
+        $response = $this->call('SendMessage', [
+            'message' => self::userMessage('more', [
+                'contextId' => 'ctx-wrong',
+                'taskId'    => 'task-known',
+            ]),
+        ]);
+
+        $body = Requests::body($response);
+        self::assertArrayHasKey('error', $body);
+        self::assertSame(-32602, $body["error"]["code"] ?? null);
+    }
+
+    #[Test]
     public function failedAgentRunProducesFailedTaskWithoutThrowing(): void
     {
         $this->executor = ScriptedExecutor::failed();
@@ -185,7 +244,7 @@ final class JsonRpcHandlerTest extends TestCase
         self::assertSame(['task'], array_keys($frames[0]));
         self::assertSame('TASK_STATE_SUBMITTED', $frames[0]['task']['status']['state']);
         self::assertSame('TASK_STATE_WORKING', $frames[1]['statusUpdate']['status']['state']);
-        self::assertSame('answer: hi', $frames[2]['artifactUpdate']['artifact']['parts'][0]['text']);
+        self::assertSame('answer: hi', $frames[2]['message']['parts'][0]['text']);
         self::assertSame('TASK_STATE_COMPLETED', $frames[3]['statusUpdate']['status']['state']);
         // No non-spec 'final' flag on statusUpdate (spec 4.2.1); the terminal
         // state is conveyed by the status itself.
