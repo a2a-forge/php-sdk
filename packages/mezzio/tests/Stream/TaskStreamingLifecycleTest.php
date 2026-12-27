@@ -171,11 +171,12 @@ final class TaskStreamingLifecycleTest extends TestCase
 
         $tail = $this->framesFromBody((string) $stream);
 
-        self::assertSame(['statusUpdate', 'message', 'statusUpdate'], $this->kinds($tail));
+        self::assertSame(['statusUpdate', 'statusUpdate', 'statusUpdate'], $this->kinds($tail));
         self::assertSame('TASK_STATE_WORKING', $tail[0]['statusUpdate']['status']['state']);
 
-        $message = $tail[1]['message'];
-        self::assertSame('thinking', $message['parts'][0]['text']);
+        $messageUpdate = $tail[1]['statusUpdate'];
+        self::assertSame('TASK_STATE_WORKING', $messageUpdate['status']['state']);
+        self::assertSame('thinking', $messageUpdate['status']['message']['parts'][0]['text']);
 
         self::assertSame('TASK_STATE_FAILED', $tail[2]['statusUpdate']['status']['state']);
         self::assertSame(1, count(array_filter(
@@ -203,16 +204,17 @@ final class TaskStreamingLifecycleTest extends TestCase
         $this->appendState(TaskState::Failed, 'boom');
 
         $frames = $this->frames($stream);
-        self::assertSame(['message', 'message', 'message', 'statusUpdate'], $this->kinds($frames));
+        self::assertSame(['statusUpdate', 'statusUpdate', 'statusUpdate', 'statusUpdate'], $this->kinds($frames));
 
-        $message = $frames[0]['message'];
-        self::assertSame('plain answer', $message['parts'][0]['text']);
-        self::assertSame('ROLE_AGENT', $message['role']);
+        $status = $frames[0]['statusUpdate']['status'];
+        self::assertSame('TASK_STATE_WORKING', $status['state']);
+        self::assertSame('plain answer', $status['message']['parts'][0]['text']);
 
-        $message = $frames[1]['message'];
-        self::assertSame('msg-data', $message['messageId']);
-        self::assertSame(Role::Agent->value, $message['role']);
-        self::assertSame(['answer' => 42], $message['parts'][0]['data']);
+        $status = $frames[1]['statusUpdate']['status'];
+        self::assertSame('TASK_STATE_WORKING', $status['state']);
+        self::assertSame('msg-data', $status['message']['messageId']);
+        self::assertSame(Role::Agent->value, $status['message']['role']);
+        self::assertSame(['answer' => 42], $status['message']['parts'][0]['data']);
         self::assertSame('TASK_STATE_FAILED', $frames[3]['statusUpdate']['status']['state']);
     }
 

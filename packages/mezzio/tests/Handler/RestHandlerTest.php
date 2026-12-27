@@ -209,7 +209,7 @@ final class RestHandlerTest extends TestCase
         self::assertArrayHasKey('task', $frames[0]);
         self::assertSame('TASK_STATE_SUBMITTED', $frames[0]['task']['status']['state']);
         self::assertSame('TASK_STATE_WORKING', $frames[1]['statusUpdate']['status']['state']);
-        self::assertSame('answer: hi', $frames[2]['message']['parts'][0]['text']);
+        self::assertSame('answer: hi', $frames[2]['statusUpdate']['status']['message']['parts'][0]['text']);
         self::assertSame('TASK_STATE_COMPLETED', $frames[3]['statusUpdate']['status']['state']);
         // No non-spec 'final' flag on statusUpdate (spec 4.2.1).
         self::assertArrayNotHasKey('final', $frames[3]['statusUpdate']);
@@ -231,7 +231,7 @@ final class RestHandlerTest extends TestCase
         self::assertNotSame('', $taskId);
         self::assertSame('ctx-9', $frames[0]['task']['contextId']);
         self::assertSame($taskId, $frames[1]['statusUpdate']['taskId']);
-        self::assertNotEmpty($frames[2]['message']['messageId']);
+        self::assertNotEmpty($frames[2]['statusUpdate']['status']['message']['messageId']);
     }
 
     #[Test]

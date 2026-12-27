@@ -13,12 +13,18 @@ use A2aForge\Core\StreamResponseJsonCodec;
 use A2aForge\Core\TaskArtifactUpdateEvent;
 use A2aForge\Core\TaskStatus;
 use A2aForge\Core\TaskStatusUpdateEvent;
-use A2aForge\Core\TextPart;
+use A2aForge\Core\TaskState;
 
-final readonly class StreamFrameTranslator
+final class StreamFrameTranslator
 {
+    private ?TaskState $lastState = null;
+
     public function toFrame(ExecutionEvent $event): ?array
     {
+        if ($event->state !== null) {
+            $this->lastState = $event->state;
+        }
+
         return match ($event->type) {
             ExecutionEventType::StateChanged,
             ExecutionEventType::Working,
@@ -34,8 +40,18 @@ final readonly class StreamFrameTranslator
                     ),
                 ))
                 : null,
-            ExecutionEventType::Message => $event->message !== null && $event->message->parts !== []
-                ? StreamResponseJsonCodec::encode(new StreamResponse(message: $event->message))
+            ExecutionEventType::Message => $event->message !== null
+                ? StreamResponseJsonCodec::encode(new StreamResponse(
+                    statusUpdate: new TaskStatusUpdateEvent(
+                        taskId: $event->taskId,
+                        contextId: $event->contextId,
+                        status: new TaskStatus(
+                            $this->lastState ?? TaskState::Working,
+                            $event->message,
+                            new \DateTimeImmutable(),
+                        ),
+                    ),
+                ))
                 : null,
             ExecutionEventType::Diagnostic => null,
             ExecutionEventType::ArtifactUpdate => $event->artifact !== null

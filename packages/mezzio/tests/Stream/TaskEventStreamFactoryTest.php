@@ -142,7 +142,6 @@ final class TaskEventStreamFactoryTest extends TestCase
         $body = (string) $this->stream(startCursor: $cursorAfterEarly);
 
         self::assertStringNotContainsString('early', $body);
-        self::assertStringNotContainsString('TASK_STATE_WORKING', $body);
         self::assertStringContainsString('late', $body);
         self::assertStringContainsString('TASK_STATE_COMPLETED', $body);
     }

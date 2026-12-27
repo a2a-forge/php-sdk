@@ -134,7 +134,7 @@ final class BindingEquivalenceTest extends TestCase
             array_map(fn (array $frame): array => $this->semantic($frame), $restFrames),
         );
         self::assertSame('TASK_STATE_COMPLETED', $restFrames[3]['statusUpdate']['status']['state']);
-        self::assertSame('answer: hi', $restFrames[2]['message']['parts'][0]['text']);
+        self::assertSame('answer: hi', $restFrames[2]['statusUpdate']['status']['message']['parts'][0]['text']);
     }
 
     /**

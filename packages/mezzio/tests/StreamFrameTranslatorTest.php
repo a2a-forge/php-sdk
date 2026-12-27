@@ -48,7 +48,7 @@ final class StreamFrameTranslatorTest extends TestCase
     }
 
     #[Test]
-    public function messageEventsBecomeMessageFrames(): void
+    public function messageEventsBecomeStatusUpdatesWithMessage(): void
     {
         $translator = new StreamFrameTranslator();
         $frame = $translator->toFrame(new ExecutionEvent(
@@ -58,9 +58,10 @@ final class StreamFrameTranslatorTest extends TestCase
             message: new Message('t1', Role::Agent, [['text' => 'hello']], 'c1'),
         ));
 
-        self::assertSame('hello', $frame['message']['parts'][0]['text']);
-        self::assertSame('t1', $frame['message']['messageId']);
-        self::assertSame('ROLE_AGENT', $frame['message']['role']);
+        self::assertSame('TASK_STATE_WORKING', $frame['statusUpdate']['status']['state']);
+        self::assertSame('hello', $frame['statusUpdate']['status']['message']['parts'][0]['text']);
+        self::assertSame('t1', $frame['statusUpdate']['taskId']);
+        self::assertSame('c1', $frame['statusUpdate']['contextId']);
     }
 
     #[Test]
@@ -79,7 +80,7 @@ final class StreamFrameTranslatorTest extends TestCase
     }
 
     #[Test]
-    public function multipleTextPartsRemainMessageFrame(): void
+    public function multipleTextPartsRemainStatusUpdate(): void
     {
         $translator = new StreamFrameTranslator();
         $frame = $translator->toFrame(new ExecutionEvent(
@@ -89,13 +90,14 @@ final class StreamFrameTranslatorTest extends TestCase
             message: new Message('m1', Role::Agent, [['text' => 'foo'], ['text' => 'bar']], 'c1'),
         ));
 
-        self::assertArrayHasKey('message', $frame);
+        self::assertArrayHasKey('statusUpdate', $frame);
         self::assertArrayNotHasKey('artifactUpdate', $frame);
-        self::assertCount(2, $frame['message']['parts']);
+        self::assertSame('TASK_STATE_WORKING', $frame['statusUpdate']['status']['state']);
+        self::assertCount(2, $frame['statusUpdate']['status']['message']['parts']);
     }
 
     #[Test]
-    public function fileOnlyMessageBecomesMessageFrameWithPartsVerbatim(): void
+    public function fileOnlyMessageBecomesStatusUpdateWithPartsVerbatim(): void
     {
         $translator = new StreamFrameTranslator();
         $filePart = new RawFilePart('hello', null, 'hello.txt', 'text/plain');
@@ -107,14 +109,14 @@ final class StreamFrameTranslatorTest extends TestCase
         ));
 
         self::assertArrayNotHasKey('artifactUpdate', $frame);
-        self::assertSame([PartJsonCodec::encode($filePart)], $frame['message']['parts']);
-        self::assertSame('m1', $frame['message']['messageId']);
-        self::assertSame('ROLE_AGENT', $frame['message']['role']);
-        self::assertSame('t1', $frame['message']['taskId']);
+        self::assertSame([PartJsonCodec::encode($filePart)], $frame['statusUpdate']['status']['message']['parts']);
+        self::assertSame('m1', $frame['statusUpdate']['status']['message']['messageId']);
+        self::assertSame('ROLE_AGENT', $frame['statusUpdate']['status']['message']['role']);
+        self::assertSame('t1', $frame['statusUpdate']['status']['message']['taskId']);
     }
 
     #[Test]
-    public function dataOnlyMessageBecomesMessageFrameWithPartsVerbatim(): void
+    public function dataOnlyMessageBecomesStatusUpdateWithPartsVerbatim(): void
     {
         $translator = new StreamFrameTranslator();
         $dataPart = new DataPart(['key' => 'value', 'count' => 3]);
@@ -125,12 +127,12 @@ final class StreamFrameTranslatorTest extends TestCase
             message: new Message('m1', Role::User, [$dataPart], 'c1'),
         ));
 
-        self::assertSame([PartJsonCodec::encode($dataPart)], $frame['message']['parts']);
-        self::assertSame('ROLE_USER', $frame['message']['role']);
+        self::assertSame([PartJsonCodec::encode($dataPart)], $frame['statusUpdate']['status']['message']['parts']);
+        self::assertSame('ROLE_USER', $frame['statusUpdate']['status']['message']['role']);
     }
 
     #[Test]
-    public function mixedMessageBecomesMessageFramePreservingEveryPart(): void
+    public function mixedMessageBecomesStatusUpdatePreservingEveryPart(): void
     {
         $translator = new StreamFrameTranslator();
         $parts = [
@@ -147,8 +149,8 @@ final class StreamFrameTranslatorTest extends TestCase
         ));
 
         self::assertArrayNotHasKey('artifactUpdate', $frame);
-        self::assertSame($encodedParts, $frame['message']['parts']);
-        self::assertSame(['origin' => 'test'], $frame['message']['metadata']);
+        self::assertSame($encodedParts, $frame['statusUpdate']['status']['message']['parts']);
+        self::assertSame(['origin' => 'test'], $frame['statusUpdate']['status']['message']['metadata']);
     }
 
     #[Test]

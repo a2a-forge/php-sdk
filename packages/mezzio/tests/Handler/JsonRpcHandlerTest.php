@@ -244,7 +244,7 @@ final class JsonRpcHandlerTest extends TestCase
         self::assertSame(['task'], array_keys($frames[0]));
         self::assertSame('TASK_STATE_SUBMITTED', $frames[0]['task']['status']['state']);
         self::assertSame('TASK_STATE_WORKING', $frames[1]['statusUpdate']['status']['state']);
-        self::assertSame('answer: hi', $frames[2]['message']['parts'][0]['text']);
+        self::assertSame('answer: hi', $frames[2]['statusUpdate']['status']['message']['parts'][0]['text']);
         self::assertSame('TASK_STATE_COMPLETED', $frames[3]['statusUpdate']['status']['state']);
         // No non-spec 'final' flag on statusUpdate (spec 4.2.1); the terminal
         // state is conveyed by the status itself.
